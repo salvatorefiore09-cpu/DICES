@@ -27,7 +27,7 @@ const LOCATIONS=[
  {"id":"fortress","name":"Fortezza Spezzata","type":"Rovine antiche","pos":Vector2(330,300),"danger":4,"desc":"Mura contese da una fazione ostile."},
  {"id":"mine","name":"Miniera Profonda","type":"Dungeon maggiore","pos":Vector2(145,205),"danger":4,"desc":"Gallerie, loot e creature delle profondità."},
  {"id":"temple","name":"Tempio del Velo","type":"Luogo speciale","pos":Vector2(515,200),"danger":4,"desc":"Rituali e anomalie del Velo."},
- {"id":"depths","name":"Shattered Depths","type":"Dungeon maggiore","pos":Vector2(330,145),"danger":5,"desc":"Abisso fratturato sotto Veyrath."},
+ {"id":"depths","name":"Shattered Depths","type":"Dungeon maggiore","pos":Vector2(330,145),"danger":5,"desc":"Abisso fratturato sotto Lordran."},
  {"id":"boss","name":"Trono di Cenere","type":"Boss regionale","pos":Vector2(330,55),"danger":5,"desc":"Il Guardiano di Cenere attende."}]
 const PATHS=[
  ["outpost","fields","open"],["outpost","shrine","open"],["fields","ruins","open"],["shrine","hollowwood","open"],
@@ -81,32 +81,44 @@ func load_game():
   var d=JSON.parse_string(FileAccess.get_file_as_string("user://dices_save.json"))
   if d is Dictionary: state.merge(d,true); party=state.get("party",[])
 func show_menu():
- begin_overlay("",.96); play_music("veyrath")
- overlay_label("DICES",Vector2(60,250),Vector2(600,130),92)
- overlay_label("Dark fantasy RPG",Vector2(60,390),Vector2(600,60),30)
- overlay_button("Nuova partita",Vector2(150,620),Vector2(420,86),new_game,32)
- var cont=overlay_button("Continua",Vector2(150,735),Vector2(420,86),show_town,32); cont.disabled=not has_save
- overlay_button("Esci",Vector2(150,850),Vector2(420,86),func(): get_tree().quit(),32)
+ begin_overlay("",.98); play_music("veyrath")
+ var vs=get_viewport_rect().size
+ var logo=TextureRect.new(); logo.texture=load("res://assets/ui/dices_logo.png"); logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ var lw=minf(650,vs.x*.92); var lh=lw*.64; logo.position=Vector2((vs.x-lw)/2,55); logo.size=Vector2(lw,lh); overlay.add_child(logo)
+ var bw=minf(420,vs.x*.72); var bx=(vs.x-bw)/2; var by=80+lh+55
+ overlay_button("Nuova partita",Vector2(bx,by),Vector2(bw,86),new_game,32)
+ var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
+ overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
 func new_game():
  state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
 func city_stage():
  var v=int(state.get("city_stage",state.get("city_level",state.get("restoration",1))))
  return clampi(v,1,7)
 func city_bg(): return "res://assets/backgrounds/veyrath_stage%d.jpg"%city_stage()
+func city_hotspot(name,img_rect,norm,fn):
+ var b=Button.new(); b.text=name; b.position=img_rect.position+Vector2(norm.position.x*img_rect.size.x,norm.position.y*img_rect.size.y); b.size=Vector2(norm.size.x*img_rect.size.x,norm.size.y*img_rect.size.y)
+ b.alignment=HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_font_size_override("font_size",19)
+ b.add_theme_color_override("font_color",Color(1,.92,.72)); b.add_theme_color_override("font_hover_color",Color.WHITE)
+ b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.18))); b.add_theme_stylebox_override("hover",panel_style(Color(1,.75,.25,.28))); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.75,.25,.45))); b.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.35)))
+ b.tooltip_text=name; b.pressed.connect(fn); overlay.add_child(b); return b
 func show_town():
- begin_overlay(city_bg(),.10); play_music("veyrath"); state.estus=state.estus_max
- var top=Panel.new(); top.position=Vector2(0,0); top.size=Vector2(720,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.72))); overlay.add_child(top)
- overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(470,54),36,HORIZONTAL_ALIGNMENT_LEFT)
- overlay_label("Oro %d · Schegge %d · Estus %d/%d"%[state.gold,state.shards,state.estus,state.estus_max],Vector2(24,62),Vector2(520,44),23,HORIZONTAL_ALIGNMENT_LEFT)
- overlay_button("Menu",Vector2(570,24),Vector2(126,70),show_menu,24)
- if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2(120,128),Vector2(480,64),show_dungeon,24)
- var panel=Panel.new(); panel.position=Vector2(18,690); panel.size=Vector2(684,560); panel.add_theme_stylebox_override("panel",panel_style(Color(.02,.02,.04,.78))); overlay.add_child(panel)
- overlay_label("Edifici",Vector2(38,700),Vector2(644,48),28)
- var buildings=[["Guild Hall",show_guild],["Portale",show_portal],["Casa dei Dadi",show_dice_house],["Fabbro",show_blacksmith],["Mercante",show_merchant],["Alloggi",show_heroes],["Magazzino",show_storage]]
- for i in buildings.size():
-  var col=i%2; var row=int(i/2)
-  var w=318 if i<6 else 644
-  overlay_button(buildings[i][0],Vector2(38+col*326,758+row*116),Vector2(w,96),buildings[i][1],29)
+ begin_overlay(city_bg(),.72); play_music("veyrath"); state.estus=state.estus_max
+ var vs=get_viewport_rect().size
+ var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
+ overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-190,54),36,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label("Oro %d · Schegge %d · Estus %d/%d"%[state.gold,state.shards,state.estus,state.estus_max],Vector2(24,62),Vector2(vs.x-190,44),23,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_button("Menu",Vector2(vs.x-150,24),Vector2(126,70),show_menu,24)
+ if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2((vs.x-480)/2,128),Vector2(480,64),show_dungeon,24)
+ var iw=minf(vs.x,(vs.y-250)*16.0/9.0); var ih=iw*9.0/16.0; var img_rect=Rect2(Vector2((vs.x-iw)/2,118+maxf(0,(vs.y-210-ih)/2)),Vector2(iw,ih))
+ var city=TextureRect.new(); city.texture=load(city_bg()); city.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; city.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; city.position=img_rect.position; city.size=img_rect.size; overlay.add_child(city)
+ city_hotspot("Fabbro",img_rect,Rect2(0,.27,.175,.55),show_blacksmith)
+ city_hotspot("Alloggi",img_rect,Rect2(.155,.16,.165,.47),show_heroes)
+ city_hotspot("Guild Hall",img_rect,Rect2(.315,.09,.365,.60),show_guild)
+ city_hotspot("Magazzino",img_rect,Rect2(.675,.16,.15,.25),show_storage)
+ city_hotspot("Portale",img_rect,Rect2(.705,.40,.12,.31),show_portal)
+ city_hotspot("Mercante",img_rect,Rect2(.82,.39,.18,.47),show_merchant)
+ city_hotspot("Casa dei Dadi",img_rect,Rect2(.545,.39,.125,.17),show_dice_house)
+ overlay_label("Tocca un edificio",Vector2(0,img_rect.end.y+18),Vector2(vs.x,48),25)
 func building_screen(name,desc):
  begin_overlay(city_bg(),.55); play_music("veyrath")
  var panel=Panel.new(); panel.position=Vector2(36,300); panel.size=Vector2(648,620); panel.add_theme_stylebox_override("panel",panel_style(Color(.03,.03,.06,.94))); overlay.add_child(panel)
@@ -137,10 +149,11 @@ func add_unit_card(n,img,sub):
  h.add_child(t); var l=Label.new(); l.text=n+"\n"+sub; l.add_theme_font_size_override("font_size",24); h.add_child(l)
 func show_portal():
  clear_screen("Portale","res://assets/backgrounds/portal.webp"); play_music("veyrath")
- label("Emisfero 1\nI Veyrath · II Lordran · III New Tokyo (bloccato) · IV Lumière (bloccato)\nEmisfero 2 bloccato")
- button("I Veyrath — Mappa continentale",func(): start_draft_world())
- button("II Lordran — dungeon legacy 50 piani",start_draft)
- button("I Veyrath",show_town)
+ label("Veyrath è la città hub: non è un continente esplorabile.\nScegli un continente da esplorare.\n\nEmisfero 1\nII Lordran · III New Tokyo (bloccato) · IV Lumière (bloccato)\nEmisfero 2 bloccato")
+ button("II Lordran — Mappa continentale",func(): start_draft_world())
+ button("III New Tokyo — bloccato",func(): pass)
+ button("IV Lumière — bloccato",func(): pass)
+ button("Torna a Veyrath (città hub)",show_town)
 func start_draft():
  draft_role=0; party=[]; show_draft()
 func show_draft():
@@ -389,7 +402,7 @@ func discover_around(id):
   if not state.world.discovered.has("boss"): state.world.discovered.append("boss")
  save_game()
 func show_continent_map():
- ensure_world(); clear_screen("Veyrath — Continente I",city_bg()); play_music("veyrath")
+ ensure_world(); clear_screen("Lordran — Continente II","res://assets/backgrounds/lordran1.jpg"); play_music("lordran")
  label("Party: "+party_text()+"\nOro %d · Schegge %d · Tocca una località scoperta."%[state.gold,state.shards],20)
  var field=Control.new(); field.custom_minimum_size=Vector2(672,760); field.clip_contents=true; content.add_child(field)
  # isometric placeholder terrain diamonds
