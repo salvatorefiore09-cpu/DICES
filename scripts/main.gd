@@ -50,7 +50,9 @@ func _on_resize():
  elif screen=="map": show_continent_map()
 func clear_screen(t,img):
  overlay.visible=false; margin.visible=true; shade.color=Color(0,0,0,.45)
- title.text=t; title.add_theme_font_size_override("font_size",42 if t.length()<24 else 32); set_bg(img)
+ title.text=t; title.add_theme_font_size_override("font_size",42 if t.length()<24 else 32)
+ if img=="": bg.texture=null; shade.color=Color(.015,.015,.025,1)
+ else: set_bg(img)
  for c in content.get_children(): c.queue_free()
 func begin_overlay(img,shade_alpha):
  margin.visible=false; overlay.visible=true; shade.color=Color(0,0,0,shade_alpha)
@@ -114,36 +116,40 @@ func show_town():
  if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2((vs.x-480)/2,128),Vector2(480,64),show_dungeon,24)
  var iw=minf(vs.x,(vs.y-250)*16.0/9.0); var ih=iw*9.0/16.0; var img_rect=Rect2(Vector2((vs.x-iw)/2,118+maxf(0,(vs.y-210-ih)/2)),Vector2(iw,ih))
  var city=TextureRect.new(); city.texture=load(city_bg()); city.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; city.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; city.position=img_rect.position; city.size=img_rect.size; overlay.add_child(city)
- city_hotspot("Fabbro",img_rect,Rect2(0,.27,.175,.55),show_blacksmith)
+ city_hotspot("Fabbro e Dadi",img_rect,Rect2(0,.27,.175,.55),show_blacksmith)
  city_hotspot("Alloggi",img_rect,Rect2(.155,.16,.165,.47),show_heroes)
  city_hotspot("Guild Hall",img_rect,Rect2(.315,.09,.365,.60),show_guild)
  city_hotspot("Magazzino",img_rect,Rect2(.675,.16,.15,.25),show_storage)
  city_hotspot("Portale",img_rect,Rect2(.705,.40,.12,.31),show_portal)
  city_hotspot("Mercante",img_rect,Rect2(.82,.39,.18,.47),show_merchant)
- city_hotspot("Casa dei Dadi",img_rect,Rect2(.545,.39,.125,.17),show_dice_house)
  overlay_label("Tocca un edificio",Vector2(0,img_rect.end.y+18),Vector2(vs.x,48),25)
-func building_screen(name,desc):
- begin_overlay(city_bg(),.55); play_music("veyrath")
- var panel=Panel.new(); panel.position=Vector2(36,300); panel.size=Vector2(648,620); panel.add_theme_stylebox_override("panel",panel_style(Color(.03,.03,.06,.94))); overlay.add_child(panel)
- overlay_label(name,Vector2(60,330),Vector2(600,80),42)
- overlay_label(desc,Vector2(70,430),Vector2(580,220),27)
-func building_back():
- overlay_button("Indietro",Vector2(150,800),Vector2(420,80),show_town,29)
+func building_screen(name,desc,interior=""):
+ # Interno dedicato se disponibile; altrimenti placeholder scuro, mai la città dietro.
+ if interior!="" and ResourceLoader.exists(interior): begin_overlay(interior,.22)
+ else: begin_overlay("",.97)
+ play_music("veyrath")
+ var vs=get_viewport_rect().size; var pw=minf(760,vs.x-48); var px=(vs.x-pw)/2; var py=maxf(36,vs.y*.52); var ph=minf(520,vs.y-py-28)
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.add_theme_stylebox_override("panel",panel_style(Color(.03,.03,.06,.90))); overlay.add_child(panel)
+ overlay_label(name,Vector2(px+24,py+14),Vector2(pw-48,64),40)
+ overlay_label(desc,Vector2(px+34,py+84),Vector2(pw-68,150),25)
+ return Rect2(px,py,pw,ph)
+func building_button(text,rect,slot,fn):
+ var bw=minf(500,rect.size.x-72); var b=overlay_button(text,Vector2(rect.position.x+(rect.size.x-bw)/2,rect.position.y+rect.size.y-216+slot*94),Vector2(bw,80),fn,27); return b
+func building_back(rect):
+ building_button("Indietro",rect,1,show_town)
 func show_guild():
- building_screen("Guild Hall","Bob, Codex, salvataggio e Reliquie della Gilda.")
- overlay_button("Salva partita",Vector2(150,680),Vector2(420,80),func(): save_game(); show_guild(),28); building_back()
-func show_dice_house():
- building_screen("Casa dei Dadi","Sei dadi equipaggiati a 8 facce: Cura, Difendi, Salta, 2, 3, 4, 5, 6."); building_back()
+ var r=building_screen("Guild Hall","Bob, Codex, salvataggio e Reliquie della Gilda.","res://assets/backgrounds/guild_hall_interior.jpg")
+ building_button("Salva partita",r,0,func(): save_game(); show_guild()); building_back(r)
 func show_blacksmith():
- building_screen("Fabbro","Migliora l'Estus: +1 carica per 300 oro e 10 Schegge.\nCariche attuali: %d"%state.estus_max)
- var b=overlay_button("Estus +1 carica",Vector2(150,680),Vector2(420,80),upgrade_estus,28); b.disabled=state.gold<300 or state.shards<10; building_back()
+ var r=building_screen("Fabbro e Dadi","Dadi equipaggiati: 6 dadi a 8 facce (Cura, Difendi, Salta, 2, 3, 4, 5, 6).\nUpgrade Estus: +1 carica per 300 oro e 10 Schegge. Cariche attuali: %d · Oro %d · Schegge %d"%[state.estus_max,state.gold,state.shards],"res://assets/backgrounds/blacksmith_interior.jpg")
+ var b=building_button("Migliora Estus: +1 carica",r,0,upgrade_estus); b.disabled=state.gold<300 or state.shards<10; building_back(r)
 func show_merchant():
- building_screen("Mercante","Pozione Grande: cura 50%%, 160 oro.\nOro %d · Grandi %d · Cure %d"%[state.gold,state.large,state.potions])
- var b=overlay_button("Compra Pozione Grande",Vector2(120,680),Vector2(480,80),buy_large_town,28); b.disabled=state.gold<160; building_back()
+ var r=building_screen("Mercante","Pozione Grande: cura 50%%, 160 oro.\nOro %d · Grandi %d · Cure %d"%[state.gold,state.large,state.potions])
+ var b=building_button("Compra Pozione Grande",r,0,buy_large_town); b.disabled=state.gold<160; building_back(r)
 func show_storage():
- building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione."); building_back()
+ var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione."); building_back(r)
 func show_heroes():
- clear_screen("Alloggi","res://assets/backgrounds/guild.webp")
+ clear_screen("Alloggi","res://assets/backgrounds/alloggi_interior.jpg")
  for id in HEROES: add_unit_card(HEROES[id].name+" · "+HEROES[id].role,"res://assets/heroes/%s_front.webp"%id,"HP %d · ATK %d"%[HEROES[id].hp,HEROES[id].atk])
  button("Indietro",show_town)
 func add_unit_card(n,img,sub):
