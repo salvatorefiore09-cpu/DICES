@@ -16,8 +16,8 @@ const BOSSES=[
  {"name":"Campanaro Sommerso","hp":650,"atk":30,"img":"boss_lordran_bell_ringer_submerged_front.webp","music":"boss1"},
  {"name":"Sacerdotessa delle Maree","hp":760,"atk":32,"img":"boss_lordran_baroness_tides_front.webp","music":"boss2"},
  {"name":"Aurelian, Papa-Re","hp":1150,"atk":36,"img":"boss_lordran_aurelian_pope_king_front.webp","music":"boss3"}]
-var bg:TextureRect; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0}
+var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var has_save=false
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(330,650),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(170,540),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -37,16 +37,27 @@ var world_restored=false; var draft_role=0; var combat_context="dungeon"; var cu
 var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1
 func _ready():
  randomize(); bg=TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(bg)
- var shade=ColorRect.new(); shade.color=Color(0,0,0,.45); shade.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shade)
- var margin=MarginContainer.new(); margin.set_anchors_preset(Control.PRESET_FULL_RECT); margin.add_theme_constant_override("margin_left",24); margin.add_theme_constant_override("margin_right",24); margin.add_theme_constant_override("margin_top",24); margin.add_theme_constant_override("margin_bottom",24); add_child(margin)
+ shade=ColorRect.new(); shade.color=Color(0,0,0,.45); shade.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shade)
+ margin=MarginContainer.new(); margin.set_anchors_preset(Control.PRESET_FULL_RECT); margin.add_theme_constant_override("margin_left",24); margin.add_theme_constant_override("margin_right",24); margin.add_theme_constant_override("margin_top",24); margin.add_theme_constant_override("margin_bottom",24); add_child(margin)
  var root=VBoxContainer.new(); root.add_theme_constant_override("separation",14); margin.add_child(root)
  title=Label.new(); title.add_theme_font_size_override("font_size",42); title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; root.add_child(title)
  var scroll=ScrollContainer.new(); scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; root.add_child(scroll)
  content=VBoxContainer.new(); content.size_flags_horizontal=Control.SIZE_EXPAND_FILL; content.add_theme_constant_override("separation",12); scroll.add_child(content)
+ overlay=Control.new(); overlay.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(overlay)
  music=AudioStreamPlayer.new(); add_child(music); load_game(); ensure_world(); show_menu()
 func clear_screen(t,img):
+ overlay.visible=false; margin.visible=true; shade.color=Color(0,0,0,.45)
  title.text=t; title.add_theme_font_size_override("font_size",42 if t.length()<24 else 32); set_bg(img)
  for c in content.get_children(): c.queue_free()
+func begin_overlay(img,shade_alpha):
+ margin.visible=false; overlay.visible=true; shade.color=Color(0,0,0,shade_alpha)
+ if img=="": bg.texture=null
+ else: set_bg(img)
+ for c in overlay.get_children(): c.queue_free()
+func overlay_label(text,pos,size,font=28,align=HORIZONTAL_ALIGNMENT_CENTER):
+ var l=Label.new(); l.text=text; l.position=pos; l.size=size; l.horizontal_alignment=align; l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.add_theme_font_size_override("font_size",font); l.add_theme_color_override("font_shadow_color",Color.BLACK); l.add_theme_constant_override("shadow_offset_x",2); l.add_theme_constant_override("shadow_offset_y",2); overlay.add_child(l); return l
+func overlay_button(text,pos,size,fn,font=27):
+ var b=Button.new(); b.text=text; b.position=pos; b.size=size; b.add_theme_font_size_override("font_size",font); b.add_theme_stylebox_override("normal",panel_style(Color(.05,.05,.09,.88))); b.add_theme_stylebox_override("hover",panel_style(Color(.22,.16,.08,.95))); b.add_theme_stylebox_override("pressed",panel_style(Color(.35,.24,.08,.98))); b.add_theme_stylebox_override("disabled",panel_style(Color(.05,.05,.05,.55))); b.pressed.connect(fn); overlay.add_child(b); return b
 func set_bg(path):
  if ResourceLoader.exists(path): bg.texture=load(path)
 func label(text,size=24):
@@ -63,27 +74,59 @@ func play_music(name):
 func save_game():
  state["party"]=party
  if state.has("world") and state.world is Dictionary: state.world["current"]=current_location
- var f=FileAccess.open("user://dices_save.json",FileAccess.WRITE); f.store_string(JSON.stringify(state))
+ var f=FileAccess.open("user://dices_save.json",FileAccess.WRITE); f.store_string(JSON.stringify(state)); has_save=true
 func load_game():
  if FileAccess.file_exists("user://dices_save.json"):
+  has_save=true
   var d=JSON.parse_string(FileAccess.get_file_as_string("user://dices_save.json"))
   if d is Dictionary: state.merge(d,true); party=state.get("party",[])
 func show_menu():
- clear_screen("DICES","res://assets/backgrounds/town.webp"); play_music("veyrath")
- label("Dark fantasy RPG roguelike",28)
- button("Continua / Veyrath",show_town)
- button("Nuova partita",func(): state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0}; party=[]; save_game(); show_town())
- button("Come si gioca",func(): clear_screen("Regole","res://assets/backgrounds/guild.webp"); label("Draft Tank → DPS → Supporto, 3 scelte per ruolo. Lordran: 50 piani, checkpoint ai piani 1/18/35, boss ai piani 17/34/50. Dadi a 8 facce: Cura, Difendi, Salta, 2, 3, 4, 5, 6. Assegna un dado a ogni eroe."); button("Indietro",show_menu))
+ begin_overlay("",.96); play_music("veyrath")
+ overlay_label("DICES",Vector2(60,250),Vector2(600,130),92)
+ overlay_label("Dark fantasy RPG",Vector2(60,390),Vector2(600,60),30)
+ overlay_button("Nuova partita",Vector2(150,620),Vector2(420,86),new_game,32)
+ var cont=overlay_button("Continua",Vector2(150,735),Vector2(420,86),show_town,32); cont.disabled=not has_save
+ overlay_button("Esci",Vector2(150,850),Vector2(420,86),func(): get_tree().quit(),32)
+func new_game():
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
+func city_stage():
+ var v=int(state.get("city_stage",state.get("city_level",state.get("restoration",1))))
+ return clampi(v,1,7)
+func city_bg(): return "res://assets/backgrounds/veyrath_stage%d.jpg"%city_stage()
 func show_town():
- clear_screen("Veyrath","res://assets/backgrounds/town.webp"); play_music("veyrath")
- label("Oro %d · Schegge %d · Estus %d/%d · Pozioni %d · Grandi %d"%[state.gold,state.shards,state.estus,state.estus_max,state.potions,state.large])
- state.estus=state.estus_max
- button("Portale",show_portal)
- button("Mercante: Pozione Grande 50% — 160 oro",buy_large_town)
- button("Fabbro: Estus +1 carica — 300 oro + 10 Schegge",upgrade_estus)
- button("Alloggi: eroi",show_heroes)
- button("Salva",func(): save_game(); label("Salvato."))
- if state.expedition: button("Riprendi spedizione Piano %d"%state.floor,show_dungeon)
+ begin_overlay(city_bg(),.10); play_music("veyrath"); state.estus=state.estus_max
+ var top=Panel.new(); top.position=Vector2(0,0); top.size=Vector2(720,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.72))); overlay.add_child(top)
+ overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(470,54),36,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label("Oro %d · Schegge %d · Estus %d/%d"%[state.gold,state.shards,state.estus,state.estus_max],Vector2(24,62),Vector2(520,44),23,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_button("Menu",Vector2(570,24),Vector2(126,70),show_menu,24)
+ if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2(120,128),Vector2(480,64),show_dungeon,24)
+ var panel=Panel.new(); panel.position=Vector2(18,690); panel.size=Vector2(684,560); panel.add_theme_stylebox_override("panel",panel_style(Color(.02,.02,.04,.78))); overlay.add_child(panel)
+ overlay_label("Edifici",Vector2(38,700),Vector2(644,48),28)
+ var buildings=[["Guild Hall",show_guild],["Portale",show_portal],["Casa dei Dadi",show_dice_house],["Fabbro",show_blacksmith],["Mercante",show_merchant],["Alloggi",show_heroes],["Magazzino",show_storage]]
+ for i in buildings.size():
+  var col=i%2; var row=int(i/2)
+  var w=318 if i<6 else 644
+  overlay_button(buildings[i][0],Vector2(38+col*326,758+row*116),Vector2(w,96),buildings[i][1],29)
+func building_screen(name,desc):
+ begin_overlay(city_bg(),.55); play_music("veyrath")
+ var panel=Panel.new(); panel.position=Vector2(36,300); panel.size=Vector2(648,620); panel.add_theme_stylebox_override("panel",panel_style(Color(.03,.03,.06,.94))); overlay.add_child(panel)
+ overlay_label(name,Vector2(60,330),Vector2(600,80),42)
+ overlay_label(desc,Vector2(70,430),Vector2(580,220),27)
+func building_back():
+ overlay_button("Indietro",Vector2(150,800),Vector2(420,80),show_town,29)
+func show_guild():
+ building_screen("Guild Hall","Bob, Codex, salvataggio e Reliquie della Gilda.")
+ overlay_button("Salva partita",Vector2(150,680),Vector2(420,80),func(): save_game(); show_guild(),28); building_back()
+func show_dice_house():
+ building_screen("Casa dei Dadi","Sei dadi equipaggiati a 8 facce: Cura, Difendi, Salta, 2, 3, 4, 5, 6."); building_back()
+func show_blacksmith():
+ building_screen("Fabbro","Migliora l'Estus: +1 carica per 300 oro e 10 Schegge.\nCariche attuali: %d"%state.estus_max)
+ var b=overlay_button("Estus +1 carica",Vector2(150,680),Vector2(420,80),upgrade_estus,28); b.disabled=state.gold<300 or state.shards<10; building_back()
+func show_merchant():
+ building_screen("Mercante","Pozione Grande: cura 50%%, 160 oro.\nOro %d · Grandi %d · Cure %d"%[state.gold,state.large,state.potions])
+ var b=overlay_button("Compra Pozione Grande",Vector2(120,680),Vector2(480,80),buy_large_town,28); b.disabled=state.gold<160; building_back()
+func show_storage():
+ building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione."); building_back()
 func show_heroes():
  clear_screen("Alloggi","res://assets/backgrounds/guild.webp")
  for id in HEROES: add_unit_card(HEROES[id].name+" · "+HEROES[id].role,"res://assets/heroes/%s_front.webp"%id,"HP %d · ATK %d"%[HEROES[id].hp,HEROES[id].atk])
@@ -164,7 +207,7 @@ func roll_dice():
  dice=[]; assigned={}; selected_die=-1; var faces=["Cura","Difendi","Salta","2","3","4","5","6"]
  for i in 6: dice.append(faces[randi()%faces.size()])
 func show_combat():
- clear_screen("Combattimento · "+(loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor),area_bg() if combat_context=="dungeon" else "res://assets/backgrounds/town.webp")
+ clear_screen("Combattimento · "+(loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor),area_bg() if combat_context=="dungeon" else city_bg())
  var field=Control.new(); field.custom_minimum_size=Vector2(672,560); field.clip_contents=true; content.add_child(field)
  var ground=Polygon2D.new(); ground.polygon=PackedVector2Array([Vector2(35,205),Vector2(637,150),Vector2(672,560),Vector2(0,700)]); ground.color=Color(.08,.07,.10,.58); field.add_child(ground)
  for i in 5:
@@ -261,20 +304,20 @@ func apply_nix(e,hero):
  else: e.status[kinds[randi()%3]]=2
 func combat_won():
  var gold=randi_range(60,140)+state.floor*4; var shards=randi_range(1,4); state.gold+=gold; state.shards+=shards
- clear_screen("Vittoria","res://assets/backgrounds/lordran1.jpg" if combat_context=="dungeon" else "res://assets/backgrounds/town.webp"); play_music("lordran" if combat_context=="dungeon" else "veyrath"); label("+%d oro · +%d Schegge"%[gold,shards])
+ clear_screen("Vittoria","res://assets/backgrounds/lordran1.jpg" if combat_context=="dungeon" else city_bg()); play_music("lordran" if combat_context=="dungeon" else "veyrath"); label("+%d oro · +%d Schegge"%[gold,shards])
  if combat_context=="world": complete_location(current_location); button("Torna alla mappa",show_continent_map)
  elif combat_context=="world_event": button("Riprendi viaggio",resume_travel)
  else: button("Prosegui",advance)
 func defeat():
  var kept_gold=int(state.gold*.25); var kept_shards=max(1,int(state.shards*.10)); state.gold=kept_gold; state.shards=kept_shards; state.expedition=false; state.floor=0; party=[]; save_game()
- clear_screen("Sconfitta","res://assets/backgrounds/town.webp"); play_music("veyrath"); label("Conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1)."%[kept_gold,kept_shards]); button("Veyrath",show_town)
+ clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("Conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1)."%[kept_gold,kept_shards]); button("Veyrath",show_town)
 func victory():
  state.expedition=false; state.floor=0; save_game(); clear_screen("Lordran conquistata","res://assets/backgrounds/throne.jpg"); label("Aurelian è caduto."); button("Veyrath",show_town)
 
 func buy_large_town():
- if state.gold>=160: state.gold-=160; state.large+=1; save_game(); show_town()
+ if state.gold>=160: state.gold-=160; state.large+=1; save_game(); show_merchant()
 func upgrade_estus():
- if state.gold>=300 and state.shards>=10: state.gold-=300; state.shards-=10; state.estus_max+=1; save_game(); show_town()
+ if state.gold>=300 and state.shards>=10: state.gold-=300; state.shards-=10; state.estus_max+=1; state.estus=state.estus_max; save_game(); show_blacksmith()
 func choose_hero(chosen):
  party.append({"id":chosen,"hp":HEROES[chosen].hp,"maxhp":HEROES[chosen].hp}); draft_role+=1
  if draft_role<3: show_draft()
@@ -346,7 +389,7 @@ func discover_around(id):
   if not state.world.discovered.has("boss"): state.world.discovered.append("boss")
  save_game()
 func show_continent_map():
- ensure_world(); clear_screen("Veyrath — Continente I","res://assets/backgrounds/town.webp"); play_music("veyrath")
+ ensure_world(); clear_screen("Veyrath — Continente I",city_bg()); play_music("veyrath")
  label("Party: "+party_text()+"\nOro %d · Schegge %d · Tocca una località scoperta."%[state.gold,state.shards],20)
  var field=Control.new(); field.custom_minimum_size=Vector2(672,760); field.clip_contents=true; content.add_child(field)
  # isometric placeholder terrain diamonds
@@ -467,4 +510,4 @@ func complete_location(id):
   if id=="boss": state.world.boss_defeated=true
  discover_around(id); save_game()
 func extract_world():
- state.expedition=false; save_game(); clear_screen("Estrazione riuscita","res://assets/backgrounds/town.webp"); label("Loot assicurato. Scoperte e percorsi restano permanenti."); button("Veyrath",show_town)
+ state.expedition=false; save_game(); clear_screen("Estrazione riuscita",city_bg()); label("Loot assicurato. Scoperte e percorsi restano permanenti."); button("Veyrath",show_town)
