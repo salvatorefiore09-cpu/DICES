@@ -49,6 +49,7 @@ func _on_resize():
  if screen=="combat": show_combat()
  elif screen=="map": show_continent_map()
  elif screen=="portal": show_portal()
+ elif screen=="draft": show_draft(false)
 func clear_screen(t,img):
  screen=""; overlay.visible=false; margin.visible=true; shade.color=Color(0,0,0,.45)
  title.text=t; title.add_theme_font_size_override("font_size",42 if t.length()<24 else 32)
@@ -179,17 +180,50 @@ func show_portal():
  var hemisphere=overlay_button("Spostati al secondo emisfero (coming soon)",Vector2(maxf(16,(vs.x-760)/2),vs.y-178),Vector2(minf(vs.x-32,760),82),func(): pass,30)
  hemisphere.disabled=true; hemisphere.add_theme_color_override("font_disabled_color",Color(.78,.78,.84)); hemisphere.add_theme_stylebox_override("disabled",panel_style(Color(0,0,0,.62)))
  overlay_button("Indietro",Vector2((vs.x-260)/2,vs.y-82),Vector2(260,62),show_town,25)
+const ABILITIES={
+ "julian":"Marchio +10% · Servo Ombra","altair":"Invisibilità · critico garantito","dante":"Stile · Devil Trigger","nix":"Fiale Fuoco/Veleno/Fulmine · Catalizzatore","malenia":"Parry · Ultima Lama",
+ "deathwing":"Singolo bersaglio +35% · furia e lifesteal","cassia":"Rallenta i nemici · riavvolge il wipe","wraith":"Ampolla spettrale · Seconda Vita","kratos":"Resolve · Titan's Cleaver",
+ "pharos":"Cura party 25% · forma Orso","tribilion":"Orchestra crescente · cura party 20%","tyrande":"Cura party 25% · Mass Resurrect","vesper":"Party lifesteal 15% · marchio cremisi"}
 func start_draft():
- draft_role=0; party=[]; show_draft()
-func show_draft():
- var roles=["Tank","DPS","Supporto"]; var role=roles[draft_role]; clear_screen("Scegli il tuo "+role,"res://assets/backgrounds/portal.webp")
- var pool=[]
- for id in HEROES:
-  if HEROES[id].role==role: pool.append(id)
- pool.shuffle(); draft_choices=pool.slice(0,3)
- for id in draft_choices:
-  add_unit_card(HEROES[id].name+" · "+role,"res://assets/heroes/%s_front.webp"%id,"HP %d · ATK %d"%[HEROES[id].hp,HEROES[id].atk])
-  button("Scegli "+HEROES[id].name,choose_hero.bind(id))
+ draft_role=0; party=[]; draft_choices=[]; show_draft()
+func show_draft(new_choices=true):
+ screen="draft"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.62); play_music("veyrath")
+ var roles=["Tank","DPS","Supporto"]; var role=roles[draft_role]
+ if new_choices or draft_choices.size()!=3:
+  var pool=[]
+  for id in HEROES:
+   if HEROES[id].role==role: pool.append(id)
+  pool.shuffle(); draft_choices=pool.slice(0,3)
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("DRAFT · LORDRAN",Vector2(0,10),Vector2(vs.x,52),36 if land else 34)
+ overlay_label("Scegli il tuo %s  ·  %d/3"%[role,draft_role+1],Vector2(0,62),Vector2(vs.x,58),42 if land else 40)
+ var top=126.0; var bottom=118.0
+ var iw=minf(vs.x-24,(vs.y-top-bottom)*16.0/9.0); var ih=iw*9.0/16.0
+ var img_rect=Rect2(Vector2((vs.x-iw)/2,top+maxf(0,(vs.y-top-bottom-ih)/2)),Vector2(iw,ih))
+ var chamber=TextureRect.new(); chamber.texture=load("res://assets/backgrounds/draft_portal.jpg"); chamber.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; chamber.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; chamber.position=img_rect.position; chamber.size=img_rect.size; overlay.add_child(chamber)
+ var pedestal_x=[.235,.50,.765]
+ for i in 3:
+  var id=draft_choices[i]; var cx=img_rect.position.x+pedestal_x[i]*img_rect.size.x
+  var card_w=minf(img_rect.size.x*.30,360); var hero_h=img_rect.size.y*.48; var hero_w=card_w*.82
+  var hero=TextureRect.new(); hero.texture=load("res://assets/heroes/%s_front.webp"%id); hero.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; hero.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; hero.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  hero.position=Vector2(cx-hero_w/2,img_rect.position.y+img_rect.size.y*.16); hero.size=Vector2(hero_w,hero_h); overlay.add_child(hero)
+  var info_y=img_rect.position.y+img_rect.size.y*.665
+  var panel=Panel.new(); panel.position=Vector2(cx-card_w/2,info_y); panel.size=Vector2(card_w,maxf(126,img_rect.size.y*.24)); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_theme_stylebox_override("panel",panel_style(Color(.02,.02,.05,.88))); overlay.add_child(panel)
+  overlay_label(HEROES[id].name,Vector2(cx-card_w/2+8,info_y+4),Vector2(card_w-16,44),30 if land else 25)
+  overlay_label("%s · HP %d · ATK %d"%[role,HEROES[id].hp,HEROES[id].atk],Vector2(cx-card_w/2+8,info_y+48),Vector2(card_w-16,34),20 if land else 15)
+  overlay_label(ABILITIES[id],Vector2(cx-card_w/2+12,info_y+82),Vector2(card_w-24,panel.size.y-88),19 if land else 14)
+  var b=Button.new(); b.position=Vector2(cx-card_w/2,img_rect.position.y+img_rect.size.y*.13); b.size=Vector2(card_w,img_rect.size.y*.85); b.tooltip_text="Scegli "+HEROES[id].name
+  b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); b.add_theme_stylebox_override("hover",panel_style(Color(1,.75,.25,.16))); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.75,.25,.34))); b.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.20)))
+  b.pressed.connect(choose_hero.bind(id)); overlay.add_child(b)
+ var py=vs.y-104; var pw=minf(860,vs.x-32); var px=(vs.x-pw)/2
+ var preview=Panel.new(); preview.position=Vector2(px,py); preview.size=Vector2(pw,88); preview.add_theme_stylebox_override("panel",panel_style(Color(.03,.03,.06,.92))); overlay.add_child(preview)
+ overlay_label("PARTY",Vector2(px+18,py+8),Vector2(110,70),22,HORIZONTAL_ALIGNMENT_LEFT)
+ for i in 3:
+  var slot_x=px+132+i*((pw-150)/3)
+  var txt="— %s —"%roles[i]
+  if i<party.size(): txt="%s\n%s"%[HEROES[party[i].id].name,roles[i]]
+  elif i==draft_role: txt="▶ %s"%roles[i]
+  overlay_label(txt,Vector2(slot_x,py+8),Vector2((pw-150)/3-8,70),21 if land else 18)
 func area_bg():
  if state.floor>=35: return "res://assets/backgrounds/throne.jpg"
  if state.floor>=18: return "res://assets/backgrounds/lordran2.jpg"
