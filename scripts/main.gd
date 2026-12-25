@@ -19,21 +19,21 @@ const BOSSES=[
 var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var has_save=false
 var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1}
 const LOCATIONS=[
- {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(330,650),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
- {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(170,540),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
- {"id":"shrine","name":"Santuario del Fiume","type":"Luogo speciale","pos":Vector2(500,545),"danger":2,"desc":"Acque sacre e una chiave sommersa."},
- {"id":"ruins","name":"Rovine Ashen","type":"Rovine antiche","pos":Vector2(150,390),"danger":3,"desc":"Archivi bruciati della vecchia Gilda."},
- {"id":"hollowwood","name":"Hollowwood","type":"Territorio pericoloso","pos":Vector2(505,385),"danger":3,"desc":"Foresta morta, sentieri che si spostano."},
- {"id":"fortress","name":"Fortezza Spezzata","type":"Rovine antiche","pos":Vector2(330,300),"danger":4,"desc":"Mura contese da una fazione ostile."},
- {"id":"mine","name":"Miniera Profonda","type":"Dungeon maggiore","pos":Vector2(145,205),"danger":4,"desc":"Gallerie, loot e creature delle profondità."},
- {"id":"temple","name":"Tempio del Velo","type":"Luogo speciale","pos":Vector2(515,200),"danger":4,"desc":"Rituali e anomalie del Velo."},
- {"id":"depths","name":"Shattered Depths","type":"Dungeon maggiore","pos":Vector2(330,145),"danger":5,"desc":"Abisso fratturato sotto Lordran."},
- {"id":"boss","name":"Trono di Cenere","type":"Boss regionale","pos":Vector2(330,55),"danger":5,"desc":"Il Guardiano di Cenere attende."}]
+ {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
+ {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
+ {"id":"shrine","name":"Santuario del Fiume","type":"Luogo speciale","pos":Vector2(555,855),"danger":2,"desc":"Acque sacre e una chiave sommersa."},
+ {"id":"ruins","name":"Rovine Ashen","type":"Rovine antiche","pos":Vector2(145,650),"danger":3,"desc":"Archivi bruciati della vecchia Gilda."},
+ {"id":"hollowwood","name":"Hollowwood","type":"Territorio pericoloso","pos":Vector2(255,560),"danger":3,"desc":"Foresta morta, sentieri che si spostano."},
+ {"id":"fortress","name":"Fortezza Spezzata","type":"Rovine antiche","pos":Vector2(575,505),"danger":4,"desc":"Mura contese da una fazione ostile."},
+ {"id":"mine","name":"Miniera Profonda","type":"Dungeon maggiore","pos":Vector2(175,435),"danger":4,"desc":"Gallerie, loot e creature delle profondità."},
+ {"id":"temple","name":"Tempio del Velo","type":"Luogo speciale","pos":Vector2(605,370),"danger":4,"desc":"Rituali e anomalie del Velo."},
+ {"id":"depths","name":"Shattered Depths","type":"Dungeon maggiore","pos":Vector2(350,335),"danger":5,"desc":"Abisso fratturato sotto Lordran."},
+ {"id":"boss","name":"Trono di Cenere","type":"Boss regionale","pos":Vector2(350,175),"danger":5,"desc":"Il Guardiano di Cenere attende."}]
 const PATHS=[
  ["outpost","fields","open"],["outpost","shrine","open"],["fields","ruins","open"],["shrine","hollowwood","open"],
  ["ruins","fortress","open"],["hollowwood","fortress","open"],["ruins","mine","open"],["hollowwood","temple","open"],
  ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
-var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(330,650); var travel_route=[]; var travel_index=0; var travel_event_done=false
+var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(520,1085); var travel_route=[]; var travel_index=0; var travel_event_done=false
 var screen=""; var fade_rect:ColorRect; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1
 func _ready():
  randomize(); bg=TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(bg)
@@ -495,45 +495,78 @@ func discover_around(id):
   state.world.hidden_found.append(path_key("fields","boss"))
   if not state.world.discovered.has("boss"): state.world.discovered.append("boss")
  save_game()
+func map_symbol(l):
+ if state.world.completed.has(l.id): return "✓"
+ match l.type:
+  "Insediamento": return "⌂"
+  "Territorio pericoloso": return "⚔"
+  "Luogo speciale": return "✦"
+  "Rovine antiche": return "♜"
+  "Dungeon maggiore": return "☠"
+  "Boss regionale": return "♛"
+ return "◆"
 func show_continent_map():
- screen="map"; ensure_world(); begin_overlay("res://assets/backgrounds/lordran_map.jpg",.35); play_music("lordran")
+ screen="map"; ensure_world(); begin_overlay("res://assets/backgrounds/lordran1.jpg",.55); play_music("lordran")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
  overlay_label("Lordran — Continente II",Vector2(0,4),Vector2(vs.x,54),38)
  overlay_label("Party: "+party_text()+" · Oro %d · Schegge %d"%[state.gold,state.shards],Vector2(24,58),Vector2(vs.x-48,40),20 if land else 16)
  var panel_h=190.0 if land else 300.0
- var avail=Rect2(24,104,vs.x-48,vs.y-panel_h-122)
+ var avail=Rect2(24,126,vs.x-48,vs.y-panel_h-144)
  var scale=minf(avail.size.x/700.0,avail.size.y/1244.0)
  var map_size=Vector2(700,1244)*scale
  var origin=avail.position+(avail.size-map_size)/2
- var map_panel=Panel.new(); map_panel.position=origin-Vector2(14,14); map_panel.size=map_size+Vector2(28,28); map_panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.04,.06,.72))); overlay.add_child(map_panel)
- var map_img=TextureRect.new(); map_img.texture=load("res://assets/backgrounds/lordran_map.jpg"); map_img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; map_img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; map_img.position=origin; map_img.size=map_size; overlay.add_child(map_img)
- var mp=func(p): return origin+Vector2(p.x,p.y*1.72)*scale
- for row in 12:
-  for col in 8:
-   var c=mp.call(Vector2(42+col*84+(42 if row%2 else 0),35+row*62))
-   var tile=Polygon2D.new(); tile.polygon=PackedVector2Array([c+Vector2(0,-31*scale),c+Vector2(42*scale,0),c+Vector2(0,31*scale),c+Vector2(-42*scale,0)])
-   tile.color=Color(.16,.20,.16,.18) if (row+col)%3==0 else Color(.23,.20,.16,.18) if (row+col)%3==1 else Color(.13,.16,.20,.18); overlay.add_child(tile)
+ # Cornice gotica stratificata: ombra, metallo scuro, oro antico, filetto interno.
+ for layer in [[30,Color(0,0,0,.75)],[22,Color(.10,.08,.05,.98)],[15,Color(.48,.34,.12,.98)],[9,Color(.16,.12,.07,.98)]]:
+  var fp=Panel.new(); fp.position=origin-Vector2(layer[0],layer[0]); fp.size=map_size+Vector2(layer[0]*2,layer[0]*2)
+  var st=StyleBoxFlat.new(); st.bg_color=layer[1]; st.border_color=Color(.82,.62,.25,.95); st.set_border_width_all(2); st.set_corner_radius_all(6); st.shadow_color=Color(0,0,0,.8); st.shadow_size=12
+  fp.add_theme_stylebox_override("panel",st); overlay.add_child(fp)
+ var map_img=TextureRect.new(); map_img.texture=load("res://assets/backgrounds/lordran_map_vertical.jpg"); map_img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; map_img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; map_img.position=origin; map_img.size=map_size; overlay.add_child(map_img)
+ var mp=func(p): return origin+Vector2(p.x/700.0*map_size.x,p.y/1244.0*map_size.y)
+ # Connessioni curve puntinate in oro; rosse se bloccate.
  for e in PATHS:
-  var st=path_state(e[0],e[1])
-  if st=="hidden": continue
+  var stt=path_state(e[0],e[1])
+  if stt=="hidden": continue
   if not state.world.discovered.has(e[0]) and not state.world.discovered.has(e[1]): continue
-  var line=Line2D.new(); line.points=PackedVector2Array([mp.call(loc_by_id(e[0]).pos),mp.call(loc_by_id(e[1]).pos)]); line.width=maxf(4,7*scale)
-  line.default_color=Color(.85,.68,.35,.95) if st=="open" else Color(.85,.28,.2,.95); overlay.add_child(line)
+  var a=mp.call(loc_by_id(e[0]).pos); var b=mp.call(loc_by_id(e[1]).pos)
+  var mid=(a+b)/2+Vector2(-(b-a).y,(b-a).x).normalized()*22*scale
+  for i in 17:
+   var t=i/16.0; var q=a.lerp(mid,t).lerp(mid.lerp(b,t),t)
+   var dot=Polygon2D.new(); var pts=PackedVector2Array(); var r=maxf(2.5,5*scale)
+   for j in 10:
+    var ang=TAU*j/10.0; pts.append(q+Vector2(cos(ang)*r,sin(ang)*r))
+   dot.polygon=pts; dot.color=Color(.95,.78,.38,.95) if stt=="open" else Color(.9,.3,.22,.95); overlay.add_child(dot)
+ # Fog atmosferica a strati sulle zone inesplorate.
  for l in LOCATIONS:
-  if not state.world.discovered.has(l.id):
-   var fog=Polygon2D.new(); var pts=PackedVector2Array()
+  if state.world.discovered.has(l.id): continue
+  for k in 5:
+   var fog=Polygon2D.new(); var pts=PackedVector2Array(); var c=mp.call(l.pos)+Vector2((k-2)*34*scale,((k*37)%3-1)*28*scale)
    for i in 24:
-    var a=TAU*i/24.0; pts.append(mp.call(l.pos)+Vector2(cos(a)*82*scale,sin(a)*56*scale))
-   fog.polygon=pts; fog.color=Color(.02,.02,.05,.84); overlay.add_child(fog)
- var node=Vector2(168,80) if land else Vector2(150,78)
+    var ang=TAU*i/24.0; pts.append(c+Vector2(cos(ang)*(105-k*9)*scale,sin(ang)*(68-k*6)*scale))
+   fog.polygon=pts; fog.color=Color(.55,.60,.68,.10) if k%2 else Color(.03,.04,.08,.34); overlay.add_child(fog)
+  overlay_label("?",mp.call(l.pos)-Vector2(20,24),Vector2(40,48),30)
+ # Nodi illustrati: medaglione oro/scuro, simbolo per tipo, targhetta nome.
  for l in LOCATIONS:
   if not state.world.discovered.has(l.id): continue
-  var mark="◆" if state.world.completed.has(l.id) else "●" if state.world.explored.has(l.id) else "?"
-  var id=l.id
-  var b=overlay_button(mark+" "+l.name,mp.call(l.pos)-node/2,node,func(): selected_location=id; show_continent_map(),19)
-  b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-  if id==selected_location: b.add_theme_stylebox_override("normal",gold_panel(Color(.42,.28,.07,.96)))
- var marker=Label.new(); marker.text="●"; marker.add_theme_color_override("font_color",Color(1,.8,.25)); marker.position=mp.call(marker_pos)-Vector2(18,58*scale); marker.size=Vector2(36,40); marker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; marker.add_theme_font_size_override("font_size",38); overlay.add_child(marker)
+  var id=l.id; var c=mp.call(l.pos); var r=maxf(24,38*scale)
+  var ring=Polygon2D.new(); var rp=PackedVector2Array()
+  for i in 8:
+   var ang=TAU*i/8.0+PI/8; rp.append(c+Vector2(cos(ang)*r,sin(ang)*r))
+  ring.polygon=rp; ring.color=Color(.95,.72,.25,1) if id==selected_location else Color(.55,.40,.16,.98); overlay.add_child(ring)
+  var inner=Polygon2D.new(); var ip=PackedVector2Array()
+  for i in 8:
+   var ang=TAU*i/8.0+PI/8; ip.append(c+Vector2(cos(ang)*r*.78,sin(ang)*r*.78))
+  inner.polygon=ip; inner.color=Color(.30,.20,.06,.96) if state.world.completed.has(id) else Color(.08,.07,.10,.94); overlay.add_child(inner)
+  var b=Button.new(); b.text=map_symbol(l); b.position=c-Vector2(r,r); b.size=Vector2(r*2,r*2); b.add_theme_font_size_override("font_size",int(maxf(24,36*scale)))
+  b.add_theme_color_override("font_color",Color(1,.86,.45)); b.add_theme_color_override("font_hover_color",Color.WHITE)
+  for sn in ["normal","hover","pressed","focus"]:
+   var es=StyleBoxEmpty.new(); b.add_theme_stylebox_override(sn,es)
+  b.tooltip_text=l.name; b.pressed.connect(func(): selected_location=id; show_continent_map()); overlay.add_child(b)
+  var plate=Panel.new(); var pw=maxf(118,168*scale); plate.position=Vector2(clampf(c.x-pw/2,origin.x+4,origin.x+map_size.x-pw-4),c.y+r*.82); plate.size=Vector2(pw,34); plate.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.05,.88))); overlay.add_child(plate)
+  overlay_label(l.name,plate.position+Vector2(4,0),Vector2(pw-8,34),15 if land else 14)
+ # Ornamenti angolari.
+ for corner in [origin,origin+Vector2(map_size.x,0),origin+Vector2(0,map_size.y),origin+map_size]:
+  var orn=overlay_label("◆",corner-Vector2(22,22),Vector2(44,44),30); orn.add_theme_color_override("font_color",Color(.85,.65,.28))
+ var marker=Label.new(); marker.text="▼"; marker.add_theme_color_override("font_color",Color(1,.82,.25)); marker.position=mp.call(marker_pos)-Vector2(18,66*scale); marker.size=Vector2(36,40); marker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; marker.add_theme_font_size_override("font_size",34); overlay.add_child(marker)
  show_location_panel(vs,panel_h)
 func show_location_panel(vs,panel_h):
  var l=loc_by_id(selected_location); var route=find_route(current_location,selected_location)
