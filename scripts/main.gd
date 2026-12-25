@@ -506,21 +506,18 @@ func map_symbol(l):
   "Boss regionale": return "♛"
  return "◆"
 func show_continent_map():
- screen="map"; ensure_world(); begin_overlay("res://assets/backgrounds/lordran1.jpg",.55); play_music("lordran")
+ screen="map"; ensure_world(); begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("Lordran — Continente II",Vector2(0,4),Vector2(vs.x,54),38)
- overlay_label("Party: "+party_text()+" · Oro %d · Schegge %d"%[state.gold,state.shards],Vector2(24,58),Vector2(vs.x-48,40),20 if land else 16)
- var panel_h=190.0 if land else 300.0
- var avail=Rect2(24,126,vs.x-48,vs.y-panel_h-144)
- var scale=minf(avail.size.x/700.0,avail.size.y/1244.0)
+ var panel_h=175.0 if land else 235.0
+ # Mappa a tutto schermo (cover): nessun rettangolo, cornice o sfondo laterale.
+ var scale=maxf(vs.x/700.0,vs.y/1244.0)
  var map_size=Vector2(700,1244)*scale
- var origin=avail.position+(avail.size-map_size)/2
- # Cornice gotica stratificata: ombra, metallo scuro, oro antico, filetto interno.
- for layer in [[30,Color(0,0,0,.75)],[22,Color(.10,.08,.05,.98)],[15,Color(.48,.34,.12,.98)],[9,Color(.16,.12,.07,.98)]]:
-  var fp=Panel.new(); fp.position=origin-Vector2(layer[0],layer[0]); fp.size=map_size+Vector2(layer[0]*2,layer[0]*2)
-  var st=StyleBoxFlat.new(); st.bg_color=layer[1]; st.border_color=Color(.82,.62,.25,.95); st.set_border_width_all(2); st.set_corner_radius_all(6); st.shadow_color=Color(0,0,0,.8); st.shadow_size=12
-  fp.add_theme_stylebox_override("panel",st); overlay.add_child(fp)
+ var origin=(vs-map_size)/2+Vector2(0,-90)
  var map_img=TextureRect.new(); map_img.texture=load("res://assets/backgrounds/lordran_map_vertical.jpg"); map_img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; map_img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; map_img.position=origin; map_img.size=map_size; overlay.add_child(map_img)
+ # HUD superiore trasparente sopra la mappa.
+ var top_hud=Panel.new(); top_hud.position=Vector2.ZERO; top_hud.size=Vector2(vs.x,96); top_hud.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.58))); overlay.add_child(top_hud)
+ overlay_label("Lordran — Continente II",Vector2(0,2),Vector2(vs.x,54),38)
+ overlay_label("Party: "+party_text()+" · Oro %d · Schegge %d"%[state.gold,state.shards],Vector2(24,56),Vector2(vs.x-48,40),20 if land else 16)
  var mp=func(p): return origin+Vector2(p.x/700.0*map_size.x,p.y/1244.0*map_size.y)
  # Connessioni curve puntinate in oro; rosse se bloccate.
  for e in PATHS:
@@ -547,7 +544,7 @@ func show_continent_map():
  # Nodi illustrati: medaglione oro/scuro, simbolo per tipo, targhetta nome.
  for l in LOCATIONS:
   if not state.world.discovered.has(l.id): continue
-  var id=l.id; var c=mp.call(l.pos); var r=maxf(24,38*scale)
+  var id=l.id; var c=mp.call(l.pos); var r=clampf(34*scale,24,38)
   var ring=Polygon2D.new(); var rp=PackedVector2Array()
   for i in 8:
    var ang=TAU*i/8.0+PI/8; rp.append(c+Vector2(cos(ang)*r,sin(ang)*r))
@@ -556,22 +553,19 @@ func show_continent_map():
   for i in 8:
    var ang=TAU*i/8.0+PI/8; ip.append(c+Vector2(cos(ang)*r*.78,sin(ang)*r*.78))
   inner.polygon=ip; inner.color=Color(.30,.20,.06,.96) if state.world.completed.has(id) else Color(.08,.07,.10,.94); overlay.add_child(inner)
-  var b=Button.new(); b.text=map_symbol(l); b.position=c-Vector2(r,r); b.size=Vector2(r*2,r*2); b.add_theme_font_size_override("font_size",int(maxf(24,36*scale)))
+  var b=Button.new(); b.text=map_symbol(l); b.position=c-Vector2(r,r); b.size=Vector2(r*2,r*2); b.add_theme_font_size_override("font_size",int(clampf(32*scale,24,34)))
   b.add_theme_color_override("font_color",Color(1,.86,.45)); b.add_theme_color_override("font_hover_color",Color.WHITE)
   for sn in ["normal","hover","pressed","focus"]:
    var es=StyleBoxEmpty.new(); b.add_theme_stylebox_override(sn,es)
   b.tooltip_text=l.name; b.pressed.connect(func(): selected_location=id; show_continent_map()); overlay.add_child(b)
-  var plate=Panel.new(); var pw=maxf(118,168*scale); plate.position=Vector2(clampf(c.x-pw/2,origin.x+4,origin.x+map_size.x-pw-4),c.y+r*.82); plate.size=Vector2(pw,34); plate.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.05,.88))); overlay.add_child(plate)
+  var plate=Panel.new(); var pw=clampf(150*scale,128,190); plate.position=Vector2(clampf(c.x-pw/2,4,vs.x-pw-4),c.y-r-38 if c.y>vs.y-panel_h-55 else c.y+r*.82); plate.size=Vector2(pw,34); plate.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.05,.88))); overlay.add_child(plate)
   overlay_label(l.name,plate.position+Vector2(4,0),Vector2(pw-8,34),15 if land else 14)
- # Ornamenti angolari.
- for corner in [origin,origin+Vector2(map_size.x,0),origin+Vector2(0,map_size.y),origin+map_size]:
-  var orn=overlay_label("◆",corner-Vector2(22,22),Vector2(44,44),30); orn.add_theme_color_override("font_color",Color(.85,.65,.28))
- var marker=Label.new(); marker.text="▼"; marker.add_theme_color_override("font_color",Color(1,.82,.25)); marker.position=mp.call(marker_pos)-Vector2(18,66*scale); marker.size=Vector2(36,40); marker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; marker.add_theme_font_size_override("font_size",34); overlay.add_child(marker)
+ var marker=Label.new(); marker.text="▼"; marker.add_theme_color_override("font_color",Color(1,.82,.25)); marker.position=mp.call(marker_pos)+Vector2(28,-66*scale); marker.size=Vector2(36,40); marker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; marker.add_theme_font_size_override("font_size",34); overlay.add_child(marker)
  show_location_panel(vs,panel_h)
 func show_location_panel(vs,panel_h):
  var l=loc_by_id(selected_location); var route=find_route(current_location,selected_location)
  var status="Completata" if state.world.completed.has(l.id) else "Esplorata" if state.world.explored.has(l.id) else "Scoperta"
- var panel=Panel.new(); panel.position=Vector2(16,vs.y-panel_h-8); panel.size=Vector2(vs.x-32,panel_h); panel.add_theme_stylebox_override("panel",gold_panel(Color(.035,.035,.07,.96))); overlay.add_child(panel)
+ var panel=Panel.new(); panel.position=Vector2(0,vs.y-panel_h); panel.size=Vector2(vs.x,panel_h); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.62))); overlay.add_child(panel)
  overlay_label("%s · %s · Pericolo %d/5 · %s
 %s"%[l.name,l.type,l.danger,status,l.desc],panel.position+Vector2(20,8),Vector2(panel.size.x-40,74),21)
  var bw=minf(430,(panel.size.x-64)/3.0); var by=panel.position.y+panel_h-82; var bx=(vs.x-(bw*3+24))/2
