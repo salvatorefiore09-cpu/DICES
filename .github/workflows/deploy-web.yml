@@ -1,0 +1,33 @@
+name: Deploy DICES Web
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.8
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q Godot_v4.8-stable_linux.x86_64.zip
+          chmod +x Godot_v4.8-stable_linux.x86_64
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          wget -q https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz
+          unzip -q Godot_v4.8-stable_export_templates.tpz -d /tmp/tpz
+          cp -r /tmp/tpz/templates/* ~/.local/share/godot/export_templates/4.8.stable/
+      - name: Export Web
+        run: |
+          mkdir -p build/web
+          ./Godot_v4.8-stable_linux.x86_64 --headless --export-release Web build/web/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+      - id: deployment
+        uses: actions/deploy-pages@v4
