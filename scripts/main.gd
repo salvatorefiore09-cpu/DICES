@@ -34,7 +34,7 @@ const PATHS=[
  ["ruins","fortress","open"],["hollowwood","fortress","open"],["ruins","mine","open"],["hollowwood","temple","open"],
  ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
 var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(330,650); var travel_route=[]; var travel_index=0; var travel_event_done=false
-var screen=""; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1
+var screen=""; var fade_rect:ColorRect; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1
 func _ready():
  randomize(); bg=TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(bg)
  shade=ColorRect.new(); shade.color=Color(0,0,0,.45); shade.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shade)
@@ -44,12 +44,13 @@ func _ready():
  var scroll=ScrollContainer.new(); scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; root.add_child(scroll)
  content=VBoxContainer.new(); content.size_flags_horizontal=Control.SIZE_EXPAND_FILL; content.add_theme_constant_override("separation",12); scroll.add_child(content)
  overlay=Control.new(); overlay.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(overlay)
+ fade_rect=ColorRect.new(); fade_rect.color=Color(0,0,0,0); fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT); fade_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(fade_rect)
  music=AudioStreamPlayer.new(); add_child(music); get_viewport().size_changed.connect(_on_resize); load_game(); ensure_world(); show_menu()
 func _on_resize():
  if screen=="combat": show_combat()
  elif screen=="map": show_continent_map()
  elif screen=="portal": show_portal()
- elif screen=="draft": show_draft(false)
+ elif screen in ["draft","draft_confirm"]: show_draft(false)
 func clear_screen(t,img):
  screen=""; overlay.visible=false; margin.visible=true; shade.color=Color(0,0,0,.45)
  title.text=t; title.add_theme_font_size_override("font_size",42 if t.length()<24 else 32)
@@ -184,37 +185,49 @@ const ABILITIES={
  "julian":"Marchio +10% · Servo Ombra","altair":"Invisibilità · critico garantito","dante":"Stile · Devil Trigger","nix":"Fiale Fuoco/Veleno/Fulmine · Catalizzatore","malenia":"Parry · Ultima Lama",
  "deathwing":"Singolo bersaglio +35% · furia e lifesteal","cassia":"Rallenta i nemici · riavvolge il wipe","wraith":"Ampolla spettrale · Seconda Vita","kratos":"Resolve · Titan's Cleaver",
  "pharos":"Cura party 25% · forma Orso","tribilion":"Orchestra crescente · cura party 20%","tyrande":"Cura party 25% · Mass Resurrect","vesper":"Party lifesteal 15% · marchio cremisi"}
+func fade_to(fn):
+ if transitioning: return
+ transitioning=true; fade_rect.mouse_filter=Control.MOUSE_FILTER_STOP
+ var tw=create_tween(); tw.tween_property(fade_rect,"color:a",1.0,.18); tw.tween_callback(fn); tw.tween_property(fade_rect,"color:a",0.0,.18); tw.tween_callback(func(): transitioning=false; fade_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE)
 func start_draft():
  draft_role=0; party=[]; draft_choices=[]; show_draft()
 func show_draft(new_choices=true):
- screen="draft"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.62); play_music("veyrath")
- var roles=["Tank","DPS","Supporto"]; var role=roles[draft_role]
- if new_choices or draft_choices.size()!=3:
+ var confirming=draft_role>=3
+ screen="draft_confirm" if confirming else "draft"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.62); play_music("veyrath")
+ var roles=["Tank","DPS","Supporto"]; var role=roles[min(draft_role,2)]
+ if not confirming and (new_choices or draft_choices.size()!=3):
   var pool=[]
   for id in HEROES:
    if HEROES[id].role==role: pool.append(id)
   pool.shuffle(); draft_choices=pool.slice(0,3)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
  overlay_label("DRAFT · LORDRAN",Vector2(0,10),Vector2(vs.x,52),36 if land else 34)
- overlay_label("Scegli il tuo %s  ·  %d/3"%[role,draft_role+1],Vector2(0,62),Vector2(vs.x,58),42 if land else 40)
+ overlay_label("Confermi spedizione? Ecco gli eroi" if confirming else "Scegli il tuo %s  ·  %d/3"%[role,draft_role+1],Vector2(0,62),Vector2(vs.x,58),42 if land else 36)
  var top=126.0; var bottom=118.0
  var iw=minf(vs.x-24,(vs.y-top-bottom)*16.0/9.0); var ih=iw*9.0/16.0
  var img_rect=Rect2(Vector2((vs.x-iw)/2,top+maxf(0,(vs.y-top-bottom-ih)/2)),Vector2(iw,ih))
  var chamber=TextureRect.new(); chamber.texture=load("res://assets/backgrounds/draft_portal.jpg"); chamber.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; chamber.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; chamber.position=img_rect.position; chamber.size=img_rect.size; overlay.add_child(chamber)
  var pedestal_x=[.235,.50,.765]
  for i in 3:
-  var id=draft_choices[i]; var cx=img_rect.position.x+pedestal_x[i]*img_rect.size.x
+  var id=party[i].id if confirming else draft_choices[i]; var cx=img_rect.position.x+pedestal_x[i]*img_rect.size.x
   var card_w=minf(img_rect.size.x*.30,360); var hero_h=img_rect.size.y*.48; var hero_w=card_w*.82
   var hero=TextureRect.new(); hero.texture=load("res://assets/heroes/%s_front.webp"%id); hero.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; hero.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; hero.mouse_filter=Control.MOUSE_FILTER_IGNORE
   hero.position=Vector2(cx-hero_w/2,img_rect.position.y+img_rect.size.y*.16); hero.size=Vector2(hero_w,hero_h); overlay.add_child(hero)
   var info_y=img_rect.position.y+img_rect.size.y*.665
   var panel=Panel.new(); panel.position=Vector2(cx-card_w/2,info_y); panel.size=Vector2(card_w,maxf(126,img_rect.size.y*.24)); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_theme_stylebox_override("panel",panel_style(Color(.02,.02,.05,.88))); overlay.add_child(panel)
   overlay_label(HEROES[id].name,Vector2(cx-card_w/2+8,info_y+4),Vector2(card_w-16,44),30 if land else 25)
-  overlay_label("%s · HP %d · ATK %d"%[role,HEROES[id].hp,HEROES[id].atk],Vector2(cx-card_w/2+8,info_y+48),Vector2(card_w-16,34),20 if land else 15)
+  overlay_label("%s · HP %d · ATK %d"%[HEROES[id].role,HEROES[id].hp,HEROES[id].atk],Vector2(cx-card_w/2+8,info_y+48),Vector2(card_w-16,34),20 if land else 15)
   overlay_label(ABILITIES[id],Vector2(cx-card_w/2+12,info_y+82),Vector2(card_w-24,panel.size.y-88),19 if land else 14)
   var b=Button.new(); b.position=Vector2(cx-card_w/2,img_rect.position.y+img_rect.size.y*.13); b.size=Vector2(card_w,img_rect.size.y*.85); b.tooltip_text="Scegli "+HEROES[id].name
   b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); b.add_theme_stylebox_override("hover",panel_style(Color(1,.75,.25,.16))); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.75,.25,.34))); b.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.20)))
-  b.pressed.connect(choose_hero.bind(id)); overlay.add_child(b)
+  if confirming: b.disabled=true; b.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  else: b.pressed.connect(choose_hero.bind(id))
+  overlay.add_child(b)
+ if confirming:
+  var bw=minf(300,(vs.x-64)/2); var by=vs.y-104
+  overlay_button("← Indietro",Vector2(vs.x/2-bw-10,by),Vector2(bw,76),func(): fade_to(func(): party.pop_back(); draft_role=2; show_draft(false)),30)
+  overlay_button("Conferma spedizione ✓",Vector2(vs.x/2+10,by),Vector2(bw,76),confirm_expedition,28)
+  return
  var py=vs.y-104; var pw=minf(860,vs.x-32); var px=(vs.x-pw)/2
  var preview=Panel.new(); preview.position=Vector2(px,py); preview.size=Vector2(pw,88); preview.add_theme_stylebox_override("panel",panel_style(Color(.03,.03,.06,.92))); overlay.add_child(preview)
  overlay_label("PARTY",Vector2(px+18,py+8),Vector2(110,70),22,HORIZONTAL_ALIGNMENT_LEFT)
@@ -411,12 +424,14 @@ func buy_large_town():
 func upgrade_estus():
  if state.gold>=300 and state.shards>=10: state.gold-=300; state.shards-=10; state.estus_max+=1; state.estus=state.estus_max; save_game(); show_blacksmith()
 func choose_hero(chosen):
+ if transitioning: return
  party.append({"id":chosen,"hp":HEROES[chosen].hp,"maxhp":HEROES[chosen].hp}); draft_role+=1
- if draft_role<3: show_draft()
- else:
+ fade_to(func(): show_draft())
+func confirm_expedition():
+ fade_to(func():
   state.expedition=true; state.revives=0; save_game()
   if combat_context=="world": current_location="outpost"; selected_location="outpost"; marker_pos=loc_by_id("outpost").pos; discover_around("outpost"); show_continent_map()
-  else: state.floor=1; show_dungeon()
+  else: state.floor=1; show_dungeon())
 func buy_large_dungeon():
  if state.gold>=160: state.gold-=160; state.large+=1; show_dungeon_merchant()
 func buy_potion_dungeon():
