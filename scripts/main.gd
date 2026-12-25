@@ -34,7 +34,7 @@ const PATHS=[
  ["ruins","fortress","open"],["hollowwood","fortress","open"],["ruins","mine","open"],["hollowwood","temple","open"],
  ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
 var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(330,650); var travel_route=[]; var travel_index=0; var travel_event_done=false
-var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1
+var screen=""; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1
 func _ready():
  randomize(); bg=TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(bg)
  shade=ColorRect.new(); shade.color=Color(0,0,0,.45); shade.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shade)
@@ -44,7 +44,10 @@ func _ready():
  var scroll=ScrollContainer.new(); scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; root.add_child(scroll)
  content=VBoxContainer.new(); content.size_flags_horizontal=Control.SIZE_EXPAND_FILL; content.add_theme_constant_override("separation",12); scroll.add_child(content)
  overlay=Control.new(); overlay.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(overlay)
- music=AudioStreamPlayer.new(); add_child(music); load_game(); ensure_world(); show_menu()
+ music=AudioStreamPlayer.new(); add_child(music); get_viewport().size_changed.connect(_on_resize); load_game(); ensure_world(); show_menu()
+func _on_resize():
+ if screen=="combat": show_combat()
+ elif screen=="map": show_continent_map()
 func clear_screen(t,img):
  overlay.visible=false; margin.visible=true; shade.color=Color(0,0,0,.45)
  title.text=t; title.add_theme_font_size_override("font_size",42 if t.length()<24 else 32); set_bg(img)
@@ -219,42 +222,62 @@ func start_combat(is_boss):
 func roll_dice():
  dice=[]; assigned={}; selected_die=-1; var faces=["Cura","Difendi","Salta","2","3","4","5","6"]
  for i in 6: dice.append(faces[randi()%faces.size()])
+func combat_bg():
+ if boss_index>=0: return "res://assets/backgrounds/throne.jpg" if boss_index==2 else "res://assets/backgrounds/lordran2.jpg"
+ return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
 func show_combat():
- clear_screen("Combattimento · "+(loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor),area_bg() if combat_context=="dungeon" else city_bg())
- var field=Control.new(); field.custom_minimum_size=Vector2(672,560); field.clip_contents=true; content.add_child(field)
- var ground=Polygon2D.new(); ground.polygon=PackedVector2Array([Vector2(35,205),Vector2(637,150),Vector2(672,560),Vector2(0,700)]); ground.color=Color(.08,.07,.10,.58); field.add_child(ground)
- for i in 5:
-  var line=Line2D.new(); line.points=PackedVector2Array([Vector2(70+i*125,560),Vector2(300+i*55,175)]); line.width=2; line.default_color=Color(1,1,1,.10); field.add_child(line)
- var rail=VBoxContainer.new(); rail.position=Vector2(4,8); rail.size=Vector2(48,430); rail.add_theme_constant_override("separation",6); field.add_child(rail)
+ screen="combat"; begin_overlay(combat_bg(),.28)
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("Combattimento · "+(loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor),Vector2(0,6),Vector2(vs.x,52),34)
+ var hud_h=348.0 if land else 452.0
+ var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
+ var ground=Polygon2D.new(); ground.polygon=PackedVector2Array([field.position+Vector2(field.size.x*.08,field.size.y*.32),field.position+Vector2(field.size.x*.92,field.size.y*.32),field.end,Vector2(field.position.x,field.end.y)]); ground.color=Color(.05,.04,.08,.42); overlay.add_child(ground)
+ # turn rail
  var order=[]
  for h in party: order.append(HEROES[h.id].name.left(1))
  for e in enemies: order.append(e.name.left(1))
  for i in order.size():
-  var chip=Label.new(); chip.text=order[i]; chip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; chip.custom_minimum_size=Vector2(42,42); chip.add_theme_font_size_override("font_size",22); chip.add_theme_stylebox_override("normal",panel_style(Color(.75,.55,.15,.9) if i==0 else Color(.08,.08,.14,.82))); rail.add_child(chip)
- var enemy_slots=[Vector2(72,28),Vector2(165,190),Vector2(62,345)]
+  var chip=Label.new(); chip.text=order[i]; chip.position=Vector2(10,76+i*50); chip.size=Vector2(42,42); chip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; chip.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; chip.add_theme_font_size_override("font_size",22); chip.add_theme_stylebox_override("normal",gold_panel(Color(.55,.38,.10,.95) if i==0 else Color(.06,.06,.11,.88))); overlay.add_child(chip)
+ var uw=field.size.x*(.165 if land else .25); var uh=minf(field.size.y*.52,uw*1.55)
  if boss_index>=0:
-  add_combat_unit(field,"res://assets/enemies/"+enemies[0].img,Vector2(48,24),Vector2(330,455),enemies[0].name,enemies[0].hp,enemies[0].maxhp,false)
-  for i in range(1,enemies.size()): add_combat_unit(field,"res://assets/enemies/"+enemies[i].img,Vector2(330,55+(i-1)*250),Vector2(145,195),enemies[i].name,enemies[i].hp,enemies[i].maxhp,false)
+  var bw=field.size.x*.34; var bh=minf(field.size.y*.86,bw*1.35)
+  add_combat_unit(overlay,"res://assets/enemies/"+enemies[0].img,Vector2(field.position.x+field.size.x*.03,field.end.y-bh),Vector2(bw,bh),enemies[0].name,enemies[0].hp,enemies[0].maxhp,false)
+  for i in range(1,enemies.size()):
+   add_combat_unit(overlay,"res://assets/enemies/"+enemies[i].img,Vector2(field.position.x+field.size.x*.34,field.position.y+(i-1)*field.size.y*.48),Vector2(uw*.8,uh*.8),enemies[i].name,enemies[i].hp,enemies[i].maxhp,false)
  else:
-  for i in enemies.size(): add_combat_unit(field,"res://assets/enemies/"+enemies[i].img,enemy_slots[i],Vector2(205,245),enemies[i].name,enemies[i].hp,enemies[i].maxhp,false)
- var hero_slots=[Vector2(410,35),Vector2(495,195),Vector2(410,350)]
+  var es=[Vector2(.03,.02),Vector2(.20,.30),Vector2(.03,.55)]
+  for i in enemies.size():
+   var pos=field.position+Vector2(es[i].x*field.size.x,es[i].y*(field.size.y-uh))
+   add_combat_unit(overlay,"res://assets/enemies/"+enemies[i].img,pos,Vector2(uw,uh),enemies[i].name,enemies[i].hp,enemies[i].maxhp,false)
+ var hs=[Vector2(.80,.02),Vector2(.62,.30),Vector2(.80,.55)]
  for i in party.size():
-  var h=party[i]; add_combat_unit(field,"res://assets/heroes/%s_back.webp"%h.id,hero_slots[i],Vector2(175,215),HEROES[h.id].name,h.hp,h.maxhp,true)
- var hud=HBoxContainer.new(); hud.add_theme_constant_override("separation",8); content.add_child(hud)
+  var h=party[i]; var pos=field.position+Vector2(hs[i].x*field.size.x,hs[i].y*(field.size.y-uh))
+  add_combat_unit(overlay,"res://assets/heroes/%s_back.webp"%h.id,pos,Vector2(uw,uh),HEROES[h.id].name,h.hp,h.maxhp,true)
+ # HUD panel
+ var hud=TextureRect.new(); hud.texture=load("res://assets/ui/combat_panel.png"); hud.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; hud.stretch_mode=TextureRect.STRETCH_SCALE; hud.position=Vector2(8,vs.y-hud_h-8); hud.size=Vector2(vs.x-16,hud_h); overlay.add_child(hud)
+ var inner_w=hud.size.x-32; var card_w=(inner_w-16)/3.0
  for i in party.size():
-  var h=party[i]; var card=Label.new(); card.size_flags_horizontal=Control.SIZE_EXPAND_FILL; card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.text="%s\n%s · HP %d/%d\nDado: %s"%[HEROES[h.id].name,HEROES[h.id].role,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]; card.add_theme_font_size_override("font_size",21); card.add_theme_stylebox_override("normal",panel_style(Color(.07,.07,.13,.92))); hud.add_child(card)
- label("Tocca un dado, poi l'eroe nell'HUD.",20)
- var drow=HBoxContainer.new(); drow.add_theme_constant_override("separation",6); content.add_child(drow)
+  var h=party[i]; var card=Label.new(); card.position=hud.position+Vector2(16+i*(card_w+8),12); card.size=Vector2(card_w,74 if land else 92); card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+  card.text="%s · %s
+HP %d/%d · Dado: %s"%[HEROES[h.id].name,HEROES[h.id].role,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]
+  card.add_theme_font_size_override("font_size",21); card.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.95))); overlay.add_child(card)
+ var dice_y=hud.position.y+(98 if land else 116)
+ var dw=minf(118,(inner_w-50)/6.0); var total=dw*6+50; var dx=(vs.x-total)/2
  for i in dice.size():
-  var b=Button.new(); b.text=dice[i]+(" ✓" if assigned.values().has(i) else ""); b.custom_minimum_size=Vector2(104,68); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size",22); var idx=i; b.pressed.connect(func(): selected_die=idx; show_combat()); drow.add_child(b)
- var assign_row=HBoxContainer.new(); assign_row.add_theme_constant_override("separation",8); content.add_child(assign_row)
+  var b=overlay_button(dice[i]+(" ✓" if assigned.values().has(i) else ""),Vector2(dx+i*(dw+10),dice_y),Vector2(dw,78),func(): selected_die=i; show_combat(),24)
+  if i==selected_die: b.add_theme_stylebox_override("normal",gold_panel(Color(.42,.28,.07,.98)))
+ var ay=dice_y+92; var aw=(inner_w-16)/3.0
  for hi in party.size():
-  var b=Button.new(); b.text=HEROES[party[hi].id].name; b.custom_minimum_size.y=58; b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size",22); var idx=hi; b.pressed.connect(assign_die.bind(idx)); assign_row.add_child(b)
- var actions=HBoxContainer.new(); actions.add_theme_constant_override("separation",8); content.add_child(actions)
- var confirm=Button.new(); confirm.text="Conferma round"; confirm.custom_minimum_size.y=68; confirm.size_flags_horizontal=Control.SIZE_EXPAND_FILL; confirm.add_theme_font_size_override("font_size",26); confirm.pressed.connect(resolve_round); actions.add_child(confirm)
- var estus=Button.new(); estus.text="Estus %d"%state.estus; estus.custom_minimum_size=Vector2(150,68); estus.add_theme_font_size_override("font_size",24); estus.pressed.connect(func(): use_heal_combat("estus")); actions.add_child(estus)
+  overlay_button(HEROES[party[hi].id].name,Vector2(32+hi*(aw+8),ay),Vector2(aw,58),assign_die.bind(hi),22)
+ var cy=ay+68
+ overlay_button("Conferma round",Vector2(vs.x/2-230,cy),Vector2(340,64),resolve_round,27)
+ overlay_button("Estus %d"%state.estus,Vector2(vs.x/2+122,cy),Vector2(150,64),func(): use_heal_combat("estus"),24)
+ if log_lines.size()>0: overlay_label(" · ".join(log_lines.slice(-2)),Vector2(32,cy+66),Vector2(vs.x-64,34),17)
+
 func panel_style(c):
  var s=StyleBoxFlat.new(); s.bg_color=c; s.corner_radius_top_left=10; s.corner_radius_top_right=10; s.corner_radius_bottom_left=10; s.corner_radius_bottom_right=10; s.content_margin_left=8; s.content_margin_right=8; s.content_margin_top=6; s.content_margin_bottom=6; return s
+func gold_panel(c):
+ var st=panel_style(c); st.border_color=Color(.78,.58,.22,.95); st.set_border_width_all(2); st.set_corner_radius_all(14); return st
 func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip):
  var shadow=Polygon2D.new(); var pts=PackedVector2Array()
  for i in 24:
@@ -263,7 +286,7 @@ func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip):
  var t=TextureRect.new(); t.position=pos; t.size=unit_size; t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.flip_h=flip; t.modulate=Color(1,1,1,.35) if hp<=0 else Color.WHITE
  if ResourceLoader.exists(img): t.texture=load(img)
  parent.add_child(t)
- var plate=Label.new(); plate.position=Vector2(pos.x,pos.y+unit_size.y-64); plate.size=Vector2(unit_size.x,64); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; plate.clip_text=false; plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="%s\n%d/%d"%[unit_name,max(hp,0),maxhp]; plate.add_theme_font_size_override("font_size",16); plate.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.72))); parent.add_child(plate)
+ var plate=Label.new(); var pw=maxf(unit_size.x*.84,150); plate.position=Vector2(pos.x+unit_size.x/2-pw/2,pos.y+unit_size.y-58); plate.size=Vector2(pw,58); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; plate.clip_text=false; plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="%s\n%d/%d"%[unit_name,max(hp,0),maxhp]; plate.add_theme_font_size_override("font_size",16); plate.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.72))); parent.add_child(plate)
 func add_sprite(parent,img,text):
  var v=VBoxContainer.new(); v.size_flags_horizontal=Control.SIZE_EXPAND_FILL; parent.add_child(v); var t=TextureRect.new(); t.custom_minimum_size=Vector2(180,230); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  if ResourceLoader.exists(img): t.texture=load(img)
@@ -310,7 +333,7 @@ func resolve_round():
  for h in party: h["defend"]=false
  if party.all(func(h): return h.hp<=0): defeat(); return
  if alive_enemies().is_empty(): combat_won(); return
- roll_dice(); show_combat(); label("\n".join(log_lines.slice(-4)),20)
+ roll_dice(); show_combat()
 func apply_nix(e,hero):
  var roll=randf(); var kinds=["fire","poison","lightning"]
  if roll<.01: for k in kinds: e.status[k]=2
@@ -402,51 +425,58 @@ func discover_around(id):
   if not state.world.discovered.has("boss"): state.world.discovered.append("boss")
  save_game()
 func show_continent_map():
- ensure_world(); clear_screen("Lordran — Continente II","res://assets/backgrounds/lordran1.jpg"); play_music("lordran")
- label("Party: "+party_text()+"\nOro %d · Schegge %d · Tocca una località scoperta."%[state.gold,state.shards],20)
- var field=Control.new(); field.custom_minimum_size=Vector2(672,760); field.clip_contents=true; content.add_child(field)
- # isometric placeholder terrain diamonds
+ screen="map"; ensure_world(); begin_overlay("res://assets/backgrounds/lordran_map.jpg",.35); play_music("lordran")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("Lordran — Continente II",Vector2(0,4),Vector2(vs.x,54),38)
+ overlay_label("Party: "+party_text()+" · Oro %d · Schegge %d"%[state.gold,state.shards],Vector2(24,58),Vector2(vs.x-48,40),20 if land else 16)
+ var panel_h=190.0 if land else 300.0
+ var avail=Rect2(24,104,vs.x-48,vs.y-panel_h-122)
+ var scale=minf(avail.size.x/700.0,avail.size.y/1244.0)
+ var map_size=Vector2(700,1244)*scale
+ var origin=avail.position+(avail.size-map_size)/2
+ var map_panel=Panel.new(); map_panel.position=origin-Vector2(14,14); map_panel.size=map_size+Vector2(28,28); map_panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.04,.06,.72))); overlay.add_child(map_panel)
+ var map_img=TextureRect.new(); map_img.texture=load("res://assets/backgrounds/lordran_map.jpg"); map_img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; map_img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; map_img.position=origin; map_img.size=map_size; overlay.add_child(map_img)
+ var mp=func(p): return origin+Vector2(p.x,p.y*1.72)*scale
  for row in 12:
   for col in 8:
-   var cx=42+col*84+(42 if row%2 else 0); var cy=35+row*62
-   var tile=Polygon2D.new(); tile.polygon=PackedVector2Array([Vector2(cx,cy-31),Vector2(cx+42,cy),Vector2(cx,cy+31),Vector2(cx-42,cy)])
-   tile.color=Color(.16,.20,.16,.75) if (row+col)%3==0 else Color(.23,.20,.16,.75) if (row+col)%3==1 else Color(.13,.16,.20,.75)
-   field.add_child(tile)
- # paths
+   var c=mp.call(Vector2(42+col*84+(42 if row%2 else 0),35+row*62))
+   var tile=Polygon2D.new(); tile.polygon=PackedVector2Array([c+Vector2(0,-31*scale),c+Vector2(42*scale,0),c+Vector2(0,31*scale),c+Vector2(-42*scale,0)])
+   tile.color=Color(.16,.20,.16,.18) if (row+col)%3==0 else Color(.23,.20,.16,.18) if (row+col)%3==1 else Color(.13,.16,.20,.18); overlay.add_child(tile)
  for e in PATHS:
   var st=path_state(e[0],e[1])
   if st=="hidden": continue
   if not state.world.discovered.has(e[0]) and not state.world.discovered.has(e[1]): continue
-  var line=Line2D.new(); line.points=PackedVector2Array([loc_by_id(e[0]).pos,loc_by_id(e[1]).pos]); line.width=7
-  line.default_color=Color(.75,.62,.35,.9) if st=="open" else Color(.8,.25,.2,.9); field.add_child(line)
- # fog over undiscovered
+  var line=Line2D.new(); line.points=PackedVector2Array([mp.call(loc_by_id(e[0]).pos),mp.call(loc_by_id(e[1]).pos)]); line.width=maxf(4,7*scale)
+  line.default_color=Color(.85,.68,.35,.95) if st=="open" else Color(.85,.28,.2,.95); overlay.add_child(line)
  for l in LOCATIONS:
   if not state.world.discovered.has(l.id):
    var fog=Polygon2D.new(); var pts=PackedVector2Array()
    for i in 24:
-    var a=TAU*i/24.0; pts.append(l.pos+Vector2(cos(a)*80,sin(a)*54))
-   fog.polygon=pts; fog.color=Color(.02,.02,.05,.82); field.add_child(fog)
- # markers
+    var a=TAU*i/24.0; pts.append(mp.call(l.pos)+Vector2(cos(a)*82*scale,sin(a)*56*scale))
+   fog.polygon=pts; fog.color=Color(.02,.02,.05,.84); overlay.add_child(fog)
+ var node=Vector2(168,80) if land else Vector2(150,78)
  for l in LOCATIONS:
   if not state.world.discovered.has(l.id): continue
-  var b=Button.new(); b.position=l.pos-Vector2(62,34); b.size=Vector2(124,68)
   var mark="◆" if state.world.completed.has(l.id) else "●" if state.world.explored.has(l.id) else "?"
-  b.text=mark+" "+l.name; b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; b.add_theme_font_size_override("font_size",16)
-  var id=l.id; b.pressed.connect(func(): selected_location=id; show_continent_map()); field.add_child(b)
- var marker=Label.new(); marker.text="●"; marker.add_theme_color_override("font_color",Color(1,.8,.25)); marker.position=marker_pos-Vector2(18,52); marker.add_theme_font_size_override("font_size",38); field.add_child(marker)
- show_location_panel()
-func show_location_panel():
+  var id=l.id
+  var b=overlay_button(mark+" "+l.name,mp.call(l.pos)-node/2,node,func(): selected_location=id; show_continent_map(),19)
+  b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+  if id==selected_location: b.add_theme_stylebox_override("normal",gold_panel(Color(.42,.28,.07,.96)))
+ var marker=Label.new(); marker.text="●"; marker.add_theme_color_override("font_color",Color(1,.8,.25)); marker.position=mp.call(marker_pos)-Vector2(18,58*scale); marker.size=Vector2(36,40); marker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; marker.add_theme_font_size_override("font_size",38); overlay.add_child(marker)
+ show_location_panel(vs,panel_h)
+func show_location_panel(vs,panel_h):
  var l=loc_by_id(selected_location); var route=find_route(current_location,selected_location)
  var status="Completata" if state.world.completed.has(l.id) else "Esplorata" if state.world.explored.has(l.id) else "Scoperta"
- label("%s · %s · Pericolo %d/5 · %s\n%s"%[l.name,l.type,l.danger,status,l.desc],21)
- if selected_location==current_location:
-  button("Entra in "+l.name,enter_location)
- elif route.size()>1:
-  button("Viaggia (%d tappe)"%(route.size()-1),start_travel)
- else:
-  label("Non raggiungibile: percorso bloccato o nascosto.",20)
- button("Estrazione / Osso del Ritorno",extract_world)
- button("Portale / Veyrath",show_town)
+ var panel=Panel.new(); panel.position=Vector2(16,vs.y-panel_h-8); panel.size=Vector2(vs.x-32,panel_h); panel.add_theme_stylebox_override("panel",gold_panel(Color(.035,.035,.07,.96))); overlay.add_child(panel)
+ overlay_label("%s · %s · Pericolo %d/5 · %s
+%s"%[l.name,l.type,l.danger,status,l.desc],panel.position+Vector2(20,8),Vector2(panel.size.x-40,74),21)
+ var bw=minf(430,(panel.size.x-64)/3.0); var by=panel.position.y+panel_h-82; var bx=(vs.x-(bw*3+24))/2
+ if selected_location==current_location: overlay_button("Entra",Vector2(bx,by),Vector2(bw,66),enter_location,23)
+ elif route.size()>1: overlay_button("Viaggia (%d tappe)"%(route.size()-1),Vector2(bx,by),Vector2(bw,66),start_travel,23)
+ else: overlay_label("Non raggiungibile",Vector2(bx,by),Vector2(bw,66),21)
+ overlay_button("Estrazione / Osso",Vector2(bx+bw+12,by),Vector2(bw,66),extract_world,23)
+ overlay_button("Portale / Veyrath",Vector2(bx+2*(bw+12),by),Vector2(bw,66),show_town,23)
+
 func start_travel():
  travel_route=find_route(current_location,selected_location); travel_index=0; travel_event_done=false
  if travel_route.size()>1: travel_step()
