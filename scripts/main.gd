@@ -144,10 +144,10 @@ func show_blacksmith():
  var r=building_screen("Fabbro e Dadi","Dadi equipaggiati: 6 dadi a 8 facce (Cura, Difendi, Salta, 2, 3, 4, 5, 6).\nUpgrade Estus: +1 carica per 300 oro e 10 Schegge. Cariche attuali: %d · Oro %d · Schegge %d"%[state.estus_max,state.gold,state.shards],"res://assets/backgrounds/blacksmith_interior.jpg")
  var b=building_button("Migliora Estus: +1 carica",r,0,upgrade_estus); b.disabled=state.gold<300 or state.shards<10; building_back(r)
 func show_merchant():
- var r=building_screen("Mercante","Pozione Grande: cura 50%%, 160 oro.\nOro %d · Grandi %d · Cure %d"%[state.gold,state.large,state.potions])
+ var r=building_screen("Mercante","Pozione Grande: cura 50%%, 160 oro.\nOro %d · Grandi %d · Cure %d"%[state.gold,state.large,state.potions],"res://assets/backgrounds/merchant_interior.jpg")
  var b=building_button("Compra Pozione Grande",r,0,buy_large_town); b.disabled=state.gold<160; building_back(r)
 func show_storage():
- var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione."); building_back(r)
+ var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione.","res://assets/backgrounds/storage_interior.jpg"); building_back(r)
 func show_heroes():
  clear_screen("Alloggi","res://assets/backgrounds/alloggi_interior.jpg")
  for id in HEROES: add_unit_card(HEROES[id].name+" · "+HEROES[id].role,"res://assets/heroes/%s_front.webp"%id,"HP %d · ATK %d"%[HEROES[id].hp,HEROES[id].atk])
