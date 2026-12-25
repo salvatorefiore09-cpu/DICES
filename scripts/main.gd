@@ -48,8 +48,9 @@ func _ready():
 func _on_resize():
  if screen=="combat": show_combat()
  elif screen=="map": show_continent_map()
+ elif screen=="portal": show_portal()
 func clear_screen(t,img):
- overlay.visible=false; margin.visible=true; shade.color=Color(0,0,0,.45)
+ screen=""; overlay.visible=false; margin.visible=true; shade.color=Color(0,0,0,.45)
  title.text=t; title.add_theme_font_size_override("font_size",42 if t.length()<24 else 32)
  if img=="": bg.texture=null; shade.color=Color(.015,.015,.025,1)
  else: set_bg(img)
@@ -86,7 +87,7 @@ func load_game():
   var d=JSON.parse_string(FileAccess.get_file_as_string("user://dices_save.json"))
   if d is Dictionary: state.merge(d,true); party=state.get("party",[])
 func show_menu():
- begin_overlay("",.98); play_music("veyrath")
+ screen=""; begin_overlay("",.98); play_music("veyrath")
  var vs=get_viewport_rect().size
  var logo=TextureRect.new(); logo.texture=load("res://assets/ui/dices_logo.png"); logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  var lw=minf(650,vs.x*.92); var lh=lw*.64; logo.position=Vector2((vs.x-lw)/2,55); logo.size=Vector2(lw,lh); overlay.add_child(logo)
@@ -107,7 +108,7 @@ func city_hotspot(name,img_rect,norm,fn):
  b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.18))); b.add_theme_stylebox_override("hover",panel_style(Color(1,.75,.25,.28))); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.75,.25,.45))); b.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.35)))
  b.tooltip_text=name; b.pressed.connect(fn); overlay.add_child(b); return b
 func show_town():
- begin_overlay(city_bg(),.72); play_music("veyrath"); state.estus=state.estus_max
+ screen=""; begin_overlay(city_bg(),.72); play_music("veyrath"); state.estus=state.estus_max
  var vs=get_viewport_rect().size
  var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
  overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-190,54),36,HORIZONTAL_ALIGNMENT_LEFT)
@@ -156,13 +157,26 @@ func add_unit_card(n,img,sub):
  var h=HBoxContainer.new(); content.add_child(h); var t=TextureRect.new(); t.custom_minimum_size=Vector2(110,140); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  if ResourceLoader.exists(img): t.texture=load(img)
  h.add_child(t); var l=Label.new(); l.text=n+"\n"+sub; l.add_theme_font_size_override("font_size",24); h.add_child(l)
+func continent_hotspot(name,img_rect,norm,fn,locked=false):
+ var b=city_hotspot(name,img_rect,norm,fn)
+ b.add_theme_font_size_override("font_size",26)
+ b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.30 if not locked else .55)))
+ if locked:
+  b.disabled=true; b.add_theme_color_override("font_disabled_color",Color(.75,.75,.8))
+ return b
 func show_portal():
- clear_screen("Portale","res://assets/backgrounds/portal.webp"); play_music("veyrath")
- label("Veyrath è la città hub: non è un continente esplorabile.\nScegli un continente da esplorare.\n\nEmisfero 1\nII Lordran · III New Tokyo (bloccato) · IV Lumière (bloccato)\nEmisfero 2 bloccato")
- button("II Lordran — Mappa continentale",func(): start_draft_world())
- button("III New Tokyo — bloccato",func(): pass)
- button("IV Lumière — bloccato",func(): pass)
- button("Torna a Veyrath (città hub)",show_town)
+ screen="portal"; begin_overlay("",.98); play_music("veyrath")
+ var vs=get_viewport_rect().size
+ overlay_label("PORTALE",Vector2(0,18),Vector2(vs.x,64),44)
+ overlay_label("Tocca un continente",Vector2(0,82),Vector2(vs.x,42),24)
+ var iw=minf(vs.x-32,(vs.y-190)*16.0/9.0); var ih=iw*9.0/16.0
+ var img_rect=Rect2(Vector2((vs.x-iw)/2,132+maxf(0,(vs.y-190-ih)/2)),Vector2(iw,ih))
+ var map=TextureRect.new(); map.texture=load("res://assets/backgrounds/portal_continents.jpg"); map.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; map.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; map.position=img_rect.position; map.size=img_rect.size; overlay.add_child(map)
+ continent_hotspot("I · VEYRATH\nCittà hub",img_rect,Rect2(.045,.035,.415,.47),show_town)
+ continent_hotspot("II · LORDRAN",img_rect,Rect2(.525,.015,.44,.47),func(): start_draft_world())
+ continent_hotspot("IV · LUMIÈRE\n🔒 Bloccata",img_rect,Rect2(.04,.50,.435,.47),func(): pass,true)
+ continent_hotspot("III · NEW TOKYO\n🔒 Bloccata",img_rect,Rect2(.515,.47,.455,.50),func(): pass,true)
+ overlay_button("Indietro",Vector2((vs.x-260)/2,vs.y-82),Vector2(260,62),show_town,25)
 func start_draft():
  draft_role=0; party=[]; show_draft()
 func show_draft():
