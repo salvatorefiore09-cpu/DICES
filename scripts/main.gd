@@ -286,7 +286,7 @@ func start_combat(is_boss):
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   var count=randi_range(1,3)
   for i in count:
-   var e=ENEMIES[randi()%ENEMIES.size()].duplicate(); var scale=1.0+state.floor*.025; e.hp=int(e.hp*scale); e.maxhp=e.hp; e.atk=int(e.atk*(1+state.floor*.012)); e.status={}; enemies.append(e)
+   var e=ENEMIES[randi()%4].duplicate(); var scale=1.0+state.floor*.025; e.hp=int(e.hp*scale); e.maxhp=e.hp; e.atk=int(e.atk*(1+state.floor*.012)); e.status={}; enemies.append(e)
  roll_dice(); show_combat()
 func roll_dice():
  dice=[]; assigned={}; selected_die=-1; var faces=["Cura","Difendi","Salta","2","3","4","5","6"]
@@ -505,63 +505,33 @@ func map_symbol(l):
   "Dungeon maggiore": return "☠"
   "Boss regionale": return "♛"
  return "◆"
+var selected_poi="portale"
+const POIS=[
+ {"id":"portale","name":"Portale","icon":"◉","pos":Vector2(.625,.605),"desc":"Arrivo a Lordran. Estrazione e ritorno a Veyrath."},
+ {"id":"villaggio","name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
+ {"id":"caverna","name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. Dettagli in definizione."},
+ {"id":"castello","name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Castello della macroarea 1. Boss 1: Campanaro Sommerso."},
+ {"id":"palude","name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Palude del mostro. Nemici 1-4 di Lordran."}]
 func show_continent_map():
- screen="map"; ensure_world(); begin_overlay("",0); play_music("lordran")
- var vs=get_viewport_rect().size; var land=vs.x>vs.y
- var panel_h=175.0 if land else 235.0
- # Mappa a tutto schermo (cover): nessun rettangolo, cornice o sfondo laterale.
- var scale=maxf(vs.x/700.0,vs.y/1244.0)
- var map_size=Vector2(700,1244)*scale
- var origin=(vs-map_size)/2+Vector2(0,-90)
- var map_img=TextureRect.new(); map_img.texture=load("res://assets/backgrounds/lordran_map_vertical.jpg"); map_img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; map_img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; map_img.position=origin; map_img.size=map_size; overlay.add_child(map_img)
- # HUD superiore trasparente sopra la mappa.
- var top_hud=Panel.new(); top_hud.position=Vector2.ZERO; top_hud.size=Vector2(vs.x,96); top_hud.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.58))); overlay.add_child(top_hud)
- overlay_label("Lordran — Continente II",Vector2(0,2),Vector2(vs.x,54),38)
- overlay_label("Party: "+party_text()+" · Oro %d · Schegge %d"%[state.gold,state.shards],Vector2(24,56),Vector2(vs.x-48,40),20 if land else 16)
- var mp=func(p): return origin+Vector2(p.x/700.0*map_size.x,p.y/1244.0*map_size.y)
- # Connessioni curve puntinate in oro; rosse se bloccate.
- for e in PATHS:
-  var stt=path_state(e[0],e[1])
-  if stt=="hidden": continue
-  if not state.world.discovered.has(e[0]) and not state.world.discovered.has(e[1]): continue
-  var a=mp.call(loc_by_id(e[0]).pos); var b=mp.call(loc_by_id(e[1]).pos)
-  var mid=(a+b)/2+Vector2(-(b-a).y,(b-a).x).normalized()*22*scale
-  for i in 17:
-   var t=i/16.0; var q=a.lerp(mid,t).lerp(mid.lerp(b,t),t)
-   var dot=Polygon2D.new(); var pts=PackedVector2Array(); var r=maxf(2.5,5*scale)
-   for j in 10:
-    var ang=TAU*j/10.0; pts.append(q+Vector2(cos(ang)*r,sin(ang)*r))
-   dot.polygon=pts; dot.color=Color(.95,.78,.38,.95) if stt=="open" else Color(.9,.3,.22,.95); overlay.add_child(dot)
- # Fog atmosferica a strati sulle zone inesplorate.
- for l in LOCATIONS:
-  if state.world.discovered.has(l.id): continue
-  for k in 5:
-   var fog=Polygon2D.new(); var pts=PackedVector2Array(); var c=mp.call(l.pos)+Vector2((k-2)*34*scale,((k*37)%3-1)*28*scale)
-   for i in 24:
-    var ang=TAU*i/24.0; pts.append(c+Vector2(cos(ang)*(105-k*9)*scale,sin(ang)*(68-k*6)*scale))
-   fog.polygon=pts; fog.color=Color(.55,.60,.68,.10) if k%2 else Color(.03,.04,.08,.34); overlay.add_child(fog)
-  overlay_label("?",mp.call(l.pos)-Vector2(20,24),Vector2(40,48),30)
- # Nodi illustrati: medaglione oro/scuro, simbolo per tipo, targhetta nome.
- for l in LOCATIONS:
-  if not state.world.discovered.has(l.id): continue
-  var id=l.id; var c=mp.call(l.pos); var r=clampf(34*scale,24,38)
-  var ring=Polygon2D.new(); var rp=PackedVector2Array()
-  for i in 8:
-   var ang=TAU*i/8.0+PI/8; rp.append(c+Vector2(cos(ang)*r,sin(ang)*r))
-  ring.polygon=rp; ring.color=Color(.95,.72,.25,1) if id==selected_location else Color(.55,.40,.16,.98); overlay.add_child(ring)
-  var inner=Polygon2D.new(); var ip=PackedVector2Array()
-  for i in 8:
-   var ang=TAU*i/8.0+PI/8; ip.append(c+Vector2(cos(ang)*r*.78,sin(ang)*r*.78))
-  inner.polygon=ip; inner.color=Color(.30,.20,.06,.96) if state.world.completed.has(id) else Color(.08,.07,.10,.94); overlay.add_child(inner)
-  var b=Button.new(); b.text=map_symbol(l); b.position=c-Vector2(r,r); b.size=Vector2(r*2,r*2); b.add_theme_font_size_override("font_size",int(clampf(32*scale,24,34)))
-  b.add_theme_color_override("font_color",Color(1,.86,.45)); b.add_theme_color_override("font_hover_color",Color.WHITE)
-  for sn in ["normal","hover","pressed","focus"]:
-   var es=StyleBoxEmpty.new(); b.add_theme_stylebox_override(sn,es)
-  b.tooltip_text=l.name; b.pressed.connect(func(): selected_location=id; show_continent_map()); overlay.add_child(b)
-  var plate=Panel.new(); var pw=clampf(150*scale,128,190); plate.position=Vector2(clampf(c.x-pw/2,4,vs.x-pw-4),c.y-r-38 if c.y>vs.y-panel_h-55 else c.y+r*.82); plate.size=Vector2(pw,34); plate.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.05,.88))); overlay.add_child(plate)
-  overlay_label(l.name,plate.position+Vector2(4,0),Vector2(pw-8,34),15 if land else 14)
- var marker=Label.new(); marker.text="▼"; marker.add_theme_color_override("font_color",Color(1,.82,.25)); marker.position=mp.call(marker_pos)+Vector2(28,-66*scale); marker.size=Vector2(36,40); marker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; marker.add_theme_font_size_override("font_size",34); overlay.add_child(marker)
- show_location_panel(vs,panel_h)
+ screen="map"; begin_overlay("",0); play_music("lordran")
+ var vs=get_viewport_rect().size
+ var img=TextureRect.new(); img.texture=load("res://assets/backgrounds/lordran_macro1.jpg"); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; img.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.add_child(img)
+ var scale=maxf(vs.x/1600.0,vs.y/1212.0); var drawn=Vector2(1600,1212)*scale; var origin=(vs-drawn)/2
+ var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.58))); overlay.add_child(top)
+ overlay_label("Lordran — Macroarea 1",Vector2(0,2),Vector2(vs.x,52),36)
+ overlay_label("Nemici 1-4 · Boss 1: Campanaro Sommerso · Party: "+party_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
+ for poi in POIS:
+  var c=origin+Vector2(poi.pos.x*drawn.x,poi.pos.y*drawn.y); var id=poi.id
+  var b=overlay_button(poi.icon+" "+poi.name,Vector2(clampf(c.x-105,6,vs.x-216),clampf(c.y-28,100,vs.y-190)),Vector2(210,56),func(): selected_poi=id; show_continent_map(),21)
+  if id==selected_poi: b.add_theme_stylebox_override("normal",panel_style(Color(.35,.24,.08,.96)))
+ var sel=POIS[0]
+ for poi in POIS:
+  if poi.id==selected_poi: sel=poi
+ var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
+ overlay_label(sel.name+"\n"+sel.desc,Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
+ var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
+ overlay_button("Entra (provvisorio)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): combat_context="world"; start_world_combat(2,sel.id=="castello"),21)
+ overlay_button("Portale / Veyrath",Vector2(bx+bw+12,vs.y-72),Vector2(bw,58),show_town,21)
 func show_location_panel(vs,panel_h):
  var l=loc_by_id(selected_location); var route=find_route(current_location,selected_location)
  var status="Completata" if state.world.completed.has(l.id) else "Esplorata" if state.world.explored.has(l.id) else "Scoperta"
@@ -637,13 +607,13 @@ func enter_location():
  button("Torna alla mappa",show_continent_map)
 func start_world_combat(count,is_boss):
  if combat_context=="dungeon": combat_context="world"
- enemies=[]; boss_index=2 if is_boss else -1; state.floor=loc_by_id(current_location).danger*5
+ enemies=[]; boss_index=0 if is_boss else -1; state.floor=5
  if is_boss:
-  var b=BOSSES[2].duplicate(); b.name="Guardiano di Cenere"; b.hp=700; b.maxhp=700; b.status={}; enemies=[b]; play_music("boss1")
+  var b=BOSSES[0].duplicate(); b.maxhp=b.hp; b.status={}; enemies=[b]; play_music("boss1")
  else:
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   for i in count:
-   var e=ENEMIES[randi()%ENEMIES.size()].duplicate(); var sc=1.0+loc_by_id(current_location).danger*.18; e.hp=int(e.hp*sc); e.maxhp=e.hp; e.atk=int(e.atk*sc); e.status={}; enemies.append(e)
+   var e=ENEMIES[randi()%4].duplicate(); var sc=1.0; e.hp=int(e.hp*sc); e.maxhp=e.hp; e.atk=int(e.atk*sc); e.status={}; enemies.append(e)
  roll_dice(); show_combat()
 func complete_location(id):
  if not state.world.completed.has(id):
