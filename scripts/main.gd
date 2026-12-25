@@ -1,0 +1,470 @@
+extends Control
+const HEROES={
+ "julian":{"name":"Julian","role":"DPS","hp":95,"atk":22},"altair":{"name":"Altair","role":"DPS","hp":90,"atk":24},"dante":{"name":"Dante","role":"DPS","hp":110,"atk":23},"nix":{"name":"Nix Calder","role":"DPS","hp":88,"atk":21},"malenia":{"name":"Malenia","role":"DPS","hp":105,"atk":24},
+ "deathwing":{"name":"DeathWing","role":"Tank","hp":165,"atk":20},"cassia":{"name":"Cassia Vey","role":"Tank","hp":140,"atk":18},"wraith":{"name":"Wraith","role":"Tank","hp":130,"atk":19},"kratos":{"name":"Kratos","role":"Tank","hp":150,"atk":23},
+ "pharos":{"name":"Pharos","role":"Supporto","hp":100,"atk":17},"tribilion":{"name":"Tribilion","role":"Supporto","hp":92,"atk":16},"tyrande":{"name":"Tyrande","role":"Supporto","hp":98,"atk":17},"vesper":{"name":"Vesper","role":"Supporto","hp":90,"atk":19}}
+const ENEMIES=[
+ {"name":"Accolito Annegato","hp":70,"atk":12,"img":"enemy_lordran_acolyte_drowned_front.webp"},
+ {"name":"Cultista delle Campane","hp":82,"atk":14,"img":"enemy_lordran_cultist_bells_front.webp"},
+ {"name":"Gargouille","hp":105,"atk":18,"img":"enemy_lordran_gargouille_front.webp"},
+ {"name":"Revenant Sacerdote","hp":95,"atk":16,"img":"enemy_lordran_revenant_priest_front.webp"},
+ {"name":"Chierico Spettrale","hp":100,"atk":18,"img":"enemy_lordran_cleric_spectral_front.webp"},
+ {"name":"Corista Spettrale","hp":110,"atk":17,"img":"enemy_lordran_chorister_spectral_front.webp"},
+ {"name":"Inquisitore","hp":132,"atk":22,"img":"enemy_lordran_inquisitor_front.webp"},
+ {"name":"Guardiano della Cattedrale","hp":160,"atk":24,"img":"enemy_lordran_guardian_cathedral_front.webp"}]
+const BOSSES=[
+ {"name":"Campanaro Sommerso","hp":650,"atk":30,"img":"boss_lordran_bell_ringer_submerged_front.webp","music":"boss1"},
+ {"name":"Sacerdotessa delle Maree","hp":760,"atk":32,"img":"boss_lordran_baroness_tides_front.webp","music":"boss2"},
+ {"name":"Aurelian, Papa-Re","hp":1150,"atk":36,"img":"boss_lordran_aurelian_pope_king_front.webp","music":"boss3"}]
+var bg:TextureRect; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0}
+const LOCATIONS=[
+ {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(330,650),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
+ {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(170,540),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
+ {"id":"shrine","name":"Santuario del Fiume","type":"Luogo speciale","pos":Vector2(500,545),"danger":2,"desc":"Acque sacre e una chiave sommersa."},
+ {"id":"ruins","name":"Rovine Ashen","type":"Rovine antiche","pos":Vector2(150,390),"danger":3,"desc":"Archivi bruciati della vecchia Gilda."},
+ {"id":"hollowwood","name":"Hollowwood","type":"Territorio pericoloso","pos":Vector2(505,385),"danger":3,"desc":"Foresta morta, sentieri che si spostano."},
+ {"id":"fortress","name":"Fortezza Spezzata","type":"Rovine antiche","pos":Vector2(330,300),"danger":4,"desc":"Mura contese da una fazione ostile."},
+ {"id":"mine","name":"Miniera Profonda","type":"Dungeon maggiore","pos":Vector2(145,205),"danger":4,"desc":"Gallerie, loot e creature delle profondità."},
+ {"id":"temple","name":"Tempio del Velo","type":"Luogo speciale","pos":Vector2(515,200),"danger":4,"desc":"Rituali e anomalie del Velo."},
+ {"id":"depths","name":"Shattered Depths","type":"Dungeon maggiore","pos":Vector2(330,145),"danger":5,"desc":"Abisso fratturato sotto Veyrath."},
+ {"id":"boss","name":"Trono di Cenere","type":"Boss regionale","pos":Vector2(330,55),"danger":5,"desc":"Il Guardiano di Cenere attende."}]
+const PATHS=[
+ ["outpost","fields","open"],["outpost","shrine","open"],["fields","ruins","open"],["shrine","hollowwood","open"],
+ ["ruins","fortress","open"],["hollowwood","fortress","open"],["ruins","mine","open"],["hollowwood","temple","open"],
+ ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
+var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(330,650); var travel_route=[]; var travel_index=0; var travel_event_done=false
+var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1
+func _ready():
+ randomize(); bg=TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(bg)
+ var shade=ColorRect.new(); shade.color=Color(0,0,0,.45); shade.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shade)
+ var margin=MarginContainer.new(); margin.set_anchors_preset(Control.PRESET_FULL_RECT); margin.add_theme_constant_override("margin_left",24); margin.add_theme_constant_override("margin_right",24); margin.add_theme_constant_override("margin_top",24); margin.add_theme_constant_override("margin_bottom",24); add_child(margin)
+ var root=VBoxContainer.new(); root.add_theme_constant_override("separation",14); margin.add_child(root)
+ title=Label.new(); title.add_theme_font_size_override("font_size",42); title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; root.add_child(title)
+ var scroll=ScrollContainer.new(); scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; root.add_child(scroll)
+ content=VBoxContainer.new(); content.size_flags_horizontal=Control.SIZE_EXPAND_FILL; content.add_theme_constant_override("separation",12); scroll.add_child(content)
+ music=AudioStreamPlayer.new(); add_child(music); load_game(); ensure_world(); show_menu()
+func clear_screen(t,img):
+ title.text=t; title.add_theme_font_size_override("font_size",42 if t.length()<24 else 32); set_bg(img)
+ for c in content.get_children(): c.queue_free()
+func set_bg(path):
+ if ResourceLoader.exists(path): bg.texture=load(path)
+func label(text,size=24):
+ var l=Label.new(); l.text=text; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.add_theme_font_size_override("font_size",size); content.add_child(l); return l
+func button(text,fn):
+ var b=Button.new(); b.text=text; b.custom_minimum_size.y=64; b.add_theme_font_size_override("font_size",26); b.pressed.connect(fn); content.add_child(b); return b
+func play_music(name):
+ if current_music==name and music.playing: return
+ current_music=name; var path="res://assets/music/%s.mp3"%name
+ if ResourceLoader.exists(path):
+  var s=load(path)
+  if s is AudioStreamMP3: s.loop=true
+  music.stream=s; music.play()
+func save_game():
+ state["party"]=party
+ if state.has("world") and state.world is Dictionary: state.world["current"]=current_location
+ var f=FileAccess.open("user://dices_save.json",FileAccess.WRITE); f.store_string(JSON.stringify(state))
+func load_game():
+ if FileAccess.file_exists("user://dices_save.json"):
+  var d=JSON.parse_string(FileAccess.get_file_as_string("user://dices_save.json"))
+  if d is Dictionary: state.merge(d,true); party=state.get("party",[])
+func show_menu():
+ clear_screen("DICES","res://assets/backgrounds/town.webp"); play_music("veyrath")
+ label("Dark fantasy RPG roguelike",28)
+ button("Continua / Veyrath",show_town)
+ button("Nuova partita",func(): state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0}; party=[]; save_game(); show_town())
+ button("Come si gioca",func(): clear_screen("Regole","res://assets/backgrounds/guild.webp"); label("Draft Tank → DPS → Supporto, 3 scelte per ruolo. Lordran: 50 piani, checkpoint ai piani 1/18/35, boss ai piani 17/34/50. Dadi a 8 facce: Cura, Difendi, Salta, 2, 3, 4, 5, 6. Assegna un dado a ogni eroe."); button("Indietro",show_menu))
+func show_town():
+ clear_screen("Veyrath","res://assets/backgrounds/town.webp"); play_music("veyrath")
+ label("Oro %d · Schegge %d · Estus %d/%d · Pozioni %d · Grandi %d"%[state.gold,state.shards,state.estus,state.estus_max,state.potions,state.large])
+ state.estus=state.estus_max
+ button("Portale",show_portal)
+ button("Mercante: Pozione Grande 50% — 160 oro",buy_large_town)
+ button("Fabbro: Estus +1 carica — 300 oro + 10 Schegge",upgrade_estus)
+ button("Alloggi: eroi",show_heroes)
+ button("Salva",func(): save_game(); label("Salvato."))
+ if state.expedition: button("Riprendi spedizione Piano %d"%state.floor,show_dungeon)
+func show_heroes():
+ clear_screen("Alloggi","res://assets/backgrounds/guild.webp")
+ for id in HEROES: add_unit_card(HEROES[id].name+" · "+HEROES[id].role,"res://assets/heroes/%s_front.webp"%id,"HP %d · ATK %d"%[HEROES[id].hp,HEROES[id].atk])
+ button("Indietro",show_town)
+func add_unit_card(n,img,sub):
+ var h=HBoxContainer.new(); content.add_child(h); var t=TextureRect.new(); t.custom_minimum_size=Vector2(110,140); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ if ResourceLoader.exists(img): t.texture=load(img)
+ h.add_child(t); var l=Label.new(); l.text=n+"\n"+sub; l.add_theme_font_size_override("font_size",24); h.add_child(l)
+func show_portal():
+ clear_screen("Portale","res://assets/backgrounds/portal.webp"); play_music("veyrath")
+ label("Emisfero 1\nI Veyrath · II Lordran · III New Tokyo (bloccato) · IV Lumière (bloccato)\nEmisfero 2 bloccato")
+ button("I Veyrath — Mappa continentale",func(): start_draft_world())
+ button("II Lordran — dungeon legacy 50 piani",start_draft)
+ button("I Veyrath",show_town)
+func start_draft():
+ draft_role=0; party=[]; show_draft()
+func show_draft():
+ var roles=["Tank","DPS","Supporto"]; var role=roles[draft_role]; clear_screen("Scegli il tuo "+role,"res://assets/backgrounds/portal.webp")
+ var pool=[]
+ for id in HEROES:
+  if HEROES[id].role==role: pool.append(id)
+ pool.shuffle(); draft_choices=pool.slice(0,3)
+ for id in draft_choices:
+  add_unit_card(HEROES[id].name+" · "+role,"res://assets/heroes/%s_front.webp"%id,"HP %d · ATK %d"%[HEROES[id].hp,HEROES[id].atk])
+  button("Scegli "+HEROES[id].name,choose_hero.bind(id))
+func area_bg():
+ if state.floor>=35: return "res://assets/backgrounds/throne.jpg"
+ if state.floor>=18: return "res://assets/backgrounds/lordran2.jpg"
+ return "res://assets/backgrounds/lordran1.jpg"
+func show_dungeon():
+ clear_screen("Lordran · Piano %d/50"%state.floor,area_bg()); play_music("lordran"); save_game()
+ label("Party: "+party_text()+"\nOro %d · Schegge %d · Estus %d"%[state.gold,state.shards,state.estus])
+ if state.floor in [1,18,35]:
+  label("CHECKPOINT",32); button("Torna a Veyrath (spedizione salvata)",show_town)
+ if state.floor in [17,34,50]:
+  button("Affronta il boss",func(): start_combat(true))
+ elif state.floor%7==0:
+  button("Mercante del dungeon",show_dungeon_merchant)
+ elif state.floor%5==0:
+  button("Stanza del tesoro",func(): state.gold+=120; state.shards+=3; label("+120 oro, +3 Schegge"); advance())
+ elif state.floor%6==0:
+  button("Area ristorativa",func(): heal_party(.35); state.estus=state.estus_max; advance())
+ else:
+  button("Combatti",func(): start_combat(false))
+ button("Usa Estus (cura 35%)",func(): use_heal("estus"))
+ button("Usa Pozione Cura 25%",func(): use_heal("potions"))
+ button("Usa Pozione Grande 50%",func(): use_heal("large"))
+func party_text():
+ var a=[]
+ for h in party: a.append("%s %d/%d"%[HEROES[h.id].name,h.hp,h.maxhp])
+ return " · ".join(a)
+func heal_party(p):
+ for h in party: if h.hp>0: h.hp=min(h.maxhp,h.hp+int(h.maxhp*p))
+func use_heal(kind):
+ if state[kind]>0: state[kind]-=1; heal_party(.35 if kind=="estus" else .25 if kind=="potions" else .5); show_dungeon()
+func show_dungeon_merchant():
+ clear_screen("Mercante","res://assets/backgrounds/lordran2.jpg"); label("Oro %d"%state.gold)
+ button("Pozione Grande 50% — 160 oro",buy_large_dungeon)
+ button("Pozione Cura 25% — 80 oro",buy_potion_dungeon)
+ button("Prosegui",advance)
+func advance():
+ state.floor+=1
+ if state.floor>50: victory()
+ else: show_dungeon()
+func start_combat(is_boss):
+ enemies=[]; boss_index=-1
+ if is_boss:
+  boss_index=0 if state.floor==17 else 1 if state.floor==34 else 2; var b=BOSSES[boss_index].duplicate(); b["maxhp"]=b.hp; b["status"]={}; enemies=[b]
+  if boss_index==0: for i in 2: var g=ENEMIES[2].duplicate(); g.hp=126; g.maxhp=126; g.status={}; enemies.append(g)
+  play_music(BOSSES[boss_index].music)
+ else:
+  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
+  var count=randi_range(1,3)
+  for i in count:
+   var e=ENEMIES[randi()%ENEMIES.size()].duplicate(); var scale=1.0+state.floor*.025; e.hp=int(e.hp*scale); e.maxhp=e.hp; e.atk=int(e.atk*(1+state.floor*.012)); e.status={}; enemies.append(e)
+ roll_dice(); show_combat()
+func roll_dice():
+ dice=[]; assigned={}; selected_die=-1; var faces=["Cura","Difendi","Salta","2","3","4","5","6"]
+ for i in 6: dice.append(faces[randi()%faces.size()])
+func show_combat():
+ clear_screen("Combattimento · "+(loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor),area_bg() if combat_context=="dungeon" else "res://assets/backgrounds/town.webp")
+ var field=Control.new(); field.custom_minimum_size=Vector2(672,560); field.clip_contents=true; content.add_child(field)
+ var ground=Polygon2D.new(); ground.polygon=PackedVector2Array([Vector2(35,205),Vector2(637,150),Vector2(672,560),Vector2(0,700)]); ground.color=Color(.08,.07,.10,.58); field.add_child(ground)
+ for i in 5:
+  var line=Line2D.new(); line.points=PackedVector2Array([Vector2(70+i*125,560),Vector2(300+i*55,175)]); line.width=2; line.default_color=Color(1,1,1,.10); field.add_child(line)
+ var rail=VBoxContainer.new(); rail.position=Vector2(4,8); rail.size=Vector2(48,430); rail.add_theme_constant_override("separation",6); field.add_child(rail)
+ var order=[]
+ for h in party: order.append(HEROES[h.id].name.left(1))
+ for e in enemies: order.append(e.name.left(1))
+ for i in order.size():
+  var chip=Label.new(); chip.text=order[i]; chip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; chip.custom_minimum_size=Vector2(42,42); chip.add_theme_font_size_override("font_size",22); chip.add_theme_stylebox_override("normal",panel_style(Color(.75,.55,.15,.9) if i==0 else Color(.08,.08,.14,.82))); rail.add_child(chip)
+ var enemy_slots=[Vector2(72,28),Vector2(165,190),Vector2(62,345)]
+ if boss_index>=0:
+  add_combat_unit(field,"res://assets/enemies/"+enemies[0].img,Vector2(48,24),Vector2(330,455),enemies[0].name,enemies[0].hp,enemies[0].maxhp,false)
+  for i in range(1,enemies.size()): add_combat_unit(field,"res://assets/enemies/"+enemies[i].img,Vector2(330,55+(i-1)*250),Vector2(145,195),enemies[i].name,enemies[i].hp,enemies[i].maxhp,false)
+ else:
+  for i in enemies.size(): add_combat_unit(field,"res://assets/enemies/"+enemies[i].img,enemy_slots[i],Vector2(205,245),enemies[i].name,enemies[i].hp,enemies[i].maxhp,false)
+ var hero_slots=[Vector2(410,35),Vector2(495,195),Vector2(410,350)]
+ for i in party.size():
+  var h=party[i]; add_combat_unit(field,"res://assets/heroes/%s_back.webp"%h.id,hero_slots[i],Vector2(175,215),HEROES[h.id].name,h.hp,h.maxhp,true)
+ var hud=HBoxContainer.new(); hud.add_theme_constant_override("separation",8); content.add_child(hud)
+ for i in party.size():
+  var h=party[i]; var card=Label.new(); card.size_flags_horizontal=Control.SIZE_EXPAND_FILL; card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.text="%s\n%s · HP %d/%d\nDado: %s"%[HEROES[h.id].name,HEROES[h.id].role,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]; card.add_theme_font_size_override("font_size",21); card.add_theme_stylebox_override("normal",panel_style(Color(.07,.07,.13,.92))); hud.add_child(card)
+ label("Tocca un dado, poi l'eroe nell'HUD.",20)
+ var drow=HBoxContainer.new(); drow.add_theme_constant_override("separation",6); content.add_child(drow)
+ for i in dice.size():
+  var b=Button.new(); b.text=dice[i]+(" ✓" if assigned.values().has(i) else ""); b.custom_minimum_size=Vector2(104,68); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size",22); var idx=i; b.pressed.connect(func(): selected_die=idx; show_combat()); drow.add_child(b)
+ var assign_row=HBoxContainer.new(); assign_row.add_theme_constant_override("separation",8); content.add_child(assign_row)
+ for hi in party.size():
+  var b=Button.new(); b.text=HEROES[party[hi].id].name; b.custom_minimum_size.y=58; b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.add_theme_font_size_override("font_size",22); var idx=hi; b.pressed.connect(assign_die.bind(idx)); assign_row.add_child(b)
+ var actions=HBoxContainer.new(); actions.add_theme_constant_override("separation",8); content.add_child(actions)
+ var confirm=Button.new(); confirm.text="Conferma round"; confirm.custom_minimum_size.y=68; confirm.size_flags_horizontal=Control.SIZE_EXPAND_FILL; confirm.add_theme_font_size_override("font_size",26); confirm.pressed.connect(resolve_round); actions.add_child(confirm)
+ var estus=Button.new(); estus.text="Estus %d"%state.estus; estus.custom_minimum_size=Vector2(150,68); estus.add_theme_font_size_override("font_size",24); estus.pressed.connect(func(): use_heal_combat("estus")); actions.add_child(estus)
+func panel_style(c):
+ var s=StyleBoxFlat.new(); s.bg_color=c; s.corner_radius_top_left=10; s.corner_radius_top_right=10; s.corner_radius_bottom_left=10; s.corner_radius_bottom_right=10; s.content_margin_left=8; s.content_margin_right=8; s.content_margin_top=6; s.content_margin_bottom=6; return s
+func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip):
+ var shadow=Polygon2D.new(); var pts=PackedVector2Array()
+ for i in 24:
+  var a=TAU*i/24.0; pts.append(Vector2(pos.x+unit_size.x*.5+cos(a)*unit_size.x*.38,pos.y+unit_size.y-12+sin(a)*13))
+ shadow.polygon=pts; shadow.color=Color(0,0,0,.55); parent.add_child(shadow)
+ var t=TextureRect.new(); t.position=pos; t.size=unit_size; t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.flip_h=flip; t.modulate=Color(1,1,1,.35) if hp<=0 else Color.WHITE
+ if ResourceLoader.exists(img): t.texture=load(img)
+ parent.add_child(t)
+ var plate=Label.new(); plate.position=Vector2(pos.x,pos.y+unit_size.y-64); plate.size=Vector2(unit_size.x,64); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; plate.clip_text=false; plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="%s\n%d/%d"%[unit_name,max(hp,0),maxhp]; plate.add_theme_font_size_override("font_size",16); plate.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.72))); parent.add_child(plate)
+func add_sprite(parent,img,text):
+ var v=VBoxContainer.new(); v.size_flags_horizontal=Control.SIZE_EXPAND_FILL; parent.add_child(v); var t=TextureRect.new(); t.custom_minimum_size=Vector2(180,230); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ if ResourceLoader.exists(img): t.texture=load(img)
+ v.add_child(t); var l=Label.new(); l.text=text; l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size",20); v.add_child(l)
+func use_heal_combat(kind):
+ if state[kind]>0: state[kind]-=1; heal_party(.35); show_combat()
+func alive_enemies(): return enemies.filter(func(e): return e.hp>0)
+func resolve_round():
+ if assigned.size()<party.filter(func(h): return h.hp>0).size(): return
+ log_lines=[]
+ for hi in party.size():
+  var h=party[hi]
+  if h.hp<=0 or not assigned.has(hi): continue
+  var face=dice[assigned[hi]]; var hero=HEROES[h.id]
+  if face=="Cura":
+   if hero.role=="Supporto":
+    heal_party(.25); var dead=party.filter(func(x): return x.hp<=0)
+    if dead.size()>0 and state.revives<3: dead[0].hp=int(dead[0].maxhp*.5); state.revives+=1; log_lines.append(hero.name+" rianima un compagno")
+   else: h.hp=min(h.maxhp,h.hp+int(h.maxhp*.15))
+  elif face=="Difendi": h["defend"]=true
+  elif face!="Salta":
+   var mult=int(face)/4.0; var targets=alive_enemies()
+   if targets.is_empty(): break
+   var n=2 if hero.role=="DPS" and h.id!="nix" else 1
+   for ti in min(n,targets.size()):
+    var e=targets[ti]; var dmg=int(hero.atk*mult*(.7 if n==2 else 1.0))
+    if e.status.get("fire",0)>0: dmg=int(dmg*1.05)
+    e.hp-=dmg; log_lines.append("%s colpisce %s per %d"%[hero.name,e.name,dmg])
+    if h.id=="nix": apply_nix(e,hero)
+ if alive_enemies().is_empty(): combat_won(); return
+ for e in alive_enemies():
+  if e.status.get("poison",0)>0: e.hp-=int(e.maxhp*.03); e.status.poison-=1
+  if e.status.get("fire",0)>0: e.status.fire-=1
+  if e.hp<=0: continue
+  if e.status.get("lightning",0)>0: e.status.lightning-=1; log_lines.append(e.name+" interrotto dal Fulmine"); continue
+  var living=party.filter(func(h): return h.hp>0)
+  if living.is_empty(): break
+  var tank=party[0]; var dmg=e.atk
+  if tank.get("defend",false): dmg=int(dmg*.75); tank.hp-=dmg; log_lines.append("Tank assorbe %d danni attenuati"%dmg)
+  else:
+   var target=living[randi()%living.size()]
+   if target.get("defend",false): dmg=int(dmg*.5)
+   target.hp-=dmg; log_lines.append("%s colpisce %s per %d"%[e.name,HEROES[target.id].name,dmg])
+ for h in party: h["defend"]=false
+ if party.all(func(h): return h.hp<=0): defeat(); return
+ if alive_enemies().is_empty(): combat_won(); return
+ roll_dice(); show_combat(); label("\n".join(log_lines.slice(-4)),20)
+func apply_nix(e,hero):
+ var roll=randf(); var kinds=["fire","poison","lightning"]
+ if roll<.01: for k in kinds: e.status[k]=2
+ else: e.status[kinds[randi()%3]]=2
+func combat_won():
+ var gold=randi_range(60,140)+state.floor*4; var shards=randi_range(1,4); state.gold+=gold; state.shards+=shards
+ clear_screen("Vittoria","res://assets/backgrounds/lordran1.jpg" if combat_context=="dungeon" else "res://assets/backgrounds/town.webp"); play_music("lordran" if combat_context=="dungeon" else "veyrath"); label("+%d oro · +%d Schegge"%[gold,shards])
+ if combat_context=="world": complete_location(current_location); button("Torna alla mappa",show_continent_map)
+ elif combat_context=="world_event": button("Riprendi viaggio",resume_travel)
+ else: button("Prosegui",advance)
+func defeat():
+ var kept_gold=int(state.gold*.25); var kept_shards=max(1,int(state.shards*.10)); state.gold=kept_gold; state.shards=kept_shards; state.expedition=false; state.floor=0; party=[]; save_game()
+ clear_screen("Sconfitta","res://assets/backgrounds/town.webp"); play_music("veyrath"); label("Conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1)."%[kept_gold,kept_shards]); button("Veyrath",show_town)
+func victory():
+ state.expedition=false; state.floor=0; save_game(); clear_screen("Lordran conquistata","res://assets/backgrounds/throne.jpg"); label("Aurelian è caduto."); button("Veyrath",show_town)
+
+func buy_large_town():
+ if state.gold>=160: state.gold-=160; state.large+=1; save_game(); show_town()
+func upgrade_estus():
+ if state.gold>=300 and state.shards>=10: state.gold-=300; state.shards-=10; state.estus_max+=1; save_game(); show_town()
+func choose_hero(chosen):
+ party.append({"id":chosen,"hp":HEROES[chosen].hp,"maxhp":HEROES[chosen].hp}); draft_role+=1
+ if draft_role<3: show_draft()
+ else:
+  state.expedition=true; state.revives=0; save_game()
+  if combat_context=="world": current_location="outpost"; selected_location="outpost"; marker_pos=loc_by_id("outpost").pos; discover_around("outpost"); show_continent_map()
+  else: state.floor=1; show_dungeon()
+func buy_large_dungeon():
+ if state.gold>=160: state.gold-=160; state.large+=1; show_dungeon_merchant()
+func buy_potion_dungeon():
+ if state.gold>=80: state.gold-=80; state.potions+=1; show_dungeon_merchant()
+func assign_die(idx):
+ if selected_die>=0 and party[idx].hp>0:
+  for k in assigned.keys():
+   if assigned[k]==selected_die: assigned.erase(k)
+  assigned[idx]=selected_die; selected_die=-1; show_combat()
+
+# --- Continental exploration prototype (Veyrath) ---
+func ensure_world():
+ if not state.has("world") or not state.world is Dictionary:
+  state["world"]={"discovered":["outpost","fields","shrine"],"explored":["outpost"],"completed":[],"unlocked":[],"hidden_found":[],"boss_defeated":false,"events_done":0}
+ for k in ["discovered","explored","completed","unlocked","hidden_found"]:
+  if not state.world.has(k): state.world[k]=[]
+ if not world_restored and state.world.has("current"): world_restored=true; current_location=state.world.current; selected_location=current_location; marker_pos=loc_by_id(current_location).pos
+func start_draft_world():
+ combat_context="world"; start_draft()
+func choose_hero_world_entry():
+ pass
+func loc_by_id(id):
+ for l in LOCATIONS:
+  if l.id==id: return l
+ return LOCATIONS[0]
+func path_key(a,b): return a+"|"+b if a<b else b+"|"+a
+func path_state(a,b):
+ for e in PATHS:
+  if (e[0]==a and e[1]==b) or (e[0]==b and e[1]==a):
+   if e[2]=="open": return "open"
+   if state.world.unlocked.has(path_key(a,b)): return "open"
+   if e[2]=="hidden" and state.world.hidden_found.has(path_key(a,b)): return "open"
+   return e[2]
+ return "none"
+func neighbors(id,only_open=false):
+ var out=[]
+ for e in PATHS:
+  var other=""
+  if e[0]==id: other=e[1]
+  elif e[1]==id: other=e[0]
+  if other!="":
+   var st=path_state(id,other)
+   if not only_open or st=="open": out.append(other)
+ return out
+func find_route(from_id,to_id):
+ var queue=[from_id]; var prev={from_id:""}
+ while queue.size()>0:
+  var cur=queue.pop_front()
+  if cur==to_id: break
+  for n in neighbors(cur,true):
+   if not prev.has(n): prev[n]=cur; queue.append(n)
+ if not prev.has(to_id): return []
+ var route=[]; var cur=to_id
+ while cur!="": route.push_front(cur); cur=prev[cur]
+ return route
+func discover_around(id):
+ ensure_world()
+ for n in neighbors(id):
+  if path_state(id,n)!="hidden" and not state.world.discovered.has(n): state.world.discovered.append(n)
+ if id=="ruins" and not state.world.hidden_found.has(path_key("fields","boss")):
+  state.world.hidden_found.append(path_key("fields","boss"))
+  if not state.world.discovered.has("boss"): state.world.discovered.append("boss")
+ save_game()
+func show_continent_map():
+ ensure_world(); clear_screen("Veyrath — Continente I","res://assets/backgrounds/town.webp"); play_music("veyrath")
+ label("Party: "+party_text()+"\nOro %d · Schegge %d · Tocca una località scoperta."%[state.gold,state.shards],20)
+ var field=Control.new(); field.custom_minimum_size=Vector2(672,760); field.clip_contents=true; content.add_child(field)
+ # isometric placeholder terrain diamonds
+ for row in 12:
+  for col in 8:
+   var cx=42+col*84+(42 if row%2 else 0); var cy=35+row*62
+   var tile=Polygon2D.new(); tile.polygon=PackedVector2Array([Vector2(cx,cy-31),Vector2(cx+42,cy),Vector2(cx,cy+31),Vector2(cx-42,cy)])
+   tile.color=Color(.16,.20,.16,.75) if (row+col)%3==0 else Color(.23,.20,.16,.75) if (row+col)%3==1 else Color(.13,.16,.20,.75)
+   field.add_child(tile)
+ # paths
+ for e in PATHS:
+  var st=path_state(e[0],e[1])
+  if st=="hidden": continue
+  if not state.world.discovered.has(e[0]) and not state.world.discovered.has(e[1]): continue
+  var line=Line2D.new(); line.points=PackedVector2Array([loc_by_id(e[0]).pos,loc_by_id(e[1]).pos]); line.width=7
+  line.default_color=Color(.75,.62,.35,.9) if st=="open" else Color(.8,.25,.2,.9); field.add_child(line)
+ # fog over undiscovered
+ for l in LOCATIONS:
+  if not state.world.discovered.has(l.id):
+   var fog=Polygon2D.new(); var pts=PackedVector2Array()
+   for i in 24:
+    var a=TAU*i/24.0; pts.append(l.pos+Vector2(cos(a)*80,sin(a)*54))
+   fog.polygon=pts; fog.color=Color(.02,.02,.05,.82); field.add_child(fog)
+ # markers
+ for l in LOCATIONS:
+  if not state.world.discovered.has(l.id): continue
+  var b=Button.new(); b.position=l.pos-Vector2(62,34); b.size=Vector2(124,68)
+  var mark="◆" if state.world.completed.has(l.id) else "●" if state.world.explored.has(l.id) else "?"
+  b.text=mark+" "+l.name; b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; b.add_theme_font_size_override("font_size",16)
+  var id=l.id; b.pressed.connect(func(): selected_location=id; show_continent_map()); field.add_child(b)
+ var marker=Label.new(); marker.text="●"; marker.add_theme_color_override("font_color",Color(1,.8,.25)); marker.position=marker_pos-Vector2(18,52); marker.add_theme_font_size_override("font_size",38); field.add_child(marker)
+ show_location_panel()
+func show_location_panel():
+ var l=loc_by_id(selected_location); var route=find_route(current_location,selected_location)
+ var status="Completata" if state.world.completed.has(l.id) else "Esplorata" if state.world.explored.has(l.id) else "Scoperta"
+ label("%s · %s · Pericolo %d/5 · %s\n%s"%[l.name,l.type,l.danger,status,l.desc],21)
+ if selected_location==current_location:
+  button("Entra in "+l.name,enter_location)
+ elif route.size()>1:
+  button("Viaggia (%d tappe)"%(route.size()-1),start_travel)
+ else:
+  label("Non raggiungibile: percorso bloccato o nascosto.",20)
+ button("Estrazione / Osso del Ritorno",extract_world)
+ button("Portale / Veyrath",show_town)
+func start_travel():
+ travel_route=find_route(current_location,selected_location); travel_index=0; travel_event_done=false
+ if travel_route.size()>1: travel_step()
+func travel_step():
+ travel_index+=1
+ var dest=travel_route[travel_index]; var from=loc_by_id(travel_route[travel_index-1]).pos; var to=loc_by_id(dest).pos
+ var tw=create_tween(); tw.tween_property(self,"marker_pos",to,.65)
+ await tw.finished
+ current_location=dest; selected_location=dest
+ if not travel_event_done and travel_index<travel_route.size()-1 and randf()<.45:
+  travel_event_done=true; show_travel_event(); return
+ if travel_index<travel_route.size()-1: travel_step(); return
+ arrive_location()
+func arrive_location():
+ if not state.world.explored.has(current_location): state.world.explored.append(current_location)
+ discover_around(current_location); show_continent_map()
+func show_travel_event():
+ clear_screen("Evento di viaggio","res://assets/backgrounds/lordran1.jpg")
+ var kinds=["Imboscata","Mercante errante","Tesoro nascosto","Straniero","Anomalia","Sopravvissuto"]
+ var kind=kinds[randi()%kinds.size()]; state.world.events_done+=1; label(kind,34)
+ if kind=="Imboscata":
+  label("Nemici sul sentiero!"); button("Combatti",func(): combat_context="world_event"; start_world_combat(2,false))
+ elif kind=="Mercante errante":
+  label("Pozione Grande 120 oro."); button("Compra",func():
+   if state.gold>=120: state.gold-=120; state.large+=1
+   resume_travel()); button("Ignora",resume_travel)
+ elif kind=="Tesoro nascosto":
+  label("Una cassa tra le rovine."); button("Apri (+90 oro)",func(): state.gold+=90; resume_travel())
+ elif kind=="Anomalia":
+  label("Il Velo sussurra: potere o dolore."); button("Accetta (+5 Schegge, party -10% HP)",func():
+   state.shards+=5
+   for h in party: h.hp=max(1,h.hp-int(h.maxhp*.1))
+   resume_travel()); button("Allontanati",resume_travel)
+ else:
+  label("Una figura chiede aiuto e indica una scorciatoia.")
+  button("Aiuta (+40 oro, scopri dintorni)",func(): state.gold+=40; discover_around(current_location); resume_travel()); button("Prosegui",resume_travel)
+ save_game()
+func resume_travel():
+ if travel_index<travel_route.size()-1: travel_step()
+ else: arrive_location()
+func enter_location():
+ var l=loc_by_id(current_location); clear_screen(l.name,"res://assets/backgrounds/guild.webp" if l.id=="outpost" else "res://assets/backgrounds/lordran1.jpg")
+ label(l.desc+"\n"+("Obiettivo completato: contenuti ripetibili ridotti." if state.world.completed.has(l.id) else "Obiettivo principale disponibile."),22)
+ if l.id=="outpost":
+  button("Riposa e ricarica Estus",func(): heal_party(1); state.estus=state.estus_max; enter_location())
+  button("Mercante: Pozione Grande — 160 oro",func():
+   if state.gold>=160: state.gold-=160; state.large+=1
+   enter_location())
+  button("Estrazione sicura",extract_world)
+ elif l.id=="shrine":
+  button("Bevi dal Fiume (cura 50%, chiave del percorso bloccato)",func():
+   heal_party(.5)
+   if not state.world.unlocked.has(path_key("fortress","depths")): state.world.unlocked.append(path_key("fortress","depths"))
+   complete_location(l.id); save_game(); show_continent_map())
+ elif l.id=="boss":
+  button("Affronta il Guardiano di Cenere",func(): combat_context="world"; start_world_combat(1,true))
+ else:
+  button("Esplora / Combatti",func(): combat_context="world"; start_world_combat(1+l.danger/2,false))
+  if l.type=="Luogo speciale": button("Interagisci (tesoro/lore)",func(): state.gold+=70; complete_location(l.id); show_continent_map())
+ button("Torna alla mappa",show_continent_map)
+func start_world_combat(count,is_boss):
+ if combat_context=="dungeon": combat_context="world"
+ enemies=[]; boss_index=2 if is_boss else -1; state.floor=loc_by_id(current_location).danger*5
+ if is_boss:
+  var b=BOSSES[2].duplicate(); b.name="Guardiano di Cenere"; b.hp=700; b.maxhp=700; b.status={}; enemies=[b]; play_music("boss1")
+ else:
+  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
+  for i in count:
+   var e=ENEMIES[randi()%ENEMIES.size()].duplicate(); var sc=1.0+loc_by_id(current_location).danger*.18; e.hp=int(e.hp*sc); e.maxhp=e.hp; e.atk=int(e.atk*sc); e.status={}; enemies.append(e)
+ roll_dice(); show_combat()
+func complete_location(id):
+ if not state.world.completed.has(id):
+  state.world.completed.append(id); state.gold+=100; state.shards+=4
+  if id=="boss": state.world.boss_defeated=true
+ discover_around(id); save_game()
+func extract_world():
+ state.expedition=false; save_game(); clear_screen("Estrazione riuscita","res://assets/backgrounds/town.webp"); label("Loot assicurato. Scoperte e percorsi restano permanenti."); button("Veyrath",show_town)
