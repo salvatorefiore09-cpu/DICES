@@ -1,0 +1,37 @@
+# Godot 4 generated / editor state
+.godot/
+.import/
+.mono/
+data_*/
+mono_crash.*.json
+
+# Exported builds
+build/
+builds/
+export/
+exports/
+*.apk
+*.aab
+*.exe
+*.x86_64
+*.pck
+*.zip
+
+# Local export credentials / machine-specific settings
+export_credentials.cfg
+.godot/export_credentials.cfg
+
+# OS / editors
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
+*.tmp
+*.log
+
+# Local saves / test output
+*.save
+dices_save.json
