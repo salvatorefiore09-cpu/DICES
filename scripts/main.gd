@@ -17,7 +17,7 @@ const BOSSES=[
  {"name":"Sacerdotessa delle Maree","hp":760,"atk":32,"img":"boss_lordran_baroness_tides_front.webp","music":"boss2"},
  {"name":"Aurelian, Papa-Re","hp":1150,"atk":36,"img":"boss_lordran_aurelian_pope_king_front.webp","music":"boss3"}]
 var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var has_save=false
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -100,7 +100,7 @@ func show_menu():
  var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
  overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
 func city_stage():
  var v=int(state.get("city_stage",state.get("city_level",state.get("restoration",1))))
  return clampi(v,1,7)
@@ -145,8 +145,30 @@ func building_back(rect):
 func show_guild():
  var r=building_screen("Guild Hall","Bob, Codex, salvataggio e Reliquie della Gilda.","res://assets/backgrounds/guild_hall_interior.jpg")
  building_button("Salva partita",r,0,func(): save_game(); show_guild()); building_back(r)
+func garron_sprite(pos,sz):
+ var t=TextureRect.new(); t.texture=load("res://assets/npc/garron_ironhand_front.png"); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.position=pos; t.size=sz; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(t); return t
+func garron_dialog(title_text,body,btn_text,fn):
+ var vs=get_viewport_rect().size
+ var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
+ var dw=minf(860,vs.x-40); var dh=minf(560,vs.y-80); var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
+ var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
+ garron_sprite(dp+Vector2(18,30),Vector2(dw*.34,dh-130))
+ overlay_label(title_text,dp+Vector2(dw*.37,24),Vector2(dw*.60,64),34,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label(body,dp+Vector2(dw*.37,96),Vector2(dw*.60,dh-210),25,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_button(btn_text,dp+Vector2(dw*.37,dh-104),Vector2(dw*.60,72),fn,27)
+func show_garron_welcome():
+ garron_dialog("Garron Ironhand","Benvenuti nel villaggio, viaggiatori. Sono Garron Ironhand, il fabbro.\n\nLordran è governata da un Papa cattivo: manda i suoi accoliti a razziare e distruggere i villaggi, come hanno fatto qui.\n\nHo perso il mio martello: si trova alla fine della Caverna. Senza, non posso aiutarvi. Ritrovatelo e portatemelo.","Ho capito",func(): state.garron_met=true; save_game(); show_village())
+func show_garron_talk():
+ if state.get("hammer_found",false) and not state.get("garron_in_veyrath",false):
+  garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro e Dadi.","Consegna il martello",func(): state.garron_in_veyrath=true; save_game(); show_village_interior())
+ else:
+  garron_dialog("Garron Ironhand","Senza il mio martello non posso aiutarvi. Si trova alla fine della Caverna, sopra il villaggio.\n\nE state attenti agli accoliti del Papa: razziano e distruggono i villaggi.","Indietro",show_village_interior)
 func show_blacksmith():
- var r=building_screen("Fabbro e Dadi","Dadi equipaggiati: 6 dadi a 8 facce (Cura, Difendi, Salta, 2, 3, 4, 5, 6).\nUpgrade Estus: +1 carica per 300 oro e 10 Schegge. Cariche attuali: %d · Oro %d · Schegge %d"%[state.estus_max,state.gold,state.shards],"res://assets/backgrounds/blacksmith_interior.jpg")
+ if not state.get("garron_in_veyrath",false):
+  var r=building_screen("Fabbro e Dadi","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran e ha perso il suo martello nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
+  var b=building_button("Fabbro non disponibile",r,0,func(): pass); b.disabled=true; building_back(r); return
+ var r=building_screen("Fabbro e Dadi","Garron Ironhand è arrivato a Veyrath.\nDadi equipaggiati: 6 dadi a 8 facce (Cura, Difendi, Salta, 2, 3, 4, 5, 6).\nUpgrade Estus: +1 carica per 300 oro e 10 Schegge. Cariche attuali: %d · Oro %d · Schegge %d"%[state.estus_max,state.gold,state.shards],"res://assets/backgrounds/blacksmith_interior.jpg")
+ garron_sprite(Vector2(r.position.x+18,r.position.y-330),Vector2(220,330))
  var b=building_button("Migliora Estus: +1 carica",r,0,upgrade_estus); b.disabled=state.gold<300 or state.shards<10; building_back(r)
 func show_merchant():
  var r=building_screen("Mercante","Pozione Grande: cura 50%%, 160 oro.\nOro %d · Grandi %d · Cure %d"%[state.gold,state.large,state.potions],"res://assets/backgrounds/merchant_interior.jpg")
@@ -563,6 +585,7 @@ func show_village():
   var id=bld.id
   city_hotspot(bld.name,rect,bld.rect,func(): village_building=id; show_village_interior())
  overlay_button("← Indietro alla mappa",Vector2((vs.x-360)/2,vs.y-78),Vector2(360,62),show_continent_map,23)
+ if not state.get("garron_met",false): show_garron_welcome()
 func show_village_interior():
  screen="village_interior"
  var bld=VILLAGE_BUILDINGS[0]
@@ -574,7 +597,12 @@ func show_village_interior():
  var vs=get_viewport_rect().size; var pw=minf(700,vs.x-48); var px=(vs.x-pw)/2; var py=maxf(vs.y*.58,vs.y-300); var ph=vs.y-py-24
  var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.90))); overlay.add_child(panel)
  overlay_label(bld.name,Vector2(px+24,py+10),Vector2(pw-48,54),36)
- overlay_label(bld.desc,Vector2(px+34,py+66),Vector2(pw-68,64),22)
+ var desc=bld.desc
+ if bld.id=="fabbro": desc="Garron Ironhand è qui. Senza il suo martello, perso alla fine della Caverna, non può aiutarvi." if not state.get("garron_in_veyrath",false) else "Garron si è spostato a Veyrath: lo trovi al Fabbro e Dadi."
+ overlay_label(desc,Vector2(px+34,py+66),Vector2(pw-68,64),22)
+ if bld.id=="fabbro" and not state.get("garron_in_veyrath",false):
+  garron_sprite(Vector2(px+24,py-360),Vector2(240,360))
+  overlay_button("Parla con Garron Ironhand",Vector2(px+(pw-440)/2,py+ph-164),Vector2(440,64),show_garron_talk,24)
  overlay_button("← Indietro al Villaggio",Vector2(px+(pw-360)/2,py+ph-84),Vector2(360,64),show_village,23)
 func confirm_return_veyrath():
  portal_confirm=false; state.expedition=false; save_game(); show_town()
