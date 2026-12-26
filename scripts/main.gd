@@ -17,7 +17,7 @@ const BOSSES=[
  {"name":"Sacerdotessa delle Maree","hp":760,"atk":32,"img":"boss_lordran_baroness_tides_front.webp","music":"boss2"},
  {"name":"Aurelian, Papa-Re","hp":1150,"atk":36,"img":"boss_lordran_aurelian_pope_king_front.webp","music":"boss3"}]
 var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var has_save=false
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -100,7 +100,7 @@ func show_menu():
  var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
  overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
 func city_stage():
  var v=int(state.get("city_stage",state.get("city_level",state.get("restoration",1))))
  return clampi(v,1,7)
@@ -147,12 +147,12 @@ func show_guild():
  building_button("Salva partita",r,0,func(): save_game(); show_guild()); building_back(r)
 func garron_sprite(pos,sz):
  var t=TextureRect.new(); t.texture=load("res://assets/npc/garron_ironhand_front.png"); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.position=pos; t.size=sz; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(t); return t
-func garron_dialog(title_text,body,btn_text,fn):
+func garron_dialog(title_text,body,btn_text,fn,sprite="res://assets/npc/garron_ironhand_front.png"):
  var vs=get_viewport_rect().size
  var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
  var dw=minf(860,vs.x-40); var dh=minf(560,vs.y-80); var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
  var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
- garron_sprite(dp+Vector2(18,30),Vector2(dw*.34,dh-130))
+ var st=TextureRect.new(); st.texture=load(sprite); st.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; st.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; st.position=dp+Vector2(18,30); st.size=Vector2(dw*.34,dh-130); st.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(st)
  overlay_label(title_text,dp+Vector2(dw*.37,24),Vector2(dw*.60,64),34,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_label(body,dp+Vector2(dw*.37,96),Vector2(dw*.60,dh-210),25,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_button(btn_text,dp+Vector2(dw*.37,dh-104),Vector2(dw*.60,72),fn,27)
@@ -163,6 +163,17 @@ func show_garron_talk():
   garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro e Dadi.","Consegna il martello",func(): state.garron_in_veyrath=true; save_game(); show_village_interior())
  else:
   garron_dialog("Garron Ironhand","Senza il mio martello non posso aiutarvi. Si trova alla fine della Caverna, sopra il villaggio.\n\nE state attenti agli accoliti del Papa: razziano e distruggono i villaggi.","Indietro",show_village_interior)
+func show_family_welcome():
+ garron_dialog("La famiglia povera","Benvenuti... perdonate la casa, non ci è rimasto quasi nulla.\n\nMio marito è stato ucciso da poco dai cavalieri del Papa. Da allora siamo rimasti solo noi tre.\n\nMio figlio non parla più: da quel giorno è rimasto muto.","Continua",func(): state.family_met=true; save_game(); show_village_interior(),"res://assets/npc/poor_family.png")
+func show_girl_teddy():
+ garron_dialog("La bambina","I cavalieri sono passati da poco. Hanno ucciso papà... e mi hanno rubato il mio orso di pezza.\n\nSe lo trovate, per favore, riportatemelo. Era l'unica cosa che mi faceva dormire tranquilla.","Ho capito",func(): state.teddy_asked=true; save_game(); show_village_interior(),"res://assets/npc/poor_girl.png")
+func show_family_talk():
+ if state.get("teddy_found",false) and not state.get("teddy_returned",false):
+  garron_dialog("La bambina","Il mio orsetto... grazie. Grazie davvero.\n\nUno dei cavalieri me lo aveva preso dopo avermi fatto del male, in un modo che non riesco a dire. Da allora non riesco a dimenticare la sua faccia.\n\nOra, almeno, potrò stringere di nuovo il mio orso.","Dalle l'orsetto",func(): state.teddy_returned=true; save_game(); show_village_interior(),"res://assets/npc/poor_girl.png")
+ elif state.get("teddy_returned",false):
+  garron_dialog("La bambina","Grazie ancora per avermi riportato il mio orsetto.","Indietro",show_village_interior,"res://assets/npc/poor_girl.png")
+ else:
+  garron_dialog("La famiglia povera","Mio marito è stato ucciso da poco dai cavalieri del Papa. Mio figlio non parla più: è rimasto muto.\n\nLa mia bambina spera ancora che qualcuno ritrovi il suo orso di pezza.","Indietro",show_village_interior,"res://assets/npc/poor_family.png")
 func show_blacksmith():
  if not state.get("garron_in_veyrath",false):
   var r=building_screen("Fabbro e Dadi","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran e ha perso il suo martello nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
@@ -598,12 +609,18 @@ func show_village_interior():
  var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.90))); overlay.add_child(panel)
  overlay_label(bld.name,Vector2(px+24,py+10),Vector2(pw-48,54),36)
  var desc=bld.desc
+ if bld.id=="casa": desc="La famiglia povera vive qui. La madre ha perso il marito, ucciso dai cavalieri del Papa; il bambino è muto."
  if bld.id=="fabbro": desc="Garron Ironhand è qui. Senza il suo martello, perso alla fine della Caverna, non può aiutarvi." if not state.get("garron_in_veyrath",false) else "Garron si è spostato a Veyrath: lo trovi al Fabbro e Dadi."
  overlay_label(desc,Vector2(px+34,py+66),Vector2(pw-68,64),22)
+ if bld.id=="casa":
+  var ft=TextureRect.new(); ft.texture=load("res://assets/npc/poor_family.png"); ft.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; ft.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; ft.position=Vector2(px+24,py-390); ft.size=Vector2(260,390); ft.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(ft)
+  overlay_button("Parla con la famiglia",Vector2(px+(pw-440)/2,py+ph-164),Vector2(440,64),show_family_talk,24)
  if bld.id=="fabbro" and not state.get("garron_in_veyrath",false):
   garron_sprite(Vector2(px+24,py-360),Vector2(240,360))
   overlay_button("Parla con Garron Ironhand",Vector2(px+(pw-440)/2,py+ph-164),Vector2(440,64),show_garron_talk,24)
  overlay_button("← Indietro al Villaggio",Vector2(px+(pw-360)/2,py+ph-84),Vector2(360,64),show_village,23)
+ if bld.id=="casa" and state.get("garron_met",false) and not state.get("family_met",false): show_family_welcome()
+ elif bld.id=="casa" and state.get("family_met",false) and not state.get("teddy_asked",false): show_girl_teddy()
 func confirm_return_veyrath():
  portal_confirm=false; state.expedition=false; save_game(); show_town()
 func show_location_panel(vs,panel_h):
