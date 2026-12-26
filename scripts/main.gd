@@ -17,7 +17,7 @@ const BOSSES=[
  {"name":"Sacerdotessa delle Maree","hp":760,"atk":32,"img":"boss_lordran_baroness_tides_front.webp","music":"boss2"},
  {"name":"Aurelian, Papa-Re","hp":1150,"atk":36,"img":"boss_lordran_aurelian_pope_king_front.webp","music":"boss3"}]
 var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var has_save=false
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"palude_cleared":false}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -101,7 +101,7 @@ func show_menu():
  var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
  overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"palude_cleared":false}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
 func city_stage():
  var v=int(state.get("city_stage",state.get("city_level",state.get("restoration",1))))
  return clampi(v,1,7)
@@ -335,6 +335,7 @@ func roll_dice():
  dice=[]; assigned={}; selected_die=-1; var faces=["Cura","Difendi","Salta","2","3","4","5","6"]
  for i in 6: dice.append(faces[randi()%faces.size()])
 func combat_bg():
+ if combat_context=="palude": return "res://assets/backgrounds/palude_combat.jpg"
  if combat_context=="cave": return "res://assets/backgrounds/cave_combat.jpg"
  if boss_index>=0: return "res://assets/backgrounds/throne.jpg" if boss_index==2 else "res://assets/backgrounds/lordran2.jpg"
  return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
@@ -383,10 +384,14 @@ func hero_combat_sprite(id,idx):
   var path="res://assets/heroes/%s_%s.png"%[id,pose]
   if ResourceLoader.exists(path): return path
  return "res://assets/heroes/%s_back.webp"%id
+func enemy_combat_sprite(e):
+ if e.get("palude",false): return "res://assets/enemies/palude_monster_%s.png"%e.get("pose","idle")
+ return "res://assets/enemies/"+e.img
 func show_combat():
  screen="combat"; begin_overlay(combat_bg(),.28)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("Combattimento · Turno %d · "%combat_round+("Caverna — %s stanza"%["Prima","Seconda","Terza","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor),Vector2(0,6),Vector2(vs.x,52),34)
+ var place="Palude — Miniboss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
+ overlay_label("Combattimento · Turno %d · "%combat_round+place,Vector2(0,6),Vector2(vs.x,52),34)
  var hud_h=348.0 if land else 452.0
  var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
  var ground=Polygon2D.new(); ground.polygon=PackedVector2Array([field.position+Vector2(field.size.x*.08,field.size.y*.32),field.position+Vector2(field.size.x*.92,field.size.y*.32),field.end,Vector2(field.position.x,field.end.y)]); ground.color=Color(.05,.04,.08,.42); overlay.add_child(ground)
@@ -397,16 +402,18 @@ func show_combat():
  for i in order.size():
   var chip=Label.new(); chip.text=order[i]; chip.position=Vector2(10,76+i*50); chip.size=Vector2(42,42); chip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; chip.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; chip.add_theme_font_size_override("font_size",22); chip.add_theme_stylebox_override("normal",gold_panel(Color(.55,.38,.10,.95) if i==0 else Color(.06,.06,.11,.88))); overlay.add_child(chip)
  var uw=field.size.x*(.165 if land else .25); var uh=minf(field.size.y*.52,uw*1.55)
- if boss_index>=0:
+ if boss_index>=0 or combat_context=="palude":
   var bw=field.size.x*.34; var bh=minf(field.size.y*.86,bw*1.35)
-  add_combat_unit(overlay,"res://assets/enemies/"+enemies[0].img,Vector2(field.position.x+field.size.x*.03,field.end.y-bh),Vector2(bw,bh),enemies[0].name,enemies[0].hp,enemies[0].maxhp,false)
+  var ename=enemies[0].name
+  if combat_context=="palude": ename+=(" · Difesa -50%% danni" if enemies[0].get("defending",false) else " · Attacco %d"%enemies[0].atk)
+  add_combat_unit(overlay,enemy_combat_sprite(enemies[0]),Vector2(field.position.x+field.size.x*.03,field.end.y-bh),Vector2(bw,bh),ename,enemies[0].hp,enemies[0].maxhp,enemies[0].get("flip",false))
   for i in range(1,enemies.size()):
-   add_combat_unit(overlay,"res://assets/enemies/"+enemies[i].img,Vector2(field.position.x+field.size.x*.34,field.position.y+(i-1)*field.size.y*.48),Vector2(uw*.8,uh*.8),enemies[i].name,enemies[i].hp,enemies[i].maxhp,false)
+   add_combat_unit(overlay,enemy_combat_sprite(enemies[i]),Vector2(field.position.x+field.size.x*.34,field.position.y+(i-1)*field.size.y*.48),Vector2(uw*.8,uh*.8),enemies[i].name,enemies[i].hp,enemies[i].maxhp,enemies[i].get("flip",false))
  else:
   var es=[Vector2(.03,.02),Vector2(.20,.30),Vector2(.03,.55)]
   for i in enemies.size():
    var pos=field.position+Vector2(es[i].x*field.size.x,es[i].y*(field.size.y-uh))
-   add_combat_unit(overlay,"res://assets/enemies/"+enemies[i].img,pos,Vector2(uw,uh),enemies[i].name,enemies[i].hp,enemies[i].maxhp,false)
+   add_combat_unit(overlay,enemy_combat_sprite(enemies[i]),pos,Vector2(uw,uh),enemies[i].name,enemies[i].hp,enemies[i].maxhp,enemies[i].get("flip",false))
  var hs=[Vector2(.80,.02),Vector2(.62,.30),Vector2(.80,.55)]
  for i in party.size():
   var h=party[i]; var pos=field.position+Vector2(hs[i].x*field.size.x,hs[i].y*(field.size.y-uh))
@@ -473,7 +480,8 @@ func resolve_round():
    for ti in min(n,targets.size()):
     var e=targets[ti]; var dmg=int(hero.atk*mult*(.7 if n==2 else 1.0)*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0))
     if e.status.get("fire",0)>0: dmg=int(dmg*1.05)
-    e.hp-=dmg; log_lines.append("%s colpisce %s per %d"%[hero.name,e.name,dmg])
+    if e.get("defending",false): dmg=int(dmg*.5)
+    e.hp-=dmg; log_lines.append("%s colpisce %s per %d%s"%[hero.name,e.name,dmg," (Difesa -50%)" if e.get("defending",false) else ""])
     if h.id=="nix": apply_nix(e,hero)
  if alive_enemies().is_empty(): combat_won(); return
  for e in alive_enemies():
@@ -481,6 +489,7 @@ func resolve_round():
   if e.status.get("fire",0)>0: e.status.fire-=1
   if e.hp<=0: continue
   if e.status.get("lightning",0)>0: e.status.lightning-=1; log_lines.append(e.name+" interrotto dal Fulmine"); continue
+  if e.get("defending",false): log_lines.append(e.name+" resta in Difesa: -50% danni subiti"); continue
   var living=party.filter(func(h): return h.hp>0)
   if living.is_empty(): break
   var tank=party[0]; var dmg=e.atk
@@ -500,21 +509,29 @@ func resolve_round():
  if dante_devil and party.any(func(h): return h.id=="dante" and h.hp<=0):
   dante_devil=false; dante_devil_immune=0
   if boss_index>=0: play_music(BOSSES[boss_index].music)
+  elif combat_context=="palude": play_music(palude_music)
  if dante_devil_immune>0 and combat_round>dante_devil_immune_round: dante_devil_immune-=1
  if party.all(func(h): return h.hp<=0): defeat(); return
  if alive_enemies().is_empty(): combat_won(); return
- combat_round+=1; roll_dice(); show_combat()
+ combat_round+=1
+ if combat_context=="palude" and enemies.size()>0:
+  enemies[0]["defending"]=combat_round%2==0
+  enemies[0]["pose"]="defense" if enemies[0].defending else "attack"
+  log_lines.append("Mostro della Palude: Difesa -50% danni" if enemies[0].defending else "Mostro della Palude: Attacco %d"%enemies[0].atk)
+ roll_dice(); show_combat()
 func apply_nix(e,hero):
  var roll=randf(); var kinds=["fire","poison","lightning"]
  if roll<.01: for k in kinds: e.status[k]=2
  else: e.status[kinds[randi()%3]]=2
 func combat_won():
- var gold=randi_range(60,140)+state.floor*4; var shards=randi_range(1,4); state.gold+=gold; state.shards+=shards
- clear_screen("Vittoria","res://assets/backgrounds/cave_room%d.jpg"%cave_room if combat_context=="cave" else "res://assets/backgrounds/lordran1.jpg" if combat_context=="dungeon" else city_bg()); play_music("lordran" if combat_context=="dungeon" else "veyrath"); label("+%d oro · +%d Schegge"%[gold,shards])
+ var gold=220 if combat_context=="palude" else randi_range(60,140)+state.floor*4; var shards=8 if combat_context=="palude" else randi_range(1,4); state.gold+=gold; state.shards+=shards
+ clear_screen("Vittoria","res://assets/backgrounds/palude_combat.jpg" if combat_context=="palude" else "res://assets/backgrounds/cave_room%d.jpg"%cave_room if combat_context=="cave" else "res://assets/backgrounds/lordran1.jpg" if combat_context=="dungeon" else city_bg()); play_music("lordran" if combat_context in ["dungeon","palude"] else "veyrath"); label("+%d oro · +%d Schegge"%[gold,shards])
  if combat_context=="cave":
   state["cave_room%d_cleared"%cave_room]=true
   if cave_room==4: state.hammer_found=true; state.teddy_found=true; label("Hai recuperato il martello di Garron e l'orsetto di pezza!")
   save_game(); button("Torna alla Caverna",func(): show_cave())
+ elif combat_context=="palude":
+  state.palude_cleared=true; selected_poi="palude"; save_game(); label("Hai sconfitto il Mostro della Palude!"); button("Torna alla mappa",show_continent_map)
  elif combat_context=="world": complete_location(current_location); button("Torna alla mappa",show_continent_map)
  elif combat_context=="world_event": button("Riprendi viaggio",resume_travel)
  else: button("Prosegui",advance)
@@ -611,13 +628,13 @@ func map_symbol(l):
   "Boss regionale": return "♛"
  return "◆"
 var selected_poi="portale"
-var portal_confirm=false
+var portal_confirm=false; var palude_confirm=false; var palude_music="fight1"
 const POIS=[
  {"id":"portale","name":"Portale","icon":"◉","pos":Vector2(.625,.605),"desc":"Arrivo a Lordran. Estrazione e ritorno a Veyrath."},
  {"id":"villaggio","name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
  {"id":"caverna","name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura."},
  {"id":"castello","name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Castello della macroarea 1. Boss 1: Campanaro Sommerso."},
- {"id":"palude","name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Palude del mostro. Nemici 1-4 di Lordran."}]
+ {"id":"palude","name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Un potente mostro infesta la palude."}]
 func show_continent_map():
  screen="map"; begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size
@@ -628,17 +645,20 @@ func show_continent_map():
  overlay_label("Nemici 1-4 · Boss 1: Campanaro Sommerso · Party: "+party_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
  for poi in POIS:
   var c=origin+Vector2(poi.pos.x*drawn.x,poi.pos.y*drawn.y); var id=poi.id
-  var b=overlay_button(poi.icon+" "+poi.name,Vector2(clampf(c.x-105,6,vs.x-216),clampf(c.y-28,100,vs.y-190)),Vector2(210,56),func(): selected_poi=id; portal_confirm=id=="portale"; show_continent_map(),21)
+  var b=overlay_button(poi.icon+" "+poi.name,Vector2(clampf(c.x-105,6,vs.x-216),clampf(c.y-28,100,vs.y-190)),Vector2(210,56),func(): selected_poi=id; portal_confirm=id=="portale"; palude_confirm=false; show_continent_map(),21)
   if id==selected_poi: b.add_theme_stylebox_override("normal",panel_style(Color(.35,.24,.08,.96)))
  var sel=POIS[0]
  for poi in POIS:
   if poi.id==selected_poi: sel=poi
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
- overlay_label(sel.name+"\n"+sel.desc,Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
+ overlay_label(sel.name+"\n"+("Il Mostro della Palude è stato sconfitto." if sel.id=="palude" and state.get("palude_cleared",false) else sel.desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
  if sel.id=="portale": overlay_button("Torna a Veyrath",Vector2(bx,vs.y-72),Vector2(bw,58),func(): portal_confirm=true; show_continent_map(),21)
  elif sel.id=="villaggio": overlay_button("Entra nel Villaggio",Vector2(bx,vs.y-72),Vector2(bw,58),show_village,21)
  elif sel.id=="caverna": overlay_button("Entra nella Caverna",Vector2(bx,vs.y-72),Vector2(bw,58),func(): cave_room=1; cave_continue_note=false; show_cave(),21)
+ elif sel.id=="palude":
+  var pb=overlay_button("Palude liberata ✓" if state.get("palude_cleared",false) else "Entra nella Palude",Vector2(bx,vs.y-72),Vector2(bw,58),func(): palude_confirm=true; show_continent_map(),21)
+  pb.disabled=state.get("palude_cleared",false)
  else: overlay_button("Entra (provvisorio)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): combat_context="world"; start_world_combat(2,sel.id=="castello"),21)
  overlay_button("Portale / Veyrath",Vector2(bx+bw+12,vs.y-72),Vector2(bw,58),func(): selected_poi="portale"; portal_confirm=true; show_continent_map(),21)
  if portal_confirm:
@@ -649,6 +669,15 @@ func show_continent_map():
   var bw2=(dw-72)/2
   overlay_button("Sì",dp+Vector2(24,dh-104),Vector2(bw2,72),confirm_return_veyrath,28)
   overlay_button("No",dp+Vector2(48+bw2,dh-104),Vector2(bw2,72),func(): portal_confirm=false; show_continent_map(),28)
+ if palude_confirm:
+  var dim2=Panel.new(); dim2.size=vs; dim2.mouse_filter=Control.MOUSE_FILTER_STOP; dim2.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim2)
+  var dw3=minf(640,vs.x-48); var dh3=320.0; var dp3=Vector2((vs.x-dw3)/2,(vs.y-dh3)/2)
+  var dlg3=Panel.new(); dlg3.position=dp3; dlg3.size=Vector2(dw3,dh3); dlg3.mouse_filter=Control.MOUSE_FILTER_STOP; dlg3.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg3)
+  overlay_label("Qui è presente un potente mostro che infesta la palude, sei sicuro di voler continuare?",dp3+Vector2(24,24),Vector2(dw3-48,118),29)
+  overlay_label("Mostro della Palude · Miniboss · HP 430 · ATK 24",dp3+Vector2(24,146),Vector2(dw3-48,42),20)
+  var bw3=(dw3-72)/2
+  overlay_button("Continua",dp3+Vector2(24,dh3-104),Vector2(bw3,72),start_palude_combat,28)
+  overlay_button("Indietro",dp3+Vector2(48+bw3,dh3-104),Vector2(bw3,72),func(): palude_confirm=false; show_continent_map(),28)
 var village_building=""
 const VILLAGE_BUILDINGS=[
  {"id":"fabbro","name":"Fabbro","rect":Rect2(.11,.27,.32,.36),"img":"res://assets/backgrounds/village_blacksmith_interior.jpg","desc":"La forgia del villaggio. Dettagli in definizione."},
@@ -694,6 +723,12 @@ func show_village_interior():
  elif bld.id=="casa" and state.get("family_met",false) and not state.get("teddy_asked",false): show_girl_teddy()
  elif bld.id=="casa" and state.get("teddy_asked",false) and not state.get("teddy_returned",false) and village_prompt_suppress!="casa": show_family_talk()
  elif bld.id=="fabbro" and state.get("garron_met",false) and not state.get("garron_in_veyrath",false): show_garron_talk()
+func start_palude_combat():
+ palude_confirm=false; combat_round=1; combat_context="palude"; boss_index=-1; combat_is_miniboss=true; reset_devil()
+ state.fight_alt+=1; palude_music="fight1" if state.fight_alt%2==1 else "fight2"; play_music(palude_music)
+ enemies=[{"name":"Mostro della Palude","hp":430,"maxhp":430,"atk":24,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"idle","defending":false,"flip":true}]
+ log_lines=["Mostro della Palude: Attacco 24"]
+ roll_dice(); show_combat()
 func confirm_return_veyrath():
  portal_confirm=false; state.expedition=false; save_game(); show_town()
 var cave_room=1; var cave_continue_note=false
