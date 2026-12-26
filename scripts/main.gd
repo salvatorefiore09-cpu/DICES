@@ -549,7 +549,7 @@ var village_building=""
 const VILLAGE_BUILDINGS=[
  {"id":"fabbro","name":"Fabbro","rect":Rect2(.11,.27,.32,.36),"img":"res://assets/backgrounds/village_blacksmith_interior.jpg","desc":"La forgia del villaggio. Dettagli in definizione."},
  {"id":"casa","name":"Casa","rect":Rect2(.39,.17,.21,.25),"img":"res://assets/backgrounds/village_house_interior.jpg","desc":"Una casa del villaggio. Dettagli in definizione."},
- {"id":"casa_abbandonata","name":"Casa abbandonata","rect":Rect2(.31,.63,.18,.20),"img":"","desc":"Ruderi di una casa abbandonata. Interno in arrivo."},
+ {"id":"casa_abbandonata","name":"Casa abbandonata","rect":Rect2(.31,.63,.18,.20),"img":"res://assets/backgrounds/village_abandoned_house_interior.jpg","desc":"Ruderi di una casa abbandonata. Dettagli in definizione."},
  {"id":"chiesa","name":"Piccola chiesa","rect":Rect2(.64,.17,.21,.36),"img":"res://assets/backgrounds/village_church_interior.jpg","desc":"La piccola chiesa del villaggio. Dettagli in definizione."}]
 func show_village():
  screen="village"; begin_overlay("res://assets/backgrounds/lordran_village_ground.jpg",.10); play_music("lordran")
