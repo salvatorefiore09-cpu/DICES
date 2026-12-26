@@ -338,6 +338,16 @@ func combat_bg():
  if combat_context=="cave": return "res://assets/backgrounds/cave_combat.jpg"
  if boss_index>=0: return "res://assets/backgrounds/throne.jpg" if boss_index==2 else "res://assets/backgrounds/lordran2.jpg"
  return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
+func hero_combat_sprite(id,idx):
+ # Heroes with 3/4 pose sets change sprite with the assigned die face.
+ if id in ["altair","cassia"]:
+  var pose="idle"
+  if assigned.has(idx):
+   var face=dice[assigned[idx]]
+   pose="heal" if face=="Cura" else "defense" if face=="Difendi" else "idle" if face=="Salta" else "attack"
+  var path="res://assets/heroes/%s_%s.png"%[id,pose]
+  if ResourceLoader.exists(path): return path
+ return "res://assets/heroes/%s_back.webp"%id
 func show_combat():
  screen="combat"; begin_overlay(combat_bg(),.28)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
@@ -365,7 +375,7 @@ func show_combat():
  var hs=[Vector2(.80,.02),Vector2(.62,.30),Vector2(.80,.55)]
  for i in party.size():
   var h=party[i]; var pos=field.position+Vector2(hs[i].x*field.size.x,hs[i].y*(field.size.y-uh))
-  add_combat_unit(overlay,"res://assets/heroes/%s_back.webp"%h.id,pos,Vector2(uw,uh),HEROES[h.id].name,h.hp,h.maxhp,true)
+  add_combat_unit(overlay,hero_combat_sprite(h.id,i),pos,Vector2(uw,uh),HEROES[h.id].name,h.hp,h.maxhp,true)
  # HUD panel
  var hud=TextureRect.new(); hud.texture=load("res://assets/ui/combat_panel.png"); hud.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; hud.stretch_mode=TextureRect.STRETCH_SCALE; hud.position=Vector2(8,vs.y-hud_h-8); hud.size=Vector2(vs.x-16,hud_h); overlay.add_child(hud)
  var inner_w=hud.size.x-32; var card_w=(inner_w-16)/3.0
