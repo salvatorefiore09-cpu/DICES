@@ -35,7 +35,7 @@ const RELICS={
  "poison_vial":{"name":"Fiala Velenosa","desc":"A inizio combattimento tutti i nemici sono avvelenati 2 round (-3% HP max/round)."},
  "cathedral_bell":{"name":"Campana della Cattedrale","desc":"Danni dei nemici -10%."}}
 var relic_choices=[]; var relic_pending_continue=Callable(); var relic_replace_id=""
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -70,6 +70,8 @@ func _on_resize():
  elif screen=="village": show_village()
  elif screen=="village_interior": show_village_interior()
  elif screen=="cave": show_cave()
+ elif screen=="castle": show_castle()
+ elif screen=="castle_event": show_castle_event()
  elif screen=="portal": show_portal()
  elif screen in ["draft","draft_confirm"]: show_draft(false)
  elif screen=="relic":
@@ -231,7 +233,7 @@ func spend_gold(amount):
  var from_unsecured=min(amount,es.unsecured_gold); es.unsecured_gold-=from_unsecured; state.gold-=amount-from_unsecured; return true
 func extract_loot():
  var es=expedition_state(); var g=es.unsecured_gold; var sh=es.unsecured_shards
- state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es.active=false; state.expedition=false
+ state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["castle"]={}; es.active=false; state.expedition=false
  return [g,sh]
 func heal_mult(): return (0.8 if has_relic("greedy_goblet") else 1.0)*(1.3 if has_relic("mushroom_shrine") else 1.0)
 func hero_damage_mult(face):
@@ -308,7 +310,7 @@ func show_menu():
  var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
  overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
 func city_stage():
  var v=int(state.get("city_stage",state.get("city_level",state.get("restoration",1))))
  return clampi(v,1,7)
@@ -546,6 +548,7 @@ func roll_dice():
 func combat_bg():
  if combat_context=="palude": return "res://assets/backgrounds/palude_combat.jpg"
  if combat_context=="cave": return "res://assets/backgrounds/cave_combat.jpg"
+ if combat_context=="castle": return "res://assets/backgrounds/lordran2.jpg"
  if boss_index>=0: return "res://assets/backgrounds/throne.jpg" if boss_index==2 else "res://assets/backgrounds/lordran2.jpg"
  return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
 func is_pharos_bear(id):
@@ -840,7 +843,7 @@ func combat_won():
  if victory_active: return
  resolving=false; play_sfx("heavy"); var wt=create_tween(); wt.tween_interval(.18); wt.tween_callback(play_sfx.bind("win"))
  var cave_rewards={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
- var gold=350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4); var got=add_loot(gold,shards); gold=got[0]; shards=got[1]
+ var gold=CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4); var got=add_loot(gold,shards); gold=got[0]; shards=got[1]
  victory_loot=["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),relic_text()]
  # Resta sulla scena del fight: nemici a 0 HP, eroi e musica del combattimento invariati.
  if combat_context=="cave":
@@ -850,17 +853,21 @@ func combat_won():
  elif combat_context=="palude":
   if swallowed_idx>=0: victory_loot.append("%s liberato dallo stomaco"%HEROES[party[swallowed_idx].id].name); swallowed_idx=-1; swallowed_until_round=-1
   state.palude_cleared=true; selected_poi="palude"; save_game(); victory_continue=func(): show_continent_map()
+ elif combat_context=="castle":
+  castle_mark_done(castle_node)
+  if castle_node=="boss": state.castello_cleared=true; victory_loot.append("Campanaro Sommerso sconfitto — Castello liberato ✓")
+  save_game(); victory_continue=func(): show_castle()
  elif combat_context=="world": complete_location(current_location); victory_continue=func(): show_continent_map()
  elif combat_context=="world_event": victory_continue=func(): resume_travel()
  else: victory_continue=func(): advance()
- var eligible=combat_context=="palude" or boss_index>=0 or combat_is_miniboss or (combat_context=="cave" and cave_room in [4,7])
+ var eligible=(combat_context=="castle" and castle_node in ["elite","boss"]) or combat_context=="palude" or boss_index>=0 or combat_is_miniboss or (combat_context=="cave" and cave_room in [4,7])
  if eligible:
   var next=victory_continue; victory_continue=func(): offer_relic(next)
   victory_loot.append("Continua: scelta reliquia temporanea 1 di 3")
  save_game(); victory_active=true; show_combat()
 func defeat():
  resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose")
- var es=expedition_state(); var kept_gold=int(es.unsecured_gold*.25); var kept_shards=max(1,int(es.unsecured_shards*.10)) if es.unsecured_shards>0 else 0; state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es.active=false; state.expedition=false; state.floor=0; party=[]; save_game()
+ var es=expedition_state(); var kept_gold=int(es.unsecured_gold*.25); var kept_shards=max(1,int(es.unsecured_shards*.10)) if es.unsecured_shards>0 else 0; state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["castle"]={}; es.active=false; state.expedition=false; state.floor=0; party=[]; save_game()
  clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("Loot permanente intatto. Del loot non assicurato conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1 se ne avevi). Reliquie temporanee perse."%[kept_gold,kept_shards]); button("Veyrath",show_town)
 func victory():
  var got=extract_loot(); state.floor=0; save_game(); clear_screen("Lordran conquistata","res://assets/backgrounds/throne.jpg"); label("Aurelian è caduto."); button("Veyrath",show_town)
@@ -957,7 +964,7 @@ const POIS=[
  {"id":"portale","dy":-82,"name":"Portale","icon":"◉","pos":Vector2(.625,.605),"desc":"Arrivo a Lordran. Estrazione e ritorno a Veyrath."},
  {"id":"villaggio","dy":34,"name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
  {"id":"caverna","dy":34,"name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura."},
- {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Castello della macroarea 1. Boss 1: Campanaro Sommerso."},
+ {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, mercante, stanza maledetta, elite e Boss 1 Campanaro Sommerso in cima."},
  {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Un potente mostro infesta la palude."}]
 func show_continent_map():
  screen="map"; begin_overlay("",0); play_music("lordran")
@@ -991,7 +998,7 @@ func show_continent_map():
  elif sel.id=="palude":
   var pb=overlay_button("Palude liberata ✓" if state.get("palude_cleared",false) else "Entra nella Palude",Vector2(bx,vs.y-72),Vector2(bw,58),func(): palude_confirm=true; show_continent_map(),21)
   pb.disabled=state.get("palude_cleared",false)
- else: overlay_button("Entra (provvisorio)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): combat_context="world"; start_world_combat(2,sel.id=="castello"),21)
+ elif sel.id=="castello": overlay_button("Castello liberato ✓ — rientra" if state.get("castello_cleared",false) else "Entra nel Castello",Vector2(bx,vs.y-72),Vector2(bw,58),enter_castle,21)
  overlay_button("Portale / Veyrath",Vector2(bx+bw+12,vs.y-72),Vector2(bw,58),func(): selected_poi="portale"; portal_confirm=true; show_continent_map(),21)
  if portal_confirm:
   var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
@@ -1109,6 +1116,118 @@ func start_cave_combat():
   var e=ENEMIES[idx].duplicate(); if cave_room==7: e.name="Gargouille Custode"; e.hp=230; e.atk=25
   e.maxhp=e.hp; e.status={}; enemies.append(e)
  log_lines=[cave_enemy_text()+" · Ricompensa %d oro · %d Schegge"%[CAVE_REWARDS[cave_room][0],CAVE_REWARDS[cave_room][1]]]
+ start_combat_relics(); roll_dice(); show_combat()
+# --- Castello dei Cavalieri: dungeon branching (POI persistente, percorso temporaneo) ---
+var castle_node=""
+const CASTLE_NODES={
+ "start":{"name":"Ingresso","type":"start","icon":"◉","pos":Vector2(.50,.93),"next":["shrine1","combat1"],"desc":"Scegli la prima strada."},
+ "shrine1":{"name":"Santuario","type":"shrine","icon":"","pos":Vector2(.17,.73),"next":["treasure1","combat2"],"desc":"Offerta o sacrificio."},
+ "combat1":{"name":"Guardie","type":"combat","icon":"⚔","pos":Vector2(.83,.69),"next":["combat2","merchant1"],"desc":"2 nemici · ricompensa 90 oro · 2 Schegge"},
+ "treasure1":{"name":"Tesoro","type":"treasure","icon":"","pos":Vector2(.14,.53),"next":["elite"],"desc":"Oro o reliquia."},
+ "combat2":{"name":"Cavalieri","type":"combat","icon":"⚔","pos":Vector2(.50,.56),"next":["elite","cursed1"],"desc":"3 nemici · ricompensa 130 oro · 3 Schegge"},
+ "merchant1":{"name":"Mercante","type":"merchant","icon":"","pos":Vector2(.84,.48),"next":["cursed1"],"desc":"Pozioni ed Estus, prezzi espliciti."},
+ "elite":{"name":"Elite","type":"elite","icon":"☠","pos":Vector2(.24,.34),"next":["combat3"],"desc":"Guardiano + Inquisitore potenziati · 220 oro · 6 Schegge · reliquia"},
+ "cursed1":{"name":"Stanza Maledetta","type":"cursed","icon":"","pos":Vector2(.79,.29),"next":["combat3"],"desc":"Potere in cambio di sangue."},
+ "combat3":{"name":"Anticamera","type":"combat","icon":"⚔","pos":Vector2(.50,.20),"next":["boss"],"desc":"3 nemici · ricompensa 170 oro · 4 Schegge"},
+ "boss":{"name":"Campanaro Sommerso","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss 1 · HP 650 · ATK 30 · ricompensa 400 oro · 10 Schegge · reliquia"}}
+const CASTLE_REWARDS={"combat1":[90,2],"combat2":[130,3],"elite":[220,6],"combat3":[170,4],"boss":[400,10]}
+func castle_state():
+ var es=expedition_state()
+ if not es.has("castle") or not es.castle is Dictionary or es.castle.is_empty(): es["castle"]={"current":"start","done":["start"]}
+ return es.castle
+func enter_castle():
+ var cs=castle_state()
+ if cs.done.has("boss"): cs.current="start"; cs.done=["start"]; save_game()
+ show_castle()
+func castle_mark_done(id):
+ var cs=castle_state(); cs.current=id
+ if not cs.done.has(id): cs.done.append(id)
+ save_game()
+func castle_available():
+ var cs=castle_state(); var out=[]
+ for id in CASTLE_NODES[cs.current].next:
+  if not cs.done.has(id): out.append(id)
+ return out
+func show_castle():
+ screen="castle"; begin_overlay("",0); play_music("lordran")
+ var vs=get_viewport_rect().size; var cs=castle_state(); var avail=castle_available()
+ var bg=TextureRect.new(); bg.texture=load("res://assets/backgrounds/castle_map.jpg"); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.modulate=Color(.35,.35,.4); overlay.add_child(bg)
+ var avail_h=vs.y-190; var iw=minf(vs.x,avail_h*630.0/948.0); var ih=iw*948.0/630.0
+ if ih>avail_h: ih=avail_h; iw=ih*630.0/948.0
+ var origin=Vector2((vs.x-iw)/2,96)
+ var img=TextureRect.new(); img.texture=load("res://assets/backgrounds/castle_map.jpg"); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_SCALE; img.position=origin; img.size=Vector2(iw,ih); overlay.add_child(img)
+ for id in CASTLE_NODES:
+  for nxt in CASTLE_NODES[id].next:
+   var line=Line2D.new(); line.points=PackedVector2Array([origin+CASTLE_NODES[id].pos*Vector2(iw,ih),origin+CASTLE_NODES[nxt].pos*Vector2(iw,ih)]); line.width=4; line.default_color=Color(.95,.78,.3,.9) if id==cs.current and avail.has(nxt) else Color(1,1,1,.35); overlay.add_child(line)
+ var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.72))); overlay.add_child(top)
+ overlay_label("Castello dei Cavalieri — scegli il percorso",Vector2(0,2),Vector2(vs.x,50),33)
+ overlay_label(relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
+ for id in CASTLE_NODES:
+  var n=CASTLE_NODES[id]; var c=origin+n.pos*Vector2(iw,ih); var done=cs.done.has(id); var open=avail.has(id)
+  var label=("✓ " if done else "")+(n.icon+" " if n.icon!="" else "")+n.name
+  var bw=minf(190.0,vs.x*.34)
+  var b=overlay_button(label,Vector2(clampf(c.x-bw/2,4,vs.x-bw-4),clampf(c.y-26,96,vs.y-150)),Vector2(bw,52),func(): castle_node=id; enter_castle_node(),17)
+  b.disabled=not open
+  if open: b.add_theme_stylebox_override("normal",gold_panel(Color(.35,.24,.08,.96)))
+  if n.type in ["shrine","treasure","merchant","cursed"]:
+   var ic=TextureRect.new(); ic.texture=load("res://assets/icons/castle_%s.png"%n.type); ic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; ic.position=Vector2(c.x-34,c.y-96); ic.size=Vector2(68,68); ic.mouse_filter=Control.MOUSE_FILTER_IGNORE; ic.modulate=Color.WHITE if open or done else Color(1,1,1,.45); overlay.add_child(ic)
+ var panel=Panel.new(); panel.position=Vector2(0,vs.y-96); panel.size=Vector2(vs.x,96); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.82))); overlay.add_child(panel)
+ overlay_label("Boss liberato ✓" if cs.done.has("boss") else "Nodi dorati = strade disponibili · "+party_text(),Vector2(16,vs.y-92),Vector2(vs.x-32,36),18)
+ overlay_button("← Esci alla mappa (percorso salvato)",Vector2((vs.x-440)/2,vs.y-56),Vector2(440,50),show_continent_map,20)
+func enter_castle_node():
+ var t=CASTLE_NODES[castle_node].type
+ if t in ["combat","elite","boss"]: start_castle_combat()
+ else: show_castle_event()
+func castle_event_done(msg):
+ castle_mark_done(castle_node); save_game(); show_castle()
+func show_castle_event():
+ screen="castle_event"; var n=CASTLE_NODES[castle_node]
+ begin_overlay("res://assets/backgrounds/castle_map.jpg",.68); play_music("lordran")
+ var vs=get_viewport_rect().size; var pw=minf(680,vs.x-40); var px=(vs.x-pw)/2; var py=vs.y*.30
+ var ic=TextureRect.new(); ic.texture=load("res://assets/icons/castle_%s.png"%n.type); ic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; ic.position=Vector2(vs.x/2-90,py-190); ic.size=Vector2(180,180); ic.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(ic)
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,vs.y-py-28); panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.94))); overlay.add_child(panel)
+ overlay_label(n.name+"\n"+n.desc+"\n"+loot_text(),Vector2(px+24,py+14),Vector2(pw-48,104),25)
+ var y=py+128; var bw=pw-64
+ if n.type=="shrine":
+  overlay_button("Offerta 50 oro → party cura 40% HP",Vector2(px+32,y),Vector2(bw,64),func():
+   if spend_gold(50): heal_party(.40); castle_event_done("cura")
+   else: show_castle_event(),22); y+=76
+  overlay_button("Sacrificio party -10% HP → reliquia 1 di 3",Vector2(px+32,y),Vector2(bw,64),func():
+   for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.10))
+   castle_mark_done(castle_node); offer_relic(func(): show_castle()),22); y+=76
+ elif n.type=="treasure":
+  overlay_button("Prendi 120 oro · 4 Schegge (non assicurati)",Vector2(px+32,y),Vector2(bw,64),func(): add_loot(120,4); castle_event_done("tesoro"),22); y+=76
+  overlay_button("Lascia l'oro → reliquia 1 di 3",Vector2(px+32,y),Vector2(bw,64),func(): castle_mark_done(castle_node); offer_relic(func(): show_castle()),22); y+=76
+ elif n.type=="merchant":
+  overlay_button("Pozione Grande 50% — 160 oro (hai %d)"%state.large,Vector2(px+32,y),Vector2(bw,60),func():
+   if spend_gold(160): state.large+=1; save_game()
+   show_castle_event(),22); y+=72
+  overlay_button("Pozione Cura 25% — 80 oro (hai %d)"%state.potions,Vector2(px+32,y),Vector2(bw,60),func():
+   if spend_gold(80): state.potions+=1; save_game()
+   show_castle_event(),22); y+=72
+  overlay_button("Ricarica Estus %d/%d — 100 oro"%[state.estus,state.estus_max],Vector2(px+32,y),Vector2(bw,60),func():
+   if state.estus<state.estus_max and spend_gold(100): state.estus=state.estus_max; save_game()
+   show_castle_event(),22); y+=72
+ elif n.type=="cursed":
+  overlay_button("Accetta: party -15% HP → reliquia 1 di 3",Vector2(px+32,y),Vector2(bw,64),func():
+   for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.15))
+   castle_mark_done(castle_node); offer_relic(func(): show_castle()),22); y+=76
+  overlay_button("Rifiuta → 60 oro non assicurato",Vector2(px+32,y),Vector2(bw,64),func(): add_loot(60,0); castle_event_done("rifiuta"),22); y+=76
+ overlay_button("Lascia / prosegui" if n.type=="merchant" else "Lascia (nodo completato)",Vector2(px+32,y),Vector2(bw,64),func(): castle_event_done("lascia"),22)
+func start_castle_combat():
+ combat_round=1; victory_active=false; victory_loot=[]; combat_context="castle"; reset_devil(); enemies=[]
+ if castle_node=="boss":
+  boss_index=0; combat_is_miniboss=true; var b=BOSSES[0].duplicate(); b.maxhp=b.hp; b.status={}; enemies=[b]; play_music("boss1")
+  log_lines=["Campanaro Sommerso · HP 650 · ATK 30 · ricompensa 400 oro · 10 Schegge"]
+ else:
+  boss_index=-1; combat_is_miniboss=castle_node=="elite"
+  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
+  var picks={"combat1":[3,1],"combat2":[6,3,1],"elite":[7,6],"combat3":[7,4,2]}[castle_node]
+  for idx in picks:
+   var e=ENEMIES[idx].duplicate()
+   if castle_node=="elite": e.name="Elite "+e.name; e.hp=int(e.hp*1.35); e.atk+=4
+   e.maxhp=e.hp; e.status={}; enemies.append(e)
+  log_lines=[CASTLE_NODES[castle_node].name+" · "+CASTLE_NODES[castle_node].desc]
  start_combat_relics(); roll_dice(); show_combat()
 func show_location_panel(vs,panel_h):
  var l=loc_by_id(selected_location); var route=find_route(current_location,selected_location)
