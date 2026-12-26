@@ -21,7 +21,21 @@ var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
 var veyrath_index=0; var veyrath_pos=0.0 # ripresa da dove la playlist hub era stata interrotta
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false}
+const RELICS={
+ "vampiric_crown":{"name":"Corona Vampirica","desc":"Quando un nemico muore, il party cura 5% HP max."},
+ "broken_hourglass":{"name":"Clessidra Rotta","desc":"Ogni 3° round: +20% danni degli eroi."},
+ "greedy_goblet":{"name":"Calice Avido","desc":"+50% oro non assicurato · cure ricevute -20%."},
+ "arcane_battery":{"name":"Batteria Arcana","desc":"Con un Tris: ulteriori +10% danni (totale Tris +20%, Tris di 6 +25%)."},
+ "glass_heart":{"name":"Cuore di Vetro","desc":"+25% danni degli eroi · danni subiti +15%."},
+ "blood_contract":{"name":"Contratto di Sangue","desc":"+20% danni degli eroi · a inizio combattimento party -5% HP max (minimo 1 HP)."},
+ "cursed_dice":{"name":"Dadi Maledetti","desc":"Dado 6: +25% danni · dado Salta: quell'eroe perde 5 HP (minimo 1)."},
+ "golden_bone":{"name":"Osso Dorato","desc":"+50% Schegge non assicurate (arrotondate per eccesso)."},
+ "mushroom_shrine":{"name":"Santuario Fungino","desc":"Cure ricevute +30%."},
+ "iron_key":{"name":"Chiave di Ferro","desc":"Danni subiti dal party -15%."},
+ "poison_vial":{"name":"Fiala Velenosa","desc":"A inizio combattimento tutti i nemici sono avvelenati 2 round (-3% HP max/round)."},
+ "cathedral_bell":{"name":"Campana della Cattedrale","desc":"Danni dei nemici -10%."}}
+var relic_choices=[]; var relic_pending_continue=Callable(); var relic_replace_id=""
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -58,6 +72,9 @@ func _on_resize():
  elif screen=="cave": show_cave()
  elif screen=="portal": show_portal()
  elif screen in ["draft","draft_confirm"]: show_draft(false)
+ elif screen=="relic":
+  if relic_replace_id!="": show_relic_replace()
+  else: show_relic_choice()
 func clear_screen(t,img):
  screen=""; overlay.visible=false; margin.visible=true; shade.color=Color(0,0,0,.45)
  title.text=t; title.add_theme_font_size_override("font_size",42 if t.length()<24 else 32)
@@ -188,6 +205,90 @@ func play_pending_fx():
   nt.tween_property(l,"modulate:a",1.0,.05)
   nt.parallel().tween_property(l,"position:y",l.position.y-78,.8)
   nt.tween_property(l,"modulate:a",0.0,.3); nt.tween_callback(l.queue_free)
+func expedition_state():
+ if not state.has("expedition_state") or not state.expedition_state is Dictionary: state["expedition_state"]={"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}
+ for k in ["relics"]: if not state.expedition_state.has(k): state.expedition_state[k]=[]
+ for k in ["unsecured_gold","unsecured_shards"]: if not state.expedition_state.has(k): state.expedition_state[k]=0
+ if not state.expedition_state.has("active"): state.expedition_state["active"]=state.get("expedition",false)
+ return state.expedition_state
+func has_relic(id): return expedition_state().relics.has(id)
+func relic_text():
+ var r=expedition_state().relics
+ if r.is_empty(): return "Reliquie 0/3: nessuna"
+ var names=[]; for id in r: names.append(RELICS[id].name)
+ return "Reliquie %d/3: %s"%[r.size(),", ".join(names)]
+func loot_text(): return "Non assicurato: %d oro · %d Schegge (estratto al Portale)"%[expedition_state().unsecured_gold,expedition_state().unsecured_shards]
+func add_loot(gold,shards):
+ if has_relic("greedy_goblet"): gold=int(ceil(gold*1.5))
+ if has_relic("golden_bone"): shards=int(ceil(shards*1.5))
+ if state.get("expedition",false) or expedition_state().active:
+  expedition_state().unsecured_gold+=gold; expedition_state().unsecured_shards+=shards
+ else: state.gold+=gold; state.shards+=shards
+ return [gold,shards]
+func spend_gold(amount):
+ var es=expedition_state(); var total=state.gold+es.unsecured_gold
+ if total<amount: return false
+ var from_unsecured=min(amount,es.unsecured_gold); es.unsecured_gold-=from_unsecured; state.gold-=amount-from_unsecured; return true
+func extract_loot():
+ var es=expedition_state(); var g=es.unsecured_gold; var sh=es.unsecured_shards
+ state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es.active=false; state.expedition=false
+ return [g,sh]
+func heal_mult(): return (0.8 if has_relic("greedy_goblet") else 1.0)*(1.3 if has_relic("mushroom_shrine") else 1.0)
+func hero_damage_mult(face):
+ var m=1.0
+ if has_relic("glass_heart"): m+=.25
+ if has_relic("blood_contract"): m+=.20
+ if has_relic("broken_hourglass") and combat_round%3==0: m+=.20
+ if has_relic("arcane_battery") and tris_info()[1]!="": m+=.10
+ if has_relic("cursed_dice") and face=="6": m+=.25
+ return m
+func incoming_mult(): return (1.15 if has_relic("glass_heart") else 1.0)*(.85 if has_relic("iron_key") else 1.0)*(.90 if has_relic("cathedral_bell") else 1.0)
+func on_enemy_killed(e):
+ if has_relic("vampiric_crown") and not e.get("crown_healed",false):
+  e["crown_healed"]=true; heal_party(.05); log_lines.append("Corona Vampirica: party cura 5% HP max")
+func start_combat_relics():
+ if has_relic("blood_contract"):
+  for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.05))
+  log_lines.append("Contratto di Sangue: party -5% HP max, +20% danni")
+ if has_relic("poison_vial"):
+  for e in enemies: e.status["poison"]=max(2,e.status.get("poison",0))
+  log_lines.append("Fiala Velenosa: nemici avvelenati 2 round (-3% HP max/round)")
+func offer_relic(then):
+ var pool=[]
+ for id in RELICS: if not has_relic(id): pool.append(id)
+ if pool.is_empty(): then.call(); return
+ pool.shuffle(); relic_choices=pool.slice(0,min(3,pool.size())); relic_pending_continue=then; relic_replace_id=""; show_relic_choice()
+func show_relic_choice():
+ screen="relic"; begin_overlay(combat_bg(),.72); var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("Scegli una reliquia temporanea",Vector2(0,12),Vector2(vs.x,54),36)
+ overlay_label(relic_text()+" · "+loot_text()+"\nLe reliquie durano solo questa spedizione.",Vector2(20,68),Vector2(vs.x-40,64),20)
+ var cw=minf(360,(vs.x-64)/3.0); var ch=minf(vs.y-300,520.0); var x0=(vs.x-(cw*3+32))/2; var y0=142.0
+ for i in relic_choices.size():
+  var id=relic_choices[i]; var x=x0+i*(cw+16)
+  var panel=Panel.new(); panel.position=Vector2(x,y0); panel.size=Vector2(cw,ch); panel.add_theme_stylebox_override("panel",gold_panel(Color(.04,.035,.07,.96))); overlay.add_child(panel)
+  var img=TextureRect.new(); img.texture=load("res://assets/relics/%s.png"%id); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; img.position=Vector2(x+18,y0+14); img.size=Vector2(cw-36,ch*.48); img.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(img)
+  overlay_label(RELICS[id].name,Vector2(x+10,y0+ch*.52),Vector2(cw-20,58),25)
+  overlay_label(RELICS[id].desc,Vector2(x+16,y0+ch*.52+60),Vector2(cw-32,ch*.30),20)
+  overlay_button("Prendi",Vector2(x+18,y0+ch-74),Vector2(cw-36,58),choose_relic.bind(id),24)
+ overlay_button("Salta reliquia",Vector2(vs.x/2-180,y0+ch+18),Vector2(360,62),func(): var then=relic_pending_continue; relic_choices=[]; then.call(),24)
+func choose_relic(id):
+ var es=expedition_state()
+ if es.relics.size()<3:
+  es.relics.append(id); save_game(); var then=relic_pending_continue; relic_choices=[]; then.call(); return
+ relic_replace_id=id; show_relic_replace()
+func show_relic_replace():
+ screen="relic"; begin_overlay(combat_bg(),.78); var vs=get_viewport_rect().size
+ overlay_label("Slot pieni 3/3: sostituisci una reliquia",Vector2(0,18),Vector2(vs.x,56),34)
+ overlay_label("Nuova: %s — %s"%[RELICS[relic_replace_id].name,RELICS[relic_replace_id].desc],Vector2(24,80),Vector2(vs.x-48,76),23)
+ var cw=minf(360,(vs.x-64)/3.0); var ch=minf(vs.y-330,460.0); var x0=(vs.x-(cw*3+32))/2; var y0=170.0
+ for i in expedition_state().relics.size():
+  var old=expedition_state().relics[i]; var x=x0+i*(cw+16)
+  var panel=Panel.new(); panel.position=Vector2(x,y0); panel.size=Vector2(cw,ch); panel.add_theme_stylebox_override("panel",gold_panel(Color(.04,.035,.07,.96))); overlay.add_child(panel)
+  var img=TextureRect.new(); img.texture=load("res://assets/relics/%s.png"%old); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; img.position=Vector2(x+18,y0+14); img.size=Vector2(cw-36,ch*.46); img.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(img)
+  overlay_label(RELICS[old].name,Vector2(x+10,y0+ch*.50),Vector2(cw-20,54),24)
+  overlay_label(RELICS[old].desc,Vector2(x+16,y0+ch*.50+56),Vector2(cw-32,ch*.28),19)
+  overlay_button("Sostituisci",Vector2(x+18,y0+ch-72),Vector2(cw-36,56),func(): expedition_state().relics[i]=relic_replace_id; save_game(); var then=relic_pending_continue; relic_choices=[]; then.call(),23)
+ overlay_button("Tieni le attuali",Vector2(vs.x/2-190,y0+ch+18),Vector2(380,62),func(): var then=relic_pending_continue; relic_choices=[]; then.call(),24)
 func save_game():
  state["party"]=party
  if state.has("world") and state.world is Dictionary: state.world["current"]=current_location
@@ -196,7 +297,7 @@ func load_game():
  if FileAccess.file_exists("user://dices_save.json"):
   has_save=true
   var d=JSON.parse_string(FileAccess.get_file_as_string("user://dices_save.json"))
-  if d is Dictionary: state.merge(d,true); party=state.get("party",[])
+  if d is Dictionary: state.merge(d,true); party=state.get("party",[]); expedition_state(); state["save_version"]=2
 func show_menu():
  screen=""; begin_overlay("",.98); play_music("veyrath")
  var vs=get_viewport_rect().size
@@ -207,7 +308,7 @@ func show_menu():
  var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
  overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
 func city_stage():
  var v=int(state.get("city_stage",state.get("city_level",state.get("restoration",1))))
  return clampi(v,1,7)
@@ -223,7 +324,7 @@ func show_town():
  var vs=get_viewport_rect().size
  var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
  overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-190,54),36,HORIZONTAL_ALIGNMENT_LEFT)
- overlay_label("Oro %d · Schegge %d · Estus %d/%d"%[state.gold,state.shards,state.estus,state.estus_max],Vector2(24,62),Vector2(vs.x-190,44),23,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label("Oro %d · Schegge %d · Estus %d/%d\n%s · %s"%[state.gold,state.shards,state.estus,state.estus_max,relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_button("Menu",Vector2(vs.x-150,24),Vector2(126,70),show_menu,24)
  if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2((vs.x-480)/2,128),Vector2(480,64),show_dungeon,24)
  var iw=minf(vs.x,(vs.y-250)*16.0/9.0); var ih=iw*9.0/16.0; var img_rect=Rect2(Vector2((vs.x-iw)/2,118+maxf(0,(vs.y-210-ih)/2)),Vector2(iw,ih))
@@ -392,7 +493,7 @@ func area_bg():
  return "res://assets/backgrounds/lordran1.jpg"
 func show_dungeon():
  clear_screen("Lordran · Piano %d/50"%state.floor,area_bg()); play_music("lordran"); save_game()
- label("Party: "+party_text()+"\nOro %d · Schegge %d · Estus %d"%[state.gold,state.shards,state.estus])
+ label("Party: "+party_text()+"\nOro permanente %d · Schegge permanenti %d · Estus %d\n%s · %s"%[state.gold,state.shards,state.estus,relic_text(),loot_text()])
  if state.floor in [1,18,35]:
   label("CHECKPOINT",32); button("Torna a Veyrath (spedizione salvata)",show_town)
  if state.floor in [17,34,50]:
@@ -400,7 +501,7 @@ func show_dungeon():
  elif state.floor%7==0:
   button("Mercante del dungeon",show_dungeon_merchant)
  elif state.floor%5==0:
-  button("Stanza del tesoro",func(): state.gold+=120; state.shards+=3; label("+120 oro, +3 Schegge"); advance())
+  button("Stanza del tesoro",func(): var got=add_loot(120,3); label("+%d oro, +%d Schegge non assicurati"%got); advance())
  elif state.floor%6==0:
   button("Area ristorativa",func(): heal_party(.35); state.estus=state.estus_max; advance())
  else:
@@ -415,11 +516,11 @@ func party_text():
 func heal_party(p):
  for i in party.size():
   var h=party[i]
-  if h.hp>0 and i!=swallowed_idx: h.hp=min(h.maxhp,h.hp+int(h.maxhp*p))
+  if h.hp>0 and i!=swallowed_idx: h.hp=min(h.maxhp,h.hp+int(h.maxhp*p*heal_mult()))
 func use_heal(kind):
  if state[kind]>0: state[kind]-=1; heal_party(.35 if kind=="estus" else .25 if kind=="potions" else .5); show_dungeon()
 func show_dungeon_merchant():
- clear_screen("Mercante","res://assets/backgrounds/lordran2.jpg"); label("Oro %d"%state.gold)
+ clear_screen("Mercante","res://assets/backgrounds/lordran2.jpg"); label("Oro permanente %d · %s"%(state.gold,loot_text()))
  button("Pozione Grande 50% — 160 oro",buy_large_dungeon)
  button("Pozione Cura 25% — 80 oro",buy_potion_dungeon)
  button("Prosegui",advance)
@@ -438,7 +539,7 @@ func start_combat(is_boss,is_miniboss=false):
   var count=randi_range(1,3)
   for i in count:
    var e=ENEMIES[randi()%4].duplicate(); var scale=1.0+state.floor*.025; e.hp=int(e.hp*scale); e.maxhp=e.hp; e.atk=int(e.atk*(1+state.floor*.012)); e.status={}; enemies.append(e)
- roll_dice(); show_combat()
+ start_combat_relics(); roll_dice(); show_combat()
 func roll_dice():
  dice=[]; assigned={}; selected_die=-1; var faces=["Cura","Difendi","Salta","2","3","4","5","6"]
  for i in 6: dice.append(faces[randi()%faces.size()])
@@ -560,9 +661,10 @@ func show_combat():
   card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d · -12%%/round"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,(face_icon(dice[assigned[i]])+" "+dice[assigned[i]]) if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("Dante · Devil Trigger · +50%% danni · +30%% statistiche%s\nHP %d/%d · Dado: %s"%[(" · Immune %d turni"%dante_devil_immune) if dante_devil_immune>0 else "",max(h.hp,0),h.maxhp,(face_icon(dice[assigned[i]])+" "+dice[assigned[i]]) if assigned.has(i) else "—"]) if is_dante_devil(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].role,HEROES[h.id].name,max(h.hp,0),h.maxhp,(face_icon(dice[assigned[i]])+" "+dice[assigned[i]]) if assigned.has(i) else "—"])
   card.add_theme_font_size_override("font_size",21); card.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.95))); overlay.add_child(card)
  if victory_active:
-  var vp=Label.new(); vp.position=hud.position+Vector2(24,98 if land else 116); vp.size=Vector2(hud.size.x-48,150 if land else 190); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",28); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp)
+  var vp=Label.new(); vp.position=hud.position+Vector2(24,98 if land else 116); vp.size=Vector2(hud.size.x-48,150 if land else 190); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",22); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp)
   overlay_button("Continua",Vector2(vs.x/2-170,hud.position.y+hud_h-82),Vector2(340,66),func(): victory_active=false; victory_continue.call(),30)
   play_pending_fx(); return
+ overlay_label(relic_text()+" · "+loot_text(),Vector2(0,hud.position.y-62),Vector2(vs.x,28),17)
  var tris=tris_info()
  if tris[1]!="": overlay_label("✨ "+tris[1],Vector2(0,hud.position.y-36),Vector2(vs.x,30),22)
  var dice_y=hud.position.y+(98 if land else 116)
@@ -638,21 +740,24 @@ func resolve_round():
      if party[pi].hp>0 and pi!=swallowed_idx: queue_fx("hero_%d"%pi,"+%d"%mini(party[pi].maxhp-party[pi].hp,int(party[pi].maxhp*.25)),Color(.45,2,.45),"heal" if pi==0 else "","",false,"hero_%d"%hi)
     heal_party(.25); var dead=party.filter(func(x): return x.hp<=0)
     if dead.size()>0 and state.revives<3: dead[0].hp=int(dead[0].maxhp*.5); state.revives+=1; log_lines.append(hero.name+" rianima un compagno")
-   else: queue_fx("hero_%d"%hi,"+%d"%mini(h.maxhp-h.hp,int(h.maxhp*.15)),Color(.45,2,.45),"heal","",false,"hero_%d"%hi); h.hp=min(h.maxhp,h.hp+int(h.maxhp*.15))
+   else: queue_fx("hero_%d"%hi,"+%d"%mini(h.maxhp-h.hp,int(h.maxhp*.15)),Color(.45,2,.45),"heal","",false,"hero_%d"%hi); h.hp=min(h.maxhp,h.hp+int(h.maxhp*.15*heal_mult()))
   elif face=="Difendi": h["defend"]=true; queue_fx("hero_%d"%hi,"DIFESA",Color(.55,.8,2),"defend","",false,"hero_%d"%hi)
+  elif face=="Salta":
+   if has_relic("cursed_dice"): h.hp=max(1,h.hp-5); queue_fx("hero_%d"%hi,"-5 maledizione",Color(1.4,.5,2),"enemy_hit","",false,"hero_%d"%hi); log_lines.append("Dadi Maledetti: %s perde 5 HP"%hero.name)
   elif face!="Salta":
    var mult=int(face)/4.0; var targets=alive_enemies()
    if targets.is_empty(): break
    var n=2 if hero.role=="DPS" and h.id!="nix" else 1
    for ti in min(n,targets.size()):
-    var e=targets[ti]; var dmg=int(hero.atk*mult*tris_mult*(.7 if n==2 else 1.0)*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0))
+    var e=targets[ti]; var dmg=int(hero.atk*mult*tris_mult*hero_damage_mult(face)*(.7 if n==2 else 1.0)*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0))
     if e.status.get("fire",0)>0: dmg=int(dmg*1.05)
     if e.get("palude",false): dmg=max(1,int(dmg*.65))
-    e.hp-=dmg; queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) else ""])
+    e.hp-=dmg; if e.hp<=0: on_enemy_killed(e)
+    queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) else ""])
     if h.id=="nix": apply_nix(e,hero)
  if alive_enemies().is_empty(): combat_won(); return
  for e in alive_enemies():
-  if e.status.get("poison",0)>0: var pdmg=int(e.maxhp*.03); e.hp-=pdmg; queue_fx("enemy_%d"%enemies.find(e),"-%d veleno"%pdmg,Color(1.4,.5,2),"hit"); e.status.poison-=1
+  if e.status.get("poison",0)>0: var pdmg=int(e.maxhp*.03); e.hp-=pdmg; if e.hp<=0: on_enemy_killed(e) queue_fx("enemy_%d"%enemies.find(e),"-%d veleno"%pdmg,Color(1.4,.5,2),"hit"); e.status.poison-=1
   if e.status.get("fire",0)>0: e.status.fire-=1
   if e.hp<=0: continue
   if e.get("palude",false):
@@ -665,13 +770,13 @@ func resolve_round():
    dmg=int(dmg*.75)
    if is_dante_devil(tank.id) and dante_devil_immune>0: dmg=0; log_lines.append("Dante Devil Trigger è immune")
    elif is_dante_devil(tank.id): dmg=int(dmg/1.3)
-   tank.hp-=dmg; queue_fx("hero_0","-%d"%dmg,Color(2,.5,.4),"enemy_hit","enemy_%d"%enemies.find(e)); log_lines.append("Tank assorbe %d danni attenuati"%dmg); maybe_trigger_devil(tank)
+   dmg=int(dmg*incoming_mult()); tank.hp-=dmg; queue_fx("hero_0","-%d"%dmg,Color(2,.5,.4),"enemy_hit","enemy_%d"%enemies.find(e)); log_lines.append("Tank assorbe %d danni attenuati"%dmg); maybe_trigger_devil(tank)
   else:
    var target=living[randi()%living.size()]
    if target.get("defend",false): dmg=int(dmg*.5)
    if is_dante_devil(target.id) and dante_devil_immune>0: dmg=0; log_lines.append("Dante Devil Trigger è immune")
    elif is_dante_devil(target.id): dmg=int(dmg/1.3)
-   target.hp-=dmg; queue_fx("hero_%d"%party.find(target),"-%d"%dmg,Color(2,.5,.4),"enemy_hit","enemy_%d"%enemies.find(e)); log_lines.append("%s colpisce %s per %d"%[e.name,HEROES[target.id].name,dmg]); maybe_trigger_devil(target)
+   dmg=int(dmg*incoming_mult()); target.hp-=dmg; queue_fx("hero_%d"%party.find(target),"-%d"%dmg,Color(2,.5,.4),"enemy_hit","enemy_%d"%enemies.find(e)); log_lines.append("%s colpisce %s per %d"%[e.name,HEROES[target.id].name,dmg]); maybe_trigger_devil(target)
   grant_devil_immune_if_alone()
  for h in party: h["defend"]=false
  if dante_devil and party.any(func(h): return h.id=="dante" and h.hp<=0):
@@ -726,7 +831,7 @@ func palude_enemy_turn(e):
  if is_dante_devil(target.id) and dante_devil_immune>0:
   dmg=0; log_lines.append("Dante Devil Trigger è immune")
  elif is_dante_devil(target.id): dmg=int(dmg/1.3)
- target.hp-=dmg; queue_fx("hero_%d"%target_idx,"-%d"%dmg,Color(2,.5,.4),"heavy","enemy_0",true); log_lines.append("%s: %s colpisce %s per %d"%[e.name,atk_name,HEROES[target.id].name,dmg]); maybe_trigger_devil(target)
+ dmg=int(dmg*incoming_mult()); target.hp-=dmg; queue_fx("hero_%d"%target_idx,"-%d"%dmg,Color(2,.5,.4),"heavy","enemy_0",true); log_lines.append("%s: %s colpisce %s per %d"%[e.name,atk_name,HEROES[target.id].name,dmg]); maybe_trigger_devil(target)
 func apply_nix(e,hero):
  var roll=randf(); var kinds=["fire","poison","lightning"]
  if roll<.01: for k in kinds: e.status[k]=2
@@ -735,8 +840,8 @@ func combat_won():
  if victory_active: return
  resolving=false; play_sfx("heavy"); var wt=create_tween(); wt.tween_interval(.18); wt.tween_callback(play_sfx.bind("win"))
  var cave_rewards={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
- var gold=350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4); state.gold+=gold; state.shards+=shards
- victory_loot=["+%d oro"%gold,"+%d Schegge"%shards]
+ var gold=350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4); var got=add_loot(gold,shards); gold=got[0]; shards=got[1]
+ victory_loot=["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),relic_text()]
  # Resta sulla scena del fight: nemici a 0 HP, eroi e musica del combattimento invariati.
  if combat_context=="cave":
   state["cave_room%d_cleared"%cave_room]=true
@@ -748,13 +853,17 @@ func combat_won():
  elif combat_context=="world": complete_location(current_location); victory_continue=func(): show_continent_map()
  elif combat_context=="world_event": victory_continue=func(): resume_travel()
  else: victory_continue=func(): advance()
- victory_active=true; show_combat()
+ var eligible=combat_context=="palude" or boss_index>=0 or combat_is_miniboss or (combat_context=="cave" and cave_room in [4,7])
+ if eligible:
+  var next=victory_continue; victory_continue=func(): offer_relic(next)
+  victory_loot.append("Continua: scelta reliquia temporanea 1 di 3")
+ save_game(); victory_active=true; show_combat()
 func defeat():
  resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose")
- var kept_gold=int(state.gold*.25); var kept_shards=max(1,int(state.shards*.10)); state.gold=kept_gold; state.shards=kept_shards; state.expedition=false; state.floor=0; party=[]; save_game()
- clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("Conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1)."%[kept_gold,kept_shards]); button("Veyrath",show_town)
+ var es=expedition_state(); var kept_gold=int(es.unsecured_gold*.25); var kept_shards=max(1,int(es.unsecured_shards*.10)) if es.unsecured_shards>0 else 0; state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es.active=false; state.expedition=false; state.floor=0; party=[]; save_game()
+ clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("Loot permanente intatto. Del loot non assicurato conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1 se ne avevi). Reliquie temporanee perse."%[kept_gold,kept_shards]); button("Veyrath",show_town)
 func victory():
- state.expedition=false; state.floor=0; save_game(); clear_screen("Lordran conquistata","res://assets/backgrounds/throne.jpg"); label("Aurelian è caduto."); button("Veyrath",show_town)
+ var got=extract_loot(); state.floor=0; save_game(); clear_screen("Lordran conquistata","res://assets/backgrounds/throne.jpg"); label("Aurelian è caduto."); button("Veyrath",show_town)
 
 func buy_large_town():
  if state.gold>=160: state.gold-=160; state.large+=1; save_game(); show_merchant()
@@ -766,13 +875,13 @@ func choose_hero(chosen):
  fade_to(func(): show_draft())
 func confirm_expedition():
  fade_to(func():
-  state.expedition=true; state.revives=0; save_game()
+  state.expedition=true; state.revives=0; state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0}; save_game()
   if combat_context=="world": current_location="outpost"; selected_location="outpost"; marker_pos=loc_by_id("outpost").pos; discover_around("outpost"); show_continent_map()
   else: state.floor=1; show_dungeon())
 func buy_large_dungeon():
- if state.gold>=160: state.gold-=160; state.large+=1; show_dungeon_merchant()
+ if spend_gold(160): state.large+=1; show_dungeon_merchant()
 func buy_potion_dungeon():
- if state.gold>=80: state.gold-=80; state.potions+=1; show_dungeon_merchant()
+ if spend_gold(80): state.potions+=1; show_dungeon_merchant()
 func assign_die(idx):
  if selected_die>=0 and party[idx].hp>0 and idx!=swallowed_idx:
   for k in assigned.keys():
@@ -864,7 +973,7 @@ func show_continent_map():
  var img=TextureRect.new(); img.texture=atlas; img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_SCALE; img.position=origin; img.size=drawn; overlay.add_child(img)
  var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.58))); overlay.add_child(top)
  overlay_label("Lordran — Macroarea 1",Vector2(0,2),Vector2(vs.x,52),36)
- overlay_label("Nemici 1-4 · Boss 1: Campanaro Sommerso · Party: "+party_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
+ overlay_label(relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
  for poi in POIS:
   var c=origin+Vector2((poi.pos.x*1600.0-region.position.x)/region.size.x*drawn.x,(poi.pos.y*1212.0-region.position.y)/region.size.y*drawn.y); var id=poi.id
   var bw2=minf(210.0,vs.x*.30)
@@ -888,7 +997,7 @@ func show_continent_map():
   var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
   var dw=minf(620,vs.x-48); var dh=270.0; var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
   var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
-  overlay_label("Sei sicuro di voler tornare a Veyrath?",dp+Vector2(24,34),Vector2(dw-48,90),30)
+  overlay_label("Sei sicuro di voler tornare a Veyrath?\nEstrazione: assicuri %d oro · %d Schegge. Reliquie temporanee rimosse."%[expedition_state().unsecured_gold,expedition_state().unsecured_shards],dp+Vector2(24,24),Vector2(dw-48,110),25)
   var bw2=(dw-72)/2
   overlay_button("Sì",dp+Vector2(24,dh-104),Vector2(bw2,72),confirm_return_veyrath,28)
   overlay_button("No",dp+Vector2(48+bw2,dh-104),Vector2(bw2,72),func(): portal_confirm=false; show_continent_map(),28)
@@ -951,9 +1060,9 @@ func start_palude_combat():
  palude_music="palude_boss"; play_music(palude_music)
  enemies=[{"name":"Il Divoratore della Palude","hp":520,"maxhp":520,"atk":34,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"attack","flip":true}]
  log_lines=["Il Divoratore della Palude · HP 520 · Corazza Naturale -35% danni fisici","Turno 1: Morso Devastante 34"]
- roll_dice(); show_combat()
+ start_combat_relics(); roll_dice(); show_combat()
 func confirm_return_veyrath():
- portal_confirm=false; state.expedition=false; save_game(); show_town()
+ portal_confirm=false; var got=extract_loot(); save_game(); show_town()
 var cave_room=1; var cave_continue_note=false
 const CAVE_ENEMIES={2:[0,0],3:[0,1],4:[1,1],5:[3,2],6:[2,1,0],7:[2]}
 const CAVE_REWARDS={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
@@ -1000,7 +1109,7 @@ func start_cave_combat():
   var e=ENEMIES[idx].duplicate(); if cave_room==7: e.name="Gargouille Custode"; e.hp=230; e.atk=25
   e.maxhp=e.hp; e.status={}; enemies.append(e)
  log_lines=[cave_enemy_text()+" · Ricompensa %d oro · %d Schegge"%[CAVE_REWARDS[cave_room][0],CAVE_REWARDS[cave_room][1]]]
- roll_dice(); show_combat()
+ start_combat_relics(); roll_dice(); show_combat()
 func show_location_panel(vs,panel_h):
  var l=loc_by_id(selected_location); var route=find_route(current_location,selected_location)
  var status="Completata" if state.world.completed.has(l.id) else "Esplorata" if state.world.explored.has(l.id) else "Scoperta"
@@ -1038,18 +1147,18 @@ func show_travel_event():
   label("Nemici sul sentiero!"); button("Combatti",func(): combat_context="world_event"; start_world_combat(2,false))
  elif kind=="Mercante errante":
   label("Pozione Grande 120 oro."); button("Compra",func():
-   if state.gold>=120: state.gold-=120; state.large+=1
+   if spend_gold(120): state.large+=1
    resume_travel()); button("Ignora",resume_travel)
  elif kind=="Tesoro nascosto":
-  label("Una cassa tra le rovine."); button("Apri (+90 oro)",func(): state.gold+=90; resume_travel())
+  label("Una cassa tra le rovine."); button("Apri (+90 oro non assicurato)",func(): add_loot(90,0); resume_travel())
  elif kind=="Anomalia":
-  label("Il Velo sussurra: potere o dolore."); button("Accetta (+5 Schegge, party -10% HP)",func():
-   state.shards+=5
+  label("Il Velo sussurra: potere o dolore."); button("Accetta (+5 Schegge non assicurate, party -10% HP)",func():
+   add_loot(0,5)
    for h in party: h.hp=max(1,h.hp-int(h.maxhp*.1))
    resume_travel()); button("Allontanati",resume_travel)
  else:
   label("Una figura chiede aiuto e indica una scorciatoia.")
-  button("Aiuta (+40 oro, scopri dintorni)",func(): state.gold+=40; discover_around(current_location); resume_travel()); button("Prosegui",resume_travel)
+  button("Aiuta (+40 oro non assicurato, scopri dintorni)",func(): add_loot(40,0); discover_around(current_location); resume_travel()); button("Prosegui",resume_travel)
  save_game()
 func resume_travel():
  if travel_index<travel_route.size()-1: travel_step()
@@ -1060,7 +1169,7 @@ func enter_location():
  if l.id=="outpost":
   button("Riposa e ricarica Estus",func(): heal_party(1); state.estus=state.estus_max; enter_location())
   button("Mercante: Pozione Grande — 160 oro",func():
-   if state.gold>=160: state.gold-=160; state.large+=1
+   if spend_gold(160): state.large+=1
    enter_location())
   button("Estrazione sicura",extract_world)
  elif l.id=="shrine":
@@ -1072,7 +1181,7 @@ func enter_location():
   button("Affronta il Guardiano di Cenere",func(): combat_context="world"; start_world_combat(1,true))
  else:
   button("Esplora / Combatti",func(): combat_context="world"; start_world_combat(1+l.danger/2,false))
-  if l.type=="Luogo speciale": button("Interagisci (tesoro/lore)",func(): state.gold+=70; complete_location(l.id); show_continent_map())
+  if l.type=="Luogo speciale": button("Interagisci (tesoro/lore +70 oro non assicurato)",func(): add_loot(70,0); complete_location(l.id); show_continent_map())
  button("Torna alla mappa",show_continent_map)
 func start_world_combat(count,is_boss,is_miniboss=false):
  combat_round=1; victory_active=false; victory_loot=[]; combat_is_miniboss=is_miniboss; reset_devil()
@@ -1084,11 +1193,11 @@ func start_world_combat(count,is_boss,is_miniboss=false):
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   for i in count:
    var e=ENEMIES[randi()%4].duplicate(); var sc=1.0; e.hp=int(e.hp*sc); e.maxhp=e.hp; e.atk=int(e.atk*sc); e.status={}; enemies.append(e)
- roll_dice(); show_combat()
+ start_combat_relics(); roll_dice(); show_combat()
 func complete_location(id):
  if not state.world.completed.has(id):
-  state.world.completed.append(id); state.gold+=100; state.shards+=4
+  state.world.completed.append(id); add_loot(100,4)
   if id=="boss": state.world.boss_defeated=true
  discover_around(id); save_game()
 func extract_world():
- state.expedition=false; save_game(); clear_screen("Estrazione riuscita",city_bg()); label("Loot assicurato. Scoperte e percorsi restano permanenti."); button("Veyrath",show_town)
+ var got=extract_loot(); save_game(); clear_screen("Estrazione riuscita",city_bg()); label("Loot assicurato: %d oro · %d Schegge. Reliquie temporanee rimosse. Scoperte e percorsi restano permanenti."%got); button("Veyrath",show_town)
