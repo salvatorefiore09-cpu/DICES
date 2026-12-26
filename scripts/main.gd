@@ -16,7 +16,7 @@ const BOSSES=[
  {"name":"Campanaro Sommerso","hp":650,"atk":30,"img":"boss_lordran_bell_ringer_submerged_front.webp","music":"boss1"},
  {"name":"Sacerdotessa delle Maree","hp":760,"atk":32,"img":"boss_lordran_baroness_tides_front.webp","music":"boss2"},
  {"name":"Aurelian, Papa-Re","hp":1150,"atk":36,"img":"boss_lordran_aurelian_pope_king_front.webp","music":"boss3"}]
-var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var has_save=false
+var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var desired_music="veyrath"; var audio_unlocked=false; var has_save=false
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
@@ -98,7 +98,14 @@ func label(text,size=24):
  var l=Label.new(); l.text=text; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.add_theme_font_size_override("font_size",size); content.add_child(l); return l
 func button(text,fn):
  var b=Button.new(); b.text=text; b.custom_minimum_size.y=64; b.add_theme_font_size_override("font_size",26); b.pressed.connect(fn); content.add_child(b); return b
+func unlock_audio():
+ if audio_unlocked and music.playing: return
+ audio_unlocked=true; current_music=""; play_music(desired_music if desired_music!="" else "veyrath"); play_sfx("click")
+func _input(event):
+ if not audio_unlocked and ((event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed)): unlock_audio()
 func play_music(name):
+ desired_music=name
+ if not audio_unlocked: return
  if name=="veyrath": play_veyrath_playlist(); return
  if current_music=="veyrath" and music.playing: veyrath_pos=music.get_playback_position()
  if current_music==name and music.playing: return
@@ -310,6 +317,7 @@ func show_menu():
  overlay_button("Nuova partita",Vector2(bx,by),Vector2(bw,86),new_game,32)
  var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
  overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
+ var ab=overlay_button("🔊 Audio attivo ✓" if audio_unlocked else "🔊 Attiva audio",Vector2(bx,by+345),Vector2(bw,72),func(): unlock_audio(); show_menu(),28)
 func new_game():
  state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
 func city_stage():
