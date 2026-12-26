@@ -506,6 +506,7 @@ func map_symbol(l):
   "Boss regionale": return "♛"
  return "◆"
 var selected_poi="portale"
+var portal_confirm=false
 const POIS=[
  {"id":"portale","name":"Portale","icon":"◉","pos":Vector2(.625,.605),"desc":"Arrivo a Lordran. Estrazione e ritorno a Veyrath."},
  {"id":"villaggio","name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
@@ -522,7 +523,7 @@ func show_continent_map():
  overlay_label("Nemici 1-4 · Boss 1: Campanaro Sommerso · Party: "+party_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
  for poi in POIS:
   var c=origin+Vector2(poi.pos.x*drawn.x,poi.pos.y*drawn.y); var id=poi.id
-  var b=overlay_button(poi.icon+" "+poi.name,Vector2(clampf(c.x-105,6,vs.x-216),clampf(c.y-28,100,vs.y-190)),Vector2(210,56),func(): selected_poi=id; show_continent_map(),21)
+  var b=overlay_button(poi.icon+" "+poi.name,Vector2(clampf(c.x-105,6,vs.x-216),clampf(c.y-28,100,vs.y-190)),Vector2(210,56),func(): selected_poi=id; portal_confirm=id=="portale"; show_continent_map(),21)
   if id==selected_poi: b.add_theme_stylebox_override("normal",panel_style(Color(.35,.24,.08,.96)))
  var sel=POIS[0]
  for poi in POIS:
@@ -530,8 +531,19 @@ func show_continent_map():
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
  overlay_label(sel.name+"\n"+sel.desc,Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
- overlay_button("Entra (provvisorio)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): combat_context="world"; start_world_combat(2,sel.id=="castello"),21)
- overlay_button("Portale / Veyrath",Vector2(bx+bw+12,vs.y-72),Vector2(bw,58),show_town,21)
+ if sel.id=="portale": overlay_button("Torna a Veyrath",Vector2(bx,vs.y-72),Vector2(bw,58),func(): portal_confirm=true; show_continent_map(),21)
+ else: overlay_button("Entra (provvisorio)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): combat_context="world"; start_world_combat(2,sel.id=="castello"),21)
+ overlay_button("Portale / Veyrath",Vector2(bx+bw+12,vs.y-72),Vector2(bw,58),func(): selected_poi="portale"; portal_confirm=true; show_continent_map(),21)
+ if portal_confirm:
+  var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
+  var dw=minf(620,vs.x-48); var dh=270.0; var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
+  var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
+  overlay_label("Sei sicuro di voler tornare a Veyrath?",dp+Vector2(24,34),Vector2(dw-48,90),30)
+  var bw2=(dw-72)/2
+  overlay_button("Sì",dp+Vector2(24,dh-104),Vector2(bw2,72),confirm_return_veyrath,28)
+  overlay_button("No",dp+Vector2(48+bw2,dh-104),Vector2(bw2,72),func(): portal_confirm=false; show_continent_map(),28)
+func confirm_return_veyrath():
+ portal_confirm=false; state.expedition=false; save_game(); show_town()
 func show_location_panel(vs,panel_h):
  var l=loc_by_id(selected_location); var route=find_route(current_location,selected_location)
  var status="Completata" if state.world.completed.has(l.id) else "Esplorata" if state.world.explored.has(l.id) else "Scoperta"
