@@ -34,7 +34,7 @@ const PATHS=[
  ["ruins","fortress","open"],["hollowwood","fortress","open"],["ruins","mine","open"],["hollowwood","temple","open"],
  ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
 var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(520,1085); var travel_route=[]; var travel_index=0; var travel_event_done=false
-var screen=""; var combat_round=1; var village_prompt_suppress=""; var fade_rect:ColorRect; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1
+var screen=""; var combat_round=1; var village_prompt_suppress=""; var fade_rect:ColorRect; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1
 func _ready():
  randomize(); bg=TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(bg)
  shade=ColorRect.new(); shade.color=Color(0,0,0,.45); shade.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shade)
@@ -319,8 +319,8 @@ func advance():
  state.floor+=1
  if state.floor>50: victory()
  else: show_dungeon()
-func start_combat(is_boss):
- combat_round=1; enemies=[]; boss_index=-1
+func start_combat(is_boss,is_miniboss=false):
+ combat_round=1; enemies=[]; boss_index=-1; combat_is_miniboss=is_miniboss; reset_devil()
  if is_boss:
   boss_index=0 if state.floor==17 else 1 if state.floor==34 else 2; var b=BOSSES[boss_index].duplicate(); b["maxhp"]=b.hp; b["status"]={}; enemies=[b]
   if boss_index==0: for i in 2: var g=ENEMIES[2].duplicate(); g.hp=126; g.maxhp=126; g.status={}; enemies.append(g)
@@ -340,13 +340,41 @@ func combat_bg():
  return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
 func is_pharos_bear(id):
  return id=="pharos" and combat_round>=4 and combat_round<=7
+func reset_devil():
+ dante_devil=false; dante_devil_used=false; dante_devil_immune=0; dante_devil_immune_used=false; dante_devil_immune_round=-1
+func is_dante_devil(id):
+ return id=="dante" and dante_devil
+func hero_pose(idx):
+ if assigned.has(idx):
+  var face=dice[assigned[idx]]
+  return "heal" if face=="Cura" else "defense" if face=="Difendi" else "idle" if face=="Salta" else "attack"
+ return "idle"
+func hero_combat_flip(id,idx):
+ # Enemies are on the left: heroes must face left. Source poses mostly attack/shield
+ # toward the right, so they are mirrored; exceptions already face left.
+ if is_pharos_bear(id): return false
+ if id=="tyrande" and hero_pose(idx)=="attack": return false
+ return true
+func maybe_trigger_devil(h):
+ if h.id!="dante" or dante_devil_used: return
+ if boss_index<0 and not combat_is_miniboss: return
+ if h.hp>=h.maxhp*0.10: return
+ dante_devil_used=true; dante_devil=true; h.hp=h.maxhp
+ log_lines.append("DEVIL TRIGGER! Dante torna a HP pieni: +50% danni, +30% statistiche")
+ play_music("devil"); grant_devil_immune_if_alone()
+func grant_devil_immune_if_alone():
+ if not dante_devil or dante_devil_immune_used: return
+ var living=party.filter(func(x): return x.hp>0)
+ if living.size()==1 and living[0].id=="dante":
+  dante_devil_immune=3; dante_devil_immune_used=true; dante_devil_immune_round=combat_round
+  log_lines.append("Dante è l'ultimo eroe: immune per 3 turni")
 func hero_combat_sprite(id,idx):
  # Heroes with 3/4 pose sets change sprite with the assigned die face.
  if id in ["altair","cassia","dante","deathwing","julian","malenia","nix","pharos","tribilion","tyrande","vesper","wraith"]:
-  var pose="idle"
-  if assigned.has(idx):
-   var face=dice[assigned[idx]]
-   pose="heal" if face=="Cura" else "defense" if face=="Difendi" else "idle" if face=="Salta" else "attack"
+  var pose=hero_pose(idx)
+  if is_dante_devil(id):
+   var devil_path="res://assets/heroes/dante_devil_%s.png"%pose
+   if ResourceLoader.exists(devil_path): return devil_path
   if is_pharos_bear(id):
    # Bear form rounds 4-7: no heal pose (Cura is ineffective), attack/defense/idle only.
    if pose=="heal": pose="idle"
@@ -382,13 +410,13 @@ func show_combat():
  var hs=[Vector2(.80,.02),Vector2(.62,.30),Vector2(.80,.55)]
  for i in party.size():
   var h=party[i]; var pos=field.position+Vector2(hs[i].x*field.size.x,hs[i].y*(field.size.y-uh))
-  add_combat_unit(overlay,hero_combat_sprite(h.id,i),pos,Vector2(uw,uh),"Pharos Orso" if is_pharos_bear(h.id) else HEROES[h.id].name,h.hp,h.maxhp,not is_pharos_bear(h.id))
+  add_combat_unit(overlay,hero_combat_sprite(h.id,i),pos,Vector2(uw,uh),"Pharos Orso" if is_pharos_bear(h.id) else "Dante · Devil Trigger" if is_dante_devil(h.id) else HEROES[h.id].name,h.hp,h.maxhp,hero_combat_flip(h.id,i))
  # HUD panel
  var hud=TextureRect.new(); hud.texture=load("res://assets/ui/combat_panel.png"); hud.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; hud.stretch_mode=TextureRect.STRETCH_SCALE; hud.position=Vector2(8,vs.y-hud_h-8); hud.size=Vector2(vs.x-16,hud_h); overlay.add_child(hud)
  var inner_w=hud.size.x-32; var card_w=(inner_w-16)/3.0
  for i in party.size():
   var h=party[i]; var card=Label.new(); card.position=hud.position+Vector2(16+i*(card_w+8),12); card.size=Vector2(card_w,74 if land else 92); card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-  card.text=("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,HEROES[h.id].role,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"])
+  card.text=("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("Dante · Devil Trigger · +50%% danni · +30%% statistiche%s\nHP %d/%d · Dado: %s"%[(" · Immune %d turni"%dante_devil_immune) if dante_devil_immune>0 else "",max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_dante_devil(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,HEROES[h.id].role,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"])
   card.add_theme_font_size_override("font_size",21); card.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.95))); overlay.add_child(card)
  var dice_y=hud.position.y+(98 if land else 116)
  var dw=minf(118,(inner_w-50)/6.0); var total=dw*6+50; var dx=(vs.x-total)/2
@@ -443,7 +471,7 @@ func resolve_round():
    if targets.is_empty(): break
    var n=2 if hero.role=="DPS" and h.id!="nix" else 1
    for ti in min(n,targets.size()):
-    var e=targets[ti]; var dmg=int(hero.atk*mult*(.7 if n==2 else 1.0)*(1.5 if bear else 1.0))
+    var e=targets[ti]; var dmg=int(hero.atk*mult*(.7 if n==2 else 1.0)*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0))
     if e.status.get("fire",0)>0: dmg=int(dmg*1.05)
     e.hp-=dmg; log_lines.append("%s colpisce %s per %d"%[hero.name,e.name,dmg])
     if h.id=="nix": apply_nix(e,hero)
@@ -456,12 +484,23 @@ func resolve_round():
   var living=party.filter(func(h): return h.hp>0)
   if living.is_empty(): break
   var tank=party[0]; var dmg=e.atk
-  if tank.get("defend",false): dmg=int(dmg*.75); tank.hp-=dmg; log_lines.append("Tank assorbe %d danni attenuati"%dmg)
+  if tank.get("defend",false):
+   dmg=int(dmg*.75)
+   if is_dante_devil(tank.id) and dante_devil_immune>0: dmg=0; log_lines.append("Dante Devil Trigger è immune")
+   elif is_dante_devil(tank.id): dmg=int(dmg/1.3)
+   tank.hp-=dmg; log_lines.append("Tank assorbe %d danni attenuati"%dmg); maybe_trigger_devil(tank)
   else:
    var target=living[randi()%living.size()]
    if target.get("defend",false): dmg=int(dmg*.5)
-   target.hp-=dmg; log_lines.append("%s colpisce %s per %d"%[e.name,HEROES[target.id].name,dmg])
+   if is_dante_devil(target.id) and dante_devil_immune>0: dmg=0; log_lines.append("Dante Devil Trigger è immune")
+   elif is_dante_devil(target.id): dmg=int(dmg/1.3)
+   target.hp-=dmg; log_lines.append("%s colpisce %s per %d"%[e.name,HEROES[target.id].name,dmg]); maybe_trigger_devil(target)
+  grant_devil_immune_if_alone()
  for h in party: h["defend"]=false
+ if dante_devil and party.any(func(h): return h.id=="dante" and h.hp<=0):
+  dante_devil=false; dante_devil_immune=0
+  if boss_index>=0: play_music(BOSSES[boss_index].music)
+ if dante_devil_immune>0 and combat_round>dante_devil_immune_round: dante_devil_immune-=1
  if party.all(func(h): return h.hp<=0): defeat(); return
  if alive_enemies().is_empty(): combat_won(); return
  combat_round+=1; roll_dice(); show_combat()
@@ -690,7 +729,7 @@ func show_cave():
   overlay_button("Indietro",Vector2(px+24,py+ph-96),Vector2(bw,72),func(): cave_room=3; show_cave(),27)
   overlay_button("Esci",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_room=1; cave_continue_note=false; show_continent_map(),27)
 func start_cave_combat():
- combat_round=1; combat_context="cave"; boss_index=-1; enemies=[]
+ combat_round=1; combat_context="cave"; boss_index=-1; combat_is_miniboss=false; reset_devil(); enemies=[]
  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
  for idx in ([0,0] if cave_room==2 else [0,1] if cave_room==3 else [2]):
   var e=ENEMIES[idx].duplicate(); e.maxhp=e.hp; e.status={}; enemies.append(e)
@@ -768,8 +807,8 @@ func enter_location():
   button("Esplora / Combatti",func(): combat_context="world"; start_world_combat(1+l.danger/2,false))
   if l.type=="Luogo speciale": button("Interagisci (tesoro/lore)",func(): state.gold+=70; complete_location(l.id); show_continent_map())
  button("Torna alla mappa",show_continent_map)
-func start_world_combat(count,is_boss):
- combat_round=1
+func start_world_combat(count,is_boss,is_miniboss=false):
+ combat_round=1; combat_is_miniboss=is_miniboss; reset_devil()
  if combat_context=="dungeon": combat_context="world"
  enemies=[]; boss_index=0 if is_boss else -1; state.floor=5
  if is_boss:
