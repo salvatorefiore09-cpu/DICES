@@ -335,7 +335,7 @@ func roll_dice():
  dice=[]; assigned={}; selected_die=-1; var faces=["Cura","Difendi","Salta","2","3","4","5","6"]
  for i in 6: dice.append(faces[randi()%faces.size()])
 func combat_bg():
- if combat_context=="cave": return "res://assets/backgrounds/cave_room%d.jpg"%cave_room
+ if combat_context=="cave": return "res://assets/backgrounds/cave_combat.jpg"
  if boss_index>=0: return "res://assets/backgrounds/throne.jpg" if boss_index==2 else "res://assets/backgrounds/lordran2.jpg"
  return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
 func show_combat():
