@@ -342,7 +342,7 @@ func is_pharos_bear(id):
  return id=="pharos" and combat_round>=4 and combat_round<=7
 func hero_combat_sprite(id,idx):
  # Heroes with 3/4 pose sets change sprite with the assigned die face.
- if id in ["altair","cassia","dante","deathwing","julian","malenia","nix","pharos","tribilion"]:
+ if id in ["altair","cassia","dante","deathwing","julian","malenia","nix","pharos","tribilion","tyrande","vesper","wraith"]:
   var pose="idle"
   if assigned.has(idx):
    var face=dice[assigned[idx]]
