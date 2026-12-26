@@ -21,7 +21,7 @@ var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
 var veyrath_index=0; var veyrath_pos=0.0 # ripresa da dove la playlist hub era stata interrotta
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"palude_cleared":false}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -126,7 +126,7 @@ func show_menu():
  var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
  overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"palude_cleared":false}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
 func city_stage():
  var v=int(state.get("city_stage",state.get("city_level",state.get("restoration",1))))
  return clampi(v,1,7)
@@ -425,7 +425,7 @@ func enemy_combat_sprite(e):
 func show_combat():
  screen="combat"; begin_overlay(combat_bg(),.28)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- var place="Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
+ var place="Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
  overlay_label("Combattimento · Turno %d · "%combat_round+place,Vector2(0,6),Vector2(vs.x,52),34)
  var hud_h=348.0 if land else 452.0
  var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
@@ -436,7 +436,7 @@ func show_combat():
  for e in enemies: order.append(e.name.left(1))
  for i in order.size():
   var chip=Label.new(); chip.text=order[i]; chip.position=Vector2(10,76+i*50); chip.size=Vector2(42,42); chip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; chip.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; chip.add_theme_font_size_override("font_size",22); chip.add_theme_stylebox_override("normal",gold_panel(Color(.55,.38,.10,.95) if i==0 else Color(.06,.06,.11,.88))); overlay.add_child(chip)
- var uw=field.size.x*(.165 if land else .25); var uh=minf(field.size.y*.52,uw*1.55)
+ var uw=field.size.x*(.15 if land else .22); var uh=minf(field.size.y*.46,uw*1.55)
  if boss_index>=0 or combat_context=="palude":
   var bw=field.size.x*.34; var bh=minf(field.size.y*.86,bw*1.35)
   var ename=enemies[0].name
@@ -450,7 +450,8 @@ func show_combat():
   for i in enemies.size():
    var pos=field.position+Vector2(es[i].x*field.size.x,es[i].y*(field.size.y-uh))
    add_combat_unit(overlay,enemy_combat_sprite(enemies[i]),pos,Vector2(uw,uh),enemies[i].name,enemies[i].hp,enemies[i].maxhp,enemies[i].get("flip",false))
- var hs=[Vector2(.80,.02),Vector2(.62,.30),Vector2(.80,.55)]
+ # Ordine fisso dall'alto: Tank (davanti, verso i nemici) -> DPS -> Supporto (dietro)
+ var hs=[Vector2(.58,0),Vector2(.70,.28),Vector2(.82,.56)] if land else [Vector2(.56,0),Vector2(.66,.28),Vector2(.76,.56)]
  for i in party.size():
   var h=party[i]; var pos=field.position+Vector2(hs[i].x*field.size.x,hs[i].y*(field.size.y-uh))
   if i==swallowed_idx: overlay_label("🌀 %s\nINGHIOTTITO · torna al turno %d\n-12%% HP max/round"%[HEROES[h.id].name,swallowed_until_round+1],pos+Vector2(0,uh*.30),Vector2(uw,110),20)
@@ -460,7 +461,7 @@ func show_combat():
  var inner_w=hud.size.x-32; var card_w=(inner_w-16)/3.0
  for i in party.size():
   var h=party[i]; var card=Label.new(); card.position=hud.position+Vector2(16+i*(card_w+8),12); card.size=Vector2(card_w,74 if land else 92); card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d · -12%%/round"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("Dante · Devil Trigger · +50%% danni · +30%% statistiche%s\nHP %d/%d · Dado: %s"%[(" · Immune %d turni"%dante_devil_immune) if dante_devil_immune>0 else "",max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_dante_devil(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,HEROES[h.id].role,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"])
+  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d · -12%%/round"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("Dante · Devil Trigger · +50%% danni · +30%% statistiche%s\nHP %d/%d · Dado: %s"%[(" · Immune %d turni"%dante_devil_immune) if dante_devil_immune>0 else "",max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_dante_devil(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].role,HEROES[h.id].name,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"])
   card.add_theme_font_size_override("font_size",21); card.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.95))); overlay.add_child(card)
  var dice_y=hud.position.y+(98 if land else 116)
  var dw=minf(118,(inner_w-50)/6.0); var total=dw*6+50; var dx=(vs.x-total)/2
@@ -469,7 +470,7 @@ func show_combat():
   if i==selected_die: b.add_theme_stylebox_override("normal",gold_panel(Color(.42,.28,.07,.98)))
  var ay=dice_y+92; var aw=(inner_w-16)/3.0
  for hi in party.size():
-  var ab=overlay_button(HEROES[party[hi].id].name+(" 🌀" if hi==swallowed_idx else ""),Vector2(32+hi*(aw+8),ay),Vector2(aw,58),assign_die.bind(hi),22); ab.disabled=hi==swallowed_idx or party[hi].hp<=0
+  var ab=overlay_button(HEROES[party[hi].id].role+" · "+HEROES[party[hi].id].name+(" 🌀" if hi==swallowed_idx else ""),Vector2(32+hi*(aw+8),ay),Vector2(aw,58),assign_die.bind(hi),22); ab.disabled=hi==swallowed_idx or party[hi].hp<=0
  var cy=ay+68
  overlay_button("Conferma round",Vector2(vs.x/2-230,cy),Vector2(340,64),resolve_round,27)
  overlay_button("Estus %d"%state.estus,Vector2(vs.x/2+122,cy),Vector2(150,64),func(): use_heal_combat("estus"),24)
@@ -604,11 +605,12 @@ func apply_nix(e,hero):
  if roll<.01: for k in kinds: e.status[k]=2
  else: e.status[kinds[randi()%3]]=2
 func combat_won():
- var gold=350 if combat_context=="palude" else randi_range(60,140)+state.floor*4; var shards=12 if combat_context=="palude" else randi_range(1,4); state.gold+=gold; state.shards+=shards
- clear_screen("Vittoria","res://assets/backgrounds/palude_combat.jpg" if combat_context=="palude" else "res://assets/backgrounds/cave_room%d.jpg"%cave_room if combat_context=="cave" else "res://assets/backgrounds/lordran1.jpg" if combat_context=="dungeon" else city_bg()); play_music("lordran" if combat_context in ["dungeon","palude"] else "veyrath"); label("+%d oro · +%d Schegge"%[gold,shards])
+ var cave_rewards={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
+ var gold=350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4); state.gold+=gold; state.shards+=shards
+ clear_screen("Vittoria","res://assets/backgrounds/palude_combat.jpg" if combat_context=="palude" else cave_bg() if combat_context=="cave" else "res://assets/backgrounds/lordran1.jpg" if combat_context=="dungeon" else city_bg()); play_music("lordran" if combat_context in ["dungeon","palude"] else "veyrath"); label("+%d oro · +%d Schegge"%[gold,shards])
  if combat_context=="cave":
   state["cave_room%d_cleared"%cave_room]=true
-  if cave_room==4: state.hammer_found=true; state.teddy_found=true; label("Hai recuperato il martello di Garron e l'orsetto di pezza!")
+  if cave_room==7: state.hammer_found=true; state.teddy_found=true; label("Hai recuperato il martello di Garron e l'orsetto di pezza!")
   save_game(); button("Torna alla Caverna",func(): show_cave())
  elif combat_context=="palude":
   if swallowed_idx>=0: label("%s viene liberato dallo stomaco del Divoratore!"%HEROES[party[swallowed_idx].id].name); swallowed_idx=-1; swallowed_until_round=-1
@@ -813,23 +815,30 @@ func start_palude_combat():
 func confirm_return_veyrath():
  portal_confirm=false; state.expedition=false; save_game(); show_town()
 var cave_room=1; var cave_continue_note=false
+const CAVE_ENEMIES={2:[0,0],3:[0,1],4:[1,1],5:[3,2],6:[2,1,0],7:[2]}
+const CAVE_REWARDS={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
+func cave_bg(): return "res://assets/backgrounds/cave_room%d.jpg"%[1,2,3,2,3,2,4][cave_room-1]
+func cave_enemy_text():
+ if cave_room==7: return "Gargouille Custode · HP 230 · ATK 25"
+ var parts=[]; var hp=0; var atk=0
+ for idx in CAVE_ENEMIES[cave_room]: parts.append(ENEMIES[idx].name); hp+=ENEMIES[idx].hp; atk+=ENEMIES[idx].atk
+ return " + ".join(parts)+" · HP totali %d · ATK totale %d"%[hp,atk]
 func show_cave():
  screen="cave"; begin_overlay("",1.0); play_music("lordran")
  var vs=get_viewport_rect().size
  var black=ColorRect.new(); black.color=Color.BLACK; black.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.add_child(black)
  var avail_h=maxf(240.0,vs.y-84-238); var iw=minf(vs.x,avail_h*4.0/3.0); var ih=iw*3.0/4.0
- var img=TextureRect.new(); img.texture=load("res://assets/backgrounds/cave_room%d.jpg"%cave_room); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; img.position=Vector2((vs.x-iw)/2,84+maxf(0,(avail_h-ih)/2)); img.size=Vector2(iw,ih); overlay.add_child(img)
+ var img=TextureRect.new(); img.texture=load(cave_bg()); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; img.position=Vector2((vs.x-iw)/2,84+maxf(0,(avail_h-ih)/2)); img.size=Vector2(iw,ih); overlay.add_child(img)
  var top=Panel.new(); top.size=Vector2(vs.x,84); top.add_theme_stylebox_override("panel",gold_panel(Color(0,0,0,.72))); overlay.add_child(top)
- var cleared=state.get("cave_room%d_cleared"%cave_room,false)
- overlay_label("Caverna — %s stanza"%["Prima","Seconda","Terza","Ultima"][cave_room-1],Vector2(0,4),Vector2(vs.x,48),34)
- overlay_label("Stanza sicura" if cave_room==1 else "Stanza ripulita" if cleared else "Due Accoliti Annegati" if cave_room==2 else "Accolito Annegato e Cultista delle Campane" if cave_room==3 else "Gargouille",Vector2(0,50),Vector2(vs.x,30),19)
+ var cleared=state.get("cave_room%d_cleared"%cave_room,false) or (cave_room==7 and state.get("hammer_found",false))
+ overlay_label("Caverna — Stanza %d/7 · %s"%[cave_room,["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1]],Vector2(0,4),Vector2(vs.x,48),34)
+ overlay_label("Stanza sicura · 5 combattimenti + stanza finale" if cave_room==1 else "Stanza ripulita" if cleared else cave_enemy_text(),Vector2(0,50),Vector2(vs.x,30),19)
  var pw=minf(700,vs.x-48); var px=(vs.x-pw)/2; var py=vs.y-238; var ph=214.0
  var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.94))); overlay.add_child(panel)
- var msg="Vuoi continuare?"
- if cave_room==2 and not cleared: msg="Due Accoliti Annegati vi sbarrano la strada."
- elif cave_room==3 and not cleared: msg="Un Accolito Annegato e un Cultista delle Campane vi sbarrano la strada."
- elif cave_room==4 and not cleared: msg="Una Gargouille custodisce il martello e l'orsetto di pezza."
- elif cave_room==4 and cleared: msg="Hai recuperato il martello di Garron e l'orsetto di pezza."
+ var msg="Vuoi continuare? Davanti: 5 stanze di combattimento sempre più difficili, poi la Gargouille Custode."
+ if cave_room>1 and not cleared: msg="%s vi sbarrano la strada.\nRicompensa: %d oro · %d Schegge%s"%[cave_enemy_text(),CAVE_REWARDS[cave_room][0],CAVE_REWARDS[cave_room][1]," · martello di Garron e orsetto di pezza" if cave_room==7 else ""]
+ elif cave_room==7 and cleared: msg="Hai recuperato il martello di Garron e l'orsetto di pezza."
+ elif cleared: msg="Stanza ripulita. Vuoi continuare?"
  overlay_label(msg,Vector2(px+24,py+16),Vector2(pw-48,62),30)
  var bw=(pw-72)/2
  if cave_room==1:
@@ -838,17 +847,19 @@ func show_cave():
  elif not cleared:
   overlay_button("Combatti",Vector2(px+24,py+ph-96),Vector2(bw,72),start_cave_combat,27)
   overlay_button("Indietro",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_room-=1; show_cave(),27)
- elif cave_room<4:
+ elif cave_room<7:
   overlay_button("Continua",Vector2(px+24,py+ph-96),Vector2(bw,72),func(): cave_room+=1; cave_continue_note=false; show_cave(),27)
   overlay_button("Esci",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_room=1; cave_continue_note=false; show_continent_map(),27)
  else:
-  overlay_button("Indietro",Vector2(px+24,py+ph-96),Vector2(bw,72),func(): cave_room=3; show_cave(),27)
+  overlay_button("Indietro",Vector2(px+24,py+ph-96),Vector2(bw,72),func(): cave_room=6; show_cave(),27)
   overlay_button("Esci",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_room=1; cave_continue_note=false; show_continent_map(),27)
 func start_cave_combat():
  combat_round=1; combat_context="cave"; boss_index=-1; combat_is_miniboss=false; reset_devil(); enemies=[]
  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
- for idx in ([0,0] if cave_room==2 else [0,1] if cave_room==3 else [2]):
-  var e=ENEMIES[idx].duplicate(); e.maxhp=e.hp; e.status={}; enemies.append(e)
+ for idx in CAVE_ENEMIES[cave_room]:
+  var e=ENEMIES[idx].duplicate(); if cave_room==7: e.name="Gargouille Custode"; e.hp=230; e.atk=25
+  e.maxhp=e.hp; e.status={}; enemies.append(e)
+ log_lines=[cave_enemy_text()+" · Ricompensa %d oro · %d Schegge"%[CAVE_REWARDS[cave_room][0],CAVE_REWARDS[cave_room][1]]]
  roll_dice(); show_combat()
 func show_location_panel(vs,panel_h):
  var l=loc_by_id(selected_location); var route=find_route(current_location,selected_location)
