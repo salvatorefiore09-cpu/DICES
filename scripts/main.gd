@@ -217,7 +217,8 @@ func has_relic(id): return expedition_state().relics.has(id)
 func relic_text():
  var r=expedition_state().relics
  if r.is_empty(): return "Reliquie 0/3: nessuna"
- var names=[]; for id in r: names.append(RELICS[id].name)
+ var names=[]
+ for id in r: names.append(RELICS[id].name)
  return "Reliquie %d/3: %s"%[r.size(),", ".join(names)]
 func loot_text(): return "Non assicurato: %d oro · %d Schegge (estratto al Portale)"%[expedition_state().unsecured_gold,expedition_state().unsecured_shards]
 func add_loot(gold,shards):
@@ -522,7 +523,7 @@ func heal_party(p):
 func use_heal(kind):
  if state[kind]>0: state[kind]-=1; heal_party(.35 if kind=="estus" else .25 if kind=="potions" else .5); show_dungeon()
 func show_dungeon_merchant():
- clear_screen("Mercante","res://assets/backgrounds/lordran2.jpg"); label("Oro permanente %d · %s"%(state.gold,loot_text()))
+ clear_screen("Mercante","res://assets/backgrounds/lordran2.jpg"); label("Oro permanente %d · %s"%[state.gold,loot_text()])
  button("Pozione Grande 50% — 160 oro",buy_large_dungeon)
  button("Pozione Cura 25% — 80 oro",buy_potion_dungeon)
  button("Prosegui",advance)
@@ -755,12 +756,16 @@ func resolve_round():
     var e=targets[ti]; var dmg=int(hero.atk*mult*tris_mult*hero_damage_mult(face)*(.7 if n==2 else 1.0)*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0))
     if e.status.get("fire",0)>0: dmg=int(dmg*1.05)
     if e.get("palude",false): dmg=max(1,int(dmg*.65))
-    e.hp-=dmg; if e.hp<=0: on_enemy_killed(e)
+    e.hp-=dmg
+    if e.hp<=0: on_enemy_killed(e)
     queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) else ""])
     if h.id=="nix": apply_nix(e,hero)
  if alive_enemies().is_empty(): combat_won(); return
  for e in alive_enemies():
-  if e.status.get("poison",0)>0: var pdmg=int(e.maxhp*.03); e.hp-=pdmg; if e.hp<=0: on_enemy_killed(e) queue_fx("enemy_%d"%enemies.find(e),"-%d veleno"%pdmg,Color(1.4,.5,2),"hit"); e.status.poison-=1
+  if e.status.get("poison",0)>0:
+   var pdmg=int(e.maxhp*.03); e.hp-=pdmg
+   if e.hp<=0: on_enemy_killed(e)
+   queue_fx("enemy_%d"%enemies.find(e),"-%d veleno"%pdmg,Color(1.4,.5,2),"hit"); e.status.poison-=1
   if e.status.get("fire",0)>0: e.status.fire-=1
   if e.hp<=0: continue
   if e.get("palude",false):
@@ -1113,7 +1118,8 @@ func start_cave_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="cave"; boss_index=-1; combat_is_miniboss=false; reset_devil(); enemies=[]
  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
  for idx in CAVE_ENEMIES[cave_room]:
-  var e=ENEMIES[idx].duplicate(); if cave_room==7: e.name="Gargouille Custode"; e.hp=230; e.atk=25
+  var e=ENEMIES[idx].duplicate()
+  if cave_room==7: e.name="Gargouille Custode"; e.hp=230; e.atk=25
   e.maxhp=e.hp; e.status={}; enemies.append(e)
  log_lines=[cave_enemy_text()+" · Ricompensa %d oro · %d Schegge"%[CAVE_REWARDS[cave_room][0],CAVE_REWARDS[cave_room][1]]]
  start_combat_relics(); roll_dice(); show_combat()
