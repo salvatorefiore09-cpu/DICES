@@ -34,7 +34,7 @@ const PATHS=[
  ["ruins","fortress","open"],["hollowwood","fortress","open"],["ruins","mine","open"],["hollowwood","temple","open"],
  ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
 var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(520,1085); var travel_route=[]; var travel_index=0; var travel_event_done=false
-var screen=""; var village_prompt_suppress=""; var fade_rect:ColorRect; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1
+var screen=""; var combat_round=1; var village_prompt_suppress=""; var fade_rect:ColorRect; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1
 func _ready():
  randomize(); bg=TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(bg)
  shade=ColorRect.new(); shade.color=Color(0,0,0,.45); shade.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shade)
@@ -320,7 +320,7 @@ func advance():
  if state.floor>50: victory()
  else: show_dungeon()
 func start_combat(is_boss):
- enemies=[]; boss_index=-1
+ combat_round=1; enemies=[]; boss_index=-1
  if is_boss:
   boss_index=0 if state.floor==17 else 1 if state.floor==34 else 2; var b=BOSSES[boss_index].duplicate(); b["maxhp"]=b.hp; b["status"]={}; enemies=[b]
   if boss_index==0: for i in 2: var g=ENEMIES[2].duplicate(); g.hp=126; g.maxhp=126; g.status={}; enemies.append(g)
@@ -338,20 +338,27 @@ func combat_bg():
  if combat_context=="cave": return "res://assets/backgrounds/cave_combat.jpg"
  if boss_index>=0: return "res://assets/backgrounds/throne.jpg" if boss_index==2 else "res://assets/backgrounds/lordran2.jpg"
  return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
+func is_pharos_bear(id):
+ return id=="pharos" and combat_round>=4 and combat_round<=7
 func hero_combat_sprite(id,idx):
  # Heroes with 3/4 pose sets change sprite with the assigned die face.
- if id in ["altair","cassia","dante","deathwing","julian","malenia","nix"]:
+ if id in ["altair","cassia","dante","deathwing","julian","malenia","nix","pharos","tribilion"]:
   var pose="idle"
   if assigned.has(idx):
    var face=dice[assigned[idx]]
    pose="heal" if face=="Cura" else "defense" if face=="Difendi" else "idle" if face=="Salta" else "attack"
+  if is_pharos_bear(id):
+   # Bear form rounds 4-7: no heal pose (Cura is ineffective), attack/defense/idle only.
+   if pose=="heal": pose="idle"
+   var bear_path="res://assets/heroes/pharos_bear_%s.png"%pose
+   if ResourceLoader.exists(bear_path): return bear_path
   var path="res://assets/heroes/%s_%s.png"%[id,pose]
   if ResourceLoader.exists(path): return path
  return "res://assets/heroes/%s_back.webp"%id
 func show_combat():
  screen="combat"; begin_overlay(combat_bg(),.28)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("Combattimento · "+("Caverna — %s stanza"%["Prima","Seconda","Terza","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor),Vector2(0,6),Vector2(vs.x,52),34)
+ overlay_label("Combattimento · Turno %d · "%combat_round+("Caverna — %s stanza"%["Prima","Seconda","Terza","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor),Vector2(0,6),Vector2(vs.x,52),34)
  var hud_h=348.0 if land else 452.0
  var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
  var ground=Polygon2D.new(); ground.polygon=PackedVector2Array([field.position+Vector2(field.size.x*.08,field.size.y*.32),field.position+Vector2(field.size.x*.92,field.size.y*.32),field.end,Vector2(field.position.x,field.end.y)]); ground.color=Color(.05,.04,.08,.42); overlay.add_child(ground)
@@ -375,14 +382,13 @@ func show_combat():
  var hs=[Vector2(.80,.02),Vector2(.62,.30),Vector2(.80,.55)]
  for i in party.size():
   var h=party[i]; var pos=field.position+Vector2(hs[i].x*field.size.x,hs[i].y*(field.size.y-uh))
-  add_combat_unit(overlay,hero_combat_sprite(h.id,i),pos,Vector2(uw,uh),HEROES[h.id].name,h.hp,h.maxhp,true)
+  add_combat_unit(overlay,hero_combat_sprite(h.id,i),pos,Vector2(uw,uh),"Pharos Orso" if is_pharos_bear(h.id) else HEROES[h.id].name,h.hp,h.maxhp,not is_pharos_bear(h.id))
  # HUD panel
  var hud=TextureRect.new(); hud.texture=load("res://assets/ui/combat_panel.png"); hud.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; hud.stretch_mode=TextureRect.STRETCH_SCALE; hud.position=Vector2(8,vs.y-hud_h-8); hud.size=Vector2(vs.x-16,hud_h); overlay.add_child(hud)
  var inner_w=hud.size.x-32; var card_w=(inner_w-16)/3.0
  for i in party.size():
   var h=party[i]; var card=Label.new(); card.position=hud.position+Vector2(16+i*(card_w+8),12); card.size=Vector2(card_w,74 if land else 92); card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-  card.text="%s · %s
-HP %d/%d · Dado: %s"%[HEROES[h.id].name,HEROES[h.id].role,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]
+  card.text=("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,HEROES[h.id].role,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"])
   card.add_theme_font_size_override("font_size",21); card.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.95))); overlay.add_child(card)
  var dice_y=hud.position.y+(98 if land else 116)
  var dw=minf(118,(inner_w-50)/6.0); var total=dw*6+50; var dx=(vs.x-total)/2
@@ -423,8 +429,10 @@ func resolve_round():
  for hi in party.size():
   var h=party[hi]
   if h.hp<=0 or not assigned.has(hi): continue
-  var face=dice[assigned[hi]]; var hero=HEROES[h.id]
-  if face=="Cura":
+  var face=dice[assigned[hi]]; var hero=HEROES[h.id]; var bear=is_pharos_bear(h.id)
+  if bear and face in ["Cura","Difendi"]:
+   log_lines.append("Pharos Orso: dado %s inefficace"%face)
+  elif face=="Cura":
    if hero.role=="Supporto":
     heal_party(.25); var dead=party.filter(func(x): return x.hp<=0)
     if dead.size()>0 and state.revives<3: dead[0].hp=int(dead[0].maxhp*.5); state.revives+=1; log_lines.append(hero.name+" rianima un compagno")
@@ -435,7 +443,7 @@ func resolve_round():
    if targets.is_empty(): break
    var n=2 if hero.role=="DPS" and h.id!="nix" else 1
    for ti in min(n,targets.size()):
-    var e=targets[ti]; var dmg=int(hero.atk*mult*(.7 if n==2 else 1.0))
+    var e=targets[ti]; var dmg=int(hero.atk*mult*(.7 if n==2 else 1.0)*(1.5 if bear else 1.0))
     if e.status.get("fire",0)>0: dmg=int(dmg*1.05)
     e.hp-=dmg; log_lines.append("%s colpisce %s per %d"%[hero.name,e.name,dmg])
     if h.id=="nix": apply_nix(e,hero)
@@ -456,7 +464,7 @@ func resolve_round():
  for h in party: h["defend"]=false
  if party.all(func(h): return h.hp<=0): defeat(); return
  if alive_enemies().is_empty(): combat_won(); return
- roll_dice(); show_combat()
+ combat_round+=1; roll_dice(); show_combat()
 func apply_nix(e,hero):
  var roll=randf(); var kinds=["fire","poison","lightning"]
  if roll<.01: for k in kinds: e.status[k]=2
@@ -682,7 +690,7 @@ func show_cave():
   overlay_button("Indietro",Vector2(px+24,py+ph-96),Vector2(bw,72),func(): cave_room=3; show_cave(),27)
   overlay_button("Esci",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_room=1; cave_continue_note=false; show_continent_map(),27)
 func start_cave_combat():
- combat_context="cave"; boss_index=-1; enemies=[]
+ combat_round=1; combat_context="cave"; boss_index=-1; enemies=[]
  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
  for idx in ([0,0] if cave_room==2 else [0,1] if cave_room==3 else [2]):
   var e=ENEMIES[idx].duplicate(); e.maxhp=e.hp; e.status={}; enemies.append(e)
@@ -761,6 +769,7 @@ func enter_location():
   if l.type=="Luogo speciale": button("Interagisci (tesoro/lore)",func(): state.gold+=70; complete_location(l.id); show_continent_map())
  button("Torna alla mappa",show_continent_map)
 func start_world_combat(count,is_boss):
+ combat_round=1
  if combat_context=="dungeon": combat_context="world"
  enemies=[]; boss_index=0 if is_boss else -1; state.floor=5
  if is_boss:
