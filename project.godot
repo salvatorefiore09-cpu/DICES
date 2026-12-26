@@ -16,3 +16,7 @@ window/handheld/orientation="portrait"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
+
+[audio]
+
+general/default_playback_type.web=0
