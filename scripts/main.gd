@@ -63,7 +63,7 @@ func _ready():
  content=VBoxContainer.new(); content.size_flags_horizontal=Control.SIZE_EXPAND_FILL; content.add_theme_constant_override("separation",12); scroll.add_child(content)
  overlay=Control.new(); overlay.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(overlay)
  fade_rect=ColorRect.new(); fade_rect.color=Color(0,0,0,0); fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT); fade_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(fade_rect)
- music=AudioStreamPlayer.new(); add_child(music); setup_sfx(); music.finished.connect(_on_music_finished); get_viewport().size_changed.connect(_on_resize); load_game(); ensure_world(); show_menu()
+ music=AudioStreamPlayer.new(); music.playback_type=AudioServer.PLAYBACK_TYPE_STREAM; music.bus="Master"; music.volume_db=0; add_child(music); setup_sfx(); music.finished.connect(_on_music_finished); get_viewport().size_changed.connect(_on_resize); load_game(); ensure_world(); show_menu()
 func _on_resize():
  if screen=="combat": show_combat()
  elif screen=="map": show_continent_map()
@@ -99,6 +99,7 @@ func label(text,size=24):
 func button(text,fn):
  var b=Button.new(); b.text=text; b.custom_minimum_size.y=64; b.add_theme_font_size_override("font_size",26); b.pressed.connect(fn); content.add_child(b); return b
 func unlock_audio():
+ AudioServer.set_bus_mute(0,false); AudioServer.set_bus_volume_db(0,0)
  if audio_unlocked and music.playing: return
  audio_unlocked=true; current_music=""; play_music(desired_music if desired_music!="" else "veyrath"); play_sfx("click")
 func _input(event):
@@ -136,7 +137,7 @@ func _on_music_finished():
 # --- Suoni procedurali (nessun file: onde generate a runtime) ed effetti di combattimento ---
 func setup_sfx():
  for i in 10:
-  var pl=AudioStreamPlayer.new(); pl.volume_db=-7; add_child(pl); sfx_players.append(pl)
+  var pl=AudioStreamPlayer.new(); pl.playback_type=AudioServer.PLAYBACK_TYPE_STREAM; pl.bus="Master"; pl.volume_db=-7; add_child(pl); sfx_players.append(pl)
  sfx_streams["hit"]=make_sfx(.18,170,.9,.65,-.35)
  sfx_streams["enemy_hit"]=make_sfx(.20,130,.9,.7,-.4)
  sfx_streams["heavy"]=make_sfx(.38,85,1.0,.75,-.45)
@@ -317,7 +318,7 @@ func show_menu():
  overlay_button("Nuova partita",Vector2(bx,by),Vector2(bw,86),new_game,32)
  var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
  overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
- var ab=overlay_button("🔊 Audio attivo ✓" if audio_unlocked else "🔊 Attiva audio",Vector2(bx,by+345),Vector2(bw,72),func(): unlock_audio(); show_menu(),28)
+ var ab=overlay_button(("Audio attivo ✓ · "+("suona" if music.playing else "NON suona")) if audio_unlocked else "Attiva audio",Vector2(bx,by+345),Vector2(bw,72),func(): unlock_audio(); show_menu(),28)
 func new_game():
  state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
 func city_stage():
