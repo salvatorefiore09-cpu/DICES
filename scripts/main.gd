@@ -49,6 +49,8 @@ func _ready():
 func _on_resize():
  if screen=="combat": show_combat()
  elif screen=="map": show_continent_map()
+ elif screen=="village": show_village()
+ elif screen=="village_interior": show_village_interior()
  elif screen=="portal": show_portal()
  elif screen in ["draft","draft_confirm"]: show_draft(false)
 func clear_screen(t,img):
@@ -532,6 +534,7 @@ func show_continent_map():
  overlay_label(sel.name+"\n"+sel.desc,Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
  if sel.id=="portale": overlay_button("Torna a Veyrath",Vector2(bx,vs.y-72),Vector2(bw,58),func(): portal_confirm=true; show_continent_map(),21)
+ elif sel.id=="villaggio": overlay_button("Entra nel Villaggio",Vector2(bx,vs.y-72),Vector2(bw,58),show_village,21)
  else: overlay_button("Entra (provvisorio)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): combat_context="world"; start_world_combat(2,sel.id=="castello"),21)
  overlay_button("Portale / Veyrath",Vector2(bx+bw+12,vs.y-72),Vector2(bw,58),func(): selected_poi="portale"; portal_confirm=true; show_continent_map(),21)
  if portal_confirm:
@@ -542,6 +545,37 @@ func show_continent_map():
   var bw2=(dw-72)/2
   overlay_button("Sì",dp+Vector2(24,dh-104),Vector2(bw2,72),confirm_return_veyrath,28)
   overlay_button("No",dp+Vector2(48+bw2,dh-104),Vector2(bw2,72),func(): portal_confirm=false; show_continent_map(),28)
+var village_building=""
+const VILLAGE_BUILDINGS=[
+ {"id":"fabbro","name":"Fabbro","rect":Rect2(.11,.27,.32,.36),"img":"res://assets/backgrounds/village_blacksmith_interior.jpg","desc":"La forgia del villaggio. Dettagli in definizione."},
+ {"id":"casa","name":"Casa","rect":Rect2(.39,.17,.21,.25),"img":"res://assets/backgrounds/village_house_interior.jpg","desc":"Una casa del villaggio. Dettagli in definizione."},
+ {"id":"casa_abbandonata","name":"Casa abbandonata","rect":Rect2(.31,.63,.18,.20),"img":"","desc":"Ruderi di una casa abbandonata. Interno in arrivo."},
+ {"id":"chiesa","name":"Piccola chiesa","rect":Rect2(.64,.17,.21,.36),"img":"res://assets/backgrounds/village_church_interior.jpg","desc":"La piccola chiesa del villaggio. Dettagli in definizione."}]
+func show_village():
+ screen="village"; begin_overlay("res://assets/backgrounds/lordran_village_ground.jpg",.10); play_music("lordran")
+ var vs=get_viewport_rect().size
+ var iw=minf(vs.x,vs.y*4.0/3.0); var ih=iw*3.0/4.0; var rect=Rect2(Vector2((vs.x-iw)/2,(vs.y-ih)/2),Vector2(iw,ih))
+ var img=TextureRect.new(); img.texture=load("res://assets/backgrounds/lordran_village.jpg"); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; img.position=rect.position; img.size=rect.size; overlay.add_child(img)
+ var top=Panel.new(); top.size=Vector2(vs.x,84); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.62))); overlay.add_child(top)
+ overlay_label("Villaggio — Lordran, Macroarea 1",Vector2(0,4),Vector2(vs.x,48),34)
+ overlay_label("Tocca un edificio",Vector2(0,50),Vector2(vs.x,30),19)
+ for bld in VILLAGE_BUILDINGS:
+  var id=bld.id
+  city_hotspot(bld.name,rect,bld.rect,func(): village_building=id; show_village_interior())
+ overlay_button("← Indietro alla mappa",Vector2((vs.x-360)/2,vs.y-78),Vector2(360,62),show_continent_map,23)
+func show_village_interior():
+ screen="village_interior"
+ var bld=VILLAGE_BUILDINGS[0]
+ for b in VILLAGE_BUILDINGS:
+  if b.id==village_building: bld=b
+ if bld.img!="" and ResourceLoader.exists(bld.img): begin_overlay(bld.img,.15)
+ else: begin_overlay("res://assets/backgrounds/lordran_village.jpg",.55)
+ play_music("lordran")
+ var vs=get_viewport_rect().size; var pw=minf(700,vs.x-48); var px=(vs.x-pw)/2; var py=maxf(vs.y*.58,vs.y-300); var ph=vs.y-py-24
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.90))); overlay.add_child(panel)
+ overlay_label(bld.name,Vector2(px+24,py+10),Vector2(pw-48,54),36)
+ overlay_label(bld.desc,Vector2(px+34,py+66),Vector2(pw-68,64),22)
+ overlay_button("← Indietro al Villaggio",Vector2(px+(pw-360)/2,py+ph-84),Vector2(360,64),show_village,23)
 func confirm_return_veyrath():
  portal_confirm=false; state.expedition=false; save_game(); show_town()
 func show_location_panel(vs,panel_h):
