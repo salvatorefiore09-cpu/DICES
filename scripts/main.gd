@@ -340,7 +340,7 @@ func combat_bg():
  return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
 func hero_combat_sprite(id,idx):
  # Heroes with 3/4 pose sets change sprite with the assigned die face.
- if id in ["altair","cassia"]:
+ if id in ["altair","cassia","dante","deathwing","julian"]:
   var pose="idle"
   if assigned.has(idx):
    var face=dice[assigned[idx]]
