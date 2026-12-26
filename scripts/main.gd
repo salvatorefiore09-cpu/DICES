@@ -228,7 +228,7 @@ func show_town():
  if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2((vs.x-480)/2,128),Vector2(480,64),show_dungeon,24)
  var iw=minf(vs.x,(vs.y-250)*16.0/9.0); var ih=iw*9.0/16.0; var img_rect=Rect2(Vector2((vs.x-iw)/2,118+maxf(0,(vs.y-210-ih)/2)),Vector2(iw,ih))
  var city=TextureRect.new(); city.texture=load(city_bg()); city.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; city.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; city.position=img_rect.position; city.size=img_rect.size; overlay.add_child(city)
- city_hotspot("Fabbro e Dadi",img_rect,Rect2(0,.27,.175,.55),show_blacksmith)
+ city_hotspot("Fabbro",img_rect,Rect2(0,.27,.175,.55),show_blacksmith)
  city_hotspot("Alloggi",img_rect,Rect2(.155,.16,.165,.47),show_heroes)
  city_hotspot("Guild Hall",img_rect,Rect2(.315,.09,.365,.60),show_guild)
  city_hotspot("Magazzino",img_rect,Rect2(.675,.16,.15,.25),show_storage)
@@ -278,7 +278,7 @@ func npc_choice_dialog(title_text,body,has_item,yes_fn,sprite="res://assets/npc/
 func show_garron_welcome():
  garron_dialog("Garron Ironhand","Benvenuti nel villaggio, viaggiatori. Sono Garron Ironhand, il fabbro.\n\nLordran è governata da un Papa cattivo: manda i suoi accoliti a razziare e distruggere i villaggi, come hanno fatto qui.\n\nHo perso il mio martello: si trova alla fine della Caverna. Senza, non posso aiutarvi. Ritrovatelo e portatemelo.","Ho capito",func(): state.garron_met=true; save_game(); show_village())
 func show_garron_talk():
- npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro e Dadi.\n\nRicompensa: il Fabbro e Dadi di Veyrath sarà disponibile.","Consegna il martello",func(): state.garron_in_veyrath=true; save_game(); show_village()))
+ npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro.\n\nRicompensa: il Fabbro di Veyrath sarà disponibile.","Consegna il martello",func(): state.garron_in_veyrath=true; save_game(); show_village()))
 func show_family_welcome():
  garron_dialog("La famiglia povera","Benvenuti... perdonate la casa, non ci è rimasto quasi nulla.\n\nMio marito è stato ucciso da poco dai cavalieri del Papa. Da allora siamo rimasti solo noi tre.\n\nMio figlio non parla più: da quel giorno è rimasto muto.","Continua",func(): state.family_met=true; save_game(); show_village_interior(),"res://assets/npc/poor_family.png")
 func show_girl_teddy():
@@ -290,9 +290,9 @@ func show_family_talk():
   npc_choice_dialog("La bambina","Allora? Hai trovato il mio orsacchiotto?",state.get("teddy_found",false),func(): garron_dialog("La bambina","Il mio orsetto... grazie. Grazie davvero.\n\nUno dei cavalieri me lo aveva preso dopo avermi fatto del male, in un modo che non riesco a dire. Da allora non riesco a dimenticare la sua faccia.\n\nOra, almeno, potrò stringere di nuovo il mio orso.","Dalle l'orsetto",func(): state.teddy_returned=true; save_game(); show_village(),"res://assets/npc/poor_girl.png"),"res://assets/npc/poor_girl.png")
 func show_blacksmith():
  if not state.get("garron_in_veyrath",false):
-  var r=building_screen("Fabbro e Dadi","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran e ha perso il suo martello nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
+  var r=building_screen("Fabbro","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran e ha perso il suo martello nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
   var b=building_button("Fabbro non disponibile",r,0,func(): pass); b.disabled=true; building_back(r); return
- var r=building_screen("Fabbro e Dadi","Garron Ironhand è arrivato a Veyrath.\nDadi equipaggiati: 6 dadi a 8 facce (Cura, Difendi, Salta, 2, 3, 4, 5, 6).\nUpgrade Estus: +1 carica per 300 oro e 10 Schegge. Cariche attuali: %d · Oro %d · Schegge %d"%[state.estus_max,state.gold,state.shards],"res://assets/backgrounds/blacksmith_interior.jpg")
+ var r=building_screen("Fabbro","Garron Ironhand è arrivato a Veyrath.\nDadi equipaggiati: 6 dadi a 8 facce (Cura, Difendi, Salta, 2, 3, 4, 5, 6).\nUpgrade Estus: +1 carica per 300 oro e 10 Schegge. Cariche attuali: %d · Oro %d · Schegge %d"%[state.estus_max,state.gold,state.shards],"res://assets/backgrounds/blacksmith_interior.jpg")
  garron_sprite(Vector2(r.position.x+18,r.position.y-330),Vector2(220,330))
  var b=building_button("Migliora Estus: +1 carica",r,0,upgrade_estus); b.disabled=state.gold<300 or state.shards<10; building_back(r)
 func show_merchant():
@@ -845,22 +845,30 @@ func map_symbol(l):
 var selected_poi="portale"
 var portal_confirm=false; var palude_confirm=false; var palude_music="fight1"
 const POIS=[
- {"id":"portale","name":"Portale","icon":"◉","pos":Vector2(.625,.605),"desc":"Arrivo a Lordran. Estrazione e ritorno a Veyrath."},
- {"id":"villaggio","name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
- {"id":"caverna","name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura."},
- {"id":"castello","name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Castello della macroarea 1. Boss 1: Campanaro Sommerso."},
- {"id":"palude","name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Un potente mostro infesta la palude."}]
+ {"id":"portale","dy":-82,"name":"Portale","icon":"◉","pos":Vector2(.625,.605),"desc":"Arrivo a Lordran. Estrazione e ritorno a Veyrath."},
+ {"id":"villaggio","dy":34,"name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
+ {"id":"caverna","dy":34,"name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura."},
+ {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Castello della macroarea 1. Boss 1: Campanaro Sommerso."},
+ {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Un potente mostro infesta la palude."}]
 func show_continent_map():
  screen="map"; begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size
- var img=TextureRect.new(); img.texture=load("res://assets/backgrounds/lordran_macro1.jpg"); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; img.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.add_child(img)
- var scale=maxf(vs.x/1600.0,vs.y/1212.0); var drawn=Vector2(1600,1212)*scale; var origin=(vs-drawn)/2
+ var bg=TextureRect.new(); bg.texture=load("res://assets/backgrounds/lordran_macro1.jpg"); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.modulate=Color(.22,.22,.26); overlay.add_child(bg)
+ # Mappa intera (niente crop laterale): regione dal Castello in alto al Portale in basso, tutti i POI visibili.
+ var region=Rect2(430,35,1170,765)
+ var atlas=AtlasTexture.new(); atlas.atlas=load("res://assets/backgrounds/lordran_macro1.jpg"); atlas.region=region
+ var avail=Rect2(Vector2(0,92),Vector2(vs.x,vs.y-242))
+ var scale=minf(avail.size.x/region.size.x,avail.size.y/region.size.y); var drawn=region.size*scale
+ var origin=Vector2((vs.x-drawn.x)/2,avail.position.y+avail.size.y-drawn.y) # ancorata in basso: il Portale è il punto più basso
+ var frame=Panel.new(); frame.position=origin-Vector2(4,4); frame.size=drawn+Vector2(8,8); frame.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.9))); overlay.add_child(frame)
+ var img=TextureRect.new(); img.texture=atlas; img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_SCALE; img.position=origin; img.size=drawn; overlay.add_child(img)
  var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.58))); overlay.add_child(top)
  overlay_label("Lordran — Macroarea 1",Vector2(0,2),Vector2(vs.x,52),36)
  overlay_label("Nemici 1-4 · Boss 1: Campanaro Sommerso · Party: "+party_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
  for poi in POIS:
-  var c=origin+Vector2(poi.pos.x*drawn.x,poi.pos.y*drawn.y); var id=poi.id
-  var b=overlay_button(poi.icon+" "+poi.name,Vector2(clampf(c.x-105,6,vs.x-216),clampf(c.y-28,100,vs.y-190)),Vector2(210,56),func(): selected_poi=id; portal_confirm=id=="portale"; palude_confirm=false; show_continent_map(),21)
+  var c=origin+Vector2((poi.pos.x*1600.0-region.position.x)/region.size.x*drawn.x,(poi.pos.y*1212.0-region.position.y)/region.size.y*drawn.y); var id=poi.id
+  var bw2=minf(210.0,vs.x*.30)
+  var b=overlay_button(poi.icon+" "+poi.name,Vector2(clampf(c.x-bw2/2,6,vs.x-bw2-6),clampf(c.y+poi.dy,96,vs.y-206)),Vector2(bw2,52),func(): selected_poi=id; portal_confirm=id=="portale"; palude_confirm=false; show_continent_map(),18 if bw2<200 else 21)
   if id==selected_poi: b.add_theme_stylebox_override("normal",panel_style(Color(.35,.24,.08,.96)))
  var sel=POIS[0]
  for poi in POIS:
@@ -925,7 +933,7 @@ func show_village_interior():
  overlay_label(bld.name,Vector2(px+24,py+10),Vector2(pw-48,54),36)
  var desc=bld.desc
  if bld.id=="casa": desc="La famiglia povera vive qui. La madre ha perso il marito, ucciso dai cavalieri del Papa; il bambino è muto."
- if bld.id=="fabbro": desc="Garron Ironhand è qui. Senza il suo martello, perso alla fine della Caverna, non può aiutarvi." if not state.get("garron_in_veyrath",false) else "Garron si è spostato a Veyrath: lo trovi al Fabbro e Dadi."
+ if bld.id=="fabbro": desc="Garron Ironhand è qui. Senza il suo martello, perso alla fine della Caverna, non può aiutarvi." if not state.get("garron_in_veyrath",false) else "Garron si è spostato a Veyrath: lo trovi al Fabbro."
  overlay_label(desc,Vector2(px+34,py+66),Vector2(pw-68,64),22)
  if bld.id=="casa":
   var ft=TextureRect.new(); ft.texture=load("res://assets/npc/poor_family.png"); ft.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; ft.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; ft.position=Vector2(px+24,py-390); ft.size=Vector2(260,390); ft.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(ft)
