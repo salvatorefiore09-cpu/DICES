@@ -17,6 +17,10 @@ const BOSSES=[
  {"name":"Sacerdotessa delle Maree","hp":760,"atk":32,"img":"boss_lordran_baroness_tides_front.webp","music":"boss2"},
  {"name":"Aurelian, Papa-Re","hp":1150,"atk":36,"img":"boss_lordran_aurelian_pope_king_front.webp","music":"boss3"}]
 var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var has_save=false
+# Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
+# finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
+const VEYRATH_PLAYLIST=["veyrath_hub1","veyrath_hub2","veyrath_hub3"]
+var veyrath_index=0; var veyrath_pos=0.0 # ripresa da dove la playlist hub era stata interrotta
 var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"palude_cleared":false}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
@@ -34,7 +38,7 @@ const PATHS=[
  ["ruins","fortress","open"],["hollowwood","fortress","open"],["ruins","mine","open"],["hollowwood","temple","open"],
  ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
 var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(520,1085); var travel_route=[]; var travel_index=0; var travel_event_done=false
-var screen=""; var combat_round=1; var village_prompt_suppress=""; var fade_rect:ColorRect; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1
+var screen=""; var combat_round=1; var village_prompt_suppress=""; var fade_rect:ColorRect; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var devour_used=false
 func _ready():
  randomize(); bg=TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(bg)
  shade=ColorRect.new(); shade.color=Color(0,0,0,.45); shade.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shade)
@@ -45,7 +49,7 @@ func _ready():
  content=VBoxContainer.new(); content.size_flags_horizontal=Control.SIZE_EXPAND_FILL; content.add_theme_constant_override("separation",12); scroll.add_child(content)
  overlay=Control.new(); overlay.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(overlay)
  fade_rect=ColorRect.new(); fade_rect.color=Color(0,0,0,0); fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT); fade_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(fade_rect)
- music=AudioStreamPlayer.new(); add_child(music); get_viewport().size_changed.connect(_on_resize); load_game(); ensure_world(); show_menu()
+ music=AudioStreamPlayer.new(); add_child(music); music.finished.connect(_on_music_finished); get_viewport().size_changed.connect(_on_resize); load_game(); ensure_world(); show_menu()
 func _on_resize():
  if screen=="combat": show_combat()
  elif screen=="map": show_continent_map()
@@ -76,12 +80,33 @@ func label(text,size=24):
 func button(text,fn):
  var b=Button.new(); b.text=text; b.custom_minimum_size.y=64; b.add_theme_font_size_override("font_size",26); b.pressed.connect(fn); content.add_child(b); return b
 func play_music(name):
+ if name=="veyrath": play_veyrath_playlist(); return
+ if current_music=="veyrath" and music.playing: veyrath_pos=music.get_playback_position()
  if current_music==name and music.playing: return
  current_music=name; var path="res://assets/music/%s.mp3"%name
  if ResourceLoader.exists(path):
   var s=load(path)
   if s is AudioStreamMP3: s.loop=true
   music.stream=s; music.play()
+func veyrath_tracks():
+ var tracks=[]
+ for t in VEYRATH_PLAYLIST:
+  if ResourceLoader.exists("res://assets/music/%s.mp3"%t): tracks.append(t)
+ return tracks
+func play_veyrath_playlist():
+ if current_music=="veyrath" and music.playing: return
+ var tracks=veyrath_tracks()
+ if tracks.is_empty(): # nessuna traccia hub presente: vecchia OST come ripiego, mai silenzio
+  current_music="veyrath"; var old=load("res://assets/music/veyrath.mp3")
+  if old is AudioStreamMP3: old.loop=true
+  music.stream=old; music.play(); return
+ current_music="veyrath"; veyrath_index=veyrath_index%tracks.size()
+ var s=load("res://assets/music/%s.mp3"%tracks[veyrath_index])
+ if s is AudioStreamMP3: s.loop=false # niente loop singolo: a fine traccia passa alla successiva
+ music.stream=s; music.play(veyrath_pos)
+func _on_music_finished():
+ if current_music!="veyrath": return
+ veyrath_index+=1; veyrath_pos=0.0; play_veyrath_playlist()
 func save_game():
  state["party"]=party
  if state.has("world") and state.world is Dictionary: state.world["current"]=current_location
@@ -210,7 +235,7 @@ func continent_hotspot(name,img_rect,norm,fn,locked=false):
   b.disabled=true; b.add_theme_color_override("font_disabled_color",Color(.75,.75,.8))
  return b
 func show_portal():
- screen="portal"; begin_overlay("",.98); play_music("veyrath")
+ screen="portal"; begin_overlay("",.98); play_music("portal")
  var vs=get_viewport_rect().size
  overlay_label("PORTALE",Vector2(0,18),Vector2(vs.x,64),44)
  overlay_label("Tocca un continente",Vector2(0,82),Vector2(vs.x,42),24)
@@ -236,7 +261,7 @@ func start_draft():
  draft_role=0; party=[]; draft_choices=[]; show_draft()
 func show_draft(new_choices=true):
  var confirming=draft_role>=3
- screen="draft_confirm" if confirming else "draft"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.62); play_music("veyrath")
+ screen="draft_confirm" if confirming else "draft"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.62); play_music("portal")
  var roles=["Tank","DPS","Supporto"]; var role=roles[min(draft_role,2)]
  if not confirming and (new_choices or draft_choices.size()!=3):
   var pool=[]
@@ -307,7 +332,9 @@ func party_text():
  for h in party: a.append("%s %d/%d"%[HEROES[h.id].name,h.hp,h.maxhp])
  return " · ".join(a)
 func heal_party(p):
- for h in party: if h.hp>0: h.hp=min(h.maxhp,h.hp+int(h.maxhp*p))
+ for i in party.size():
+  var h=party[i]
+  if h.hp>0 and i!=swallowed_idx: h.hp=min(h.maxhp,h.hp+int(h.maxhp*p))
 func use_heal(kind):
  if state[kind]>0: state[kind]-=1; heal_party(.35 if kind=="estus" else .25 if kind=="potions" else .5); show_dungeon()
 func show_dungeon_merchant():
@@ -342,7 +369,15 @@ func combat_bg():
 func is_pharos_bear(id):
  return id=="pharos" and combat_round>=4 and combat_round<=7
 func reset_devil():
- dante_devil=false; dante_devil_used=false; dante_devil_immune=0; dante_devil_immune_used=false; dante_devil_immune_round=-1
+ dante_devil=false; dante_devil_used=false; dante_devil_immune=0; dante_devil_immune_used=false; dante_devil_immune_round=-1; swallowed_idx=-1; swallowed_until_round=-1; devour_used=false
+func palude_intent():
+ if combat_round==3: return "⚠ DIVORAMENTO al prossimo turno!"
+ if combat_round==4: return "DIVORAMENTO!"
+ var cycle=(combat_round-1)%3 if combat_round<3 else (combat_round-5)%3
+ return ["Morso Devastante 34","Colpo di Zampa 30 (HP più bassi)","Carica Brutale 40"][cycle]
+func palude_pose():
+ if combat_round in [3,4]: return "devour"
+ return "attack"
 func is_dante_devil(id):
  return id=="dante" and dante_devil
 func hero_pose(idx):
@@ -390,7 +425,7 @@ func enemy_combat_sprite(e):
 func show_combat():
  screen="combat"; begin_overlay(combat_bg(),.28)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- var place="Palude — Miniboss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
+ var place="Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
  overlay_label("Combattimento · Turno %d · "%combat_round+place,Vector2(0,6),Vector2(vs.x,52),34)
  var hud_h=348.0 if land else 452.0
  var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
@@ -405,8 +440,9 @@ func show_combat():
  if boss_index>=0 or combat_context=="palude":
   var bw=field.size.x*.34; var bh=minf(field.size.y*.86,bw*1.35)
   var ename=enemies[0].name
-  if combat_context=="palude": ename+=(" · Difesa -50%% danni" if enemies[0].get("defending",false) else " · Attacco %d"%enemies[0].atk)
-  add_combat_unit(overlay,enemy_combat_sprite(enemies[0]),Vector2(field.position.x+field.size.x*.03,field.end.y-bh),Vector2(bw,bh),ename,enemies[0].hp,enemies[0].maxhp,enemies[0].get("flip",false))
+  if combat_context=="palude":
+   enemies[0]["pose"]=palude_pose(); ename+="\n"+palude_intent()+" · Corazza -35% fisici"
+  add_combat_unit(overlay,enemy_combat_sprite(enemies[0]),Vector2(field.position.x+field.size.x*(.01 if combat_context=="palude" and combat_round in [3,4] else .03),field.end.y-bh),Vector2(bw*(1.45 if combat_context=="palude" and combat_round in [3,4] else 1.0),bh),ename,enemies[0].hp,enemies[0].maxhp,false if combat_context=="palude" and combat_round in [3,4] else enemies[0].get("flip",false))
   for i in range(1,enemies.size()):
    add_combat_unit(overlay,enemy_combat_sprite(enemies[i]),Vector2(field.position.x+field.size.x*.34,field.position.y+(i-1)*field.size.y*.48),Vector2(uw*.8,uh*.8),enemies[i].name,enemies[i].hp,enemies[i].maxhp,enemies[i].get("flip",false))
  else:
@@ -417,13 +453,14 @@ func show_combat():
  var hs=[Vector2(.80,.02),Vector2(.62,.30),Vector2(.80,.55)]
  for i in party.size():
   var h=party[i]; var pos=field.position+Vector2(hs[i].x*field.size.x,hs[i].y*(field.size.y-uh))
-  add_combat_unit(overlay,hero_combat_sprite(h.id,i),pos,Vector2(uw,uh),"Pharos Orso" if is_pharos_bear(h.id) else "Dante · Devil Trigger" if is_dante_devil(h.id) else HEROES[h.id].name,h.hp,h.maxhp,hero_combat_flip(h.id,i))
+  if i==swallowed_idx: overlay_label("🌀 %s\nINGHIOTTITO · torna al turno %d\n-12%% HP max/round"%[HEROES[h.id].name,swallowed_until_round+1],pos+Vector2(0,uh*.30),Vector2(uw,110),20)
+  else: add_combat_unit(overlay,hero_combat_sprite(h.id,i),pos,Vector2(uw,uh),"Pharos Orso" if is_pharos_bear(h.id) else "Dante · Devil Trigger" if is_dante_devil(h.id) else HEROES[h.id].name,h.hp,h.maxhp,hero_combat_flip(h.id,i))
  # HUD panel
  var hud=TextureRect.new(); hud.texture=load("res://assets/ui/combat_panel.png"); hud.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; hud.stretch_mode=TextureRect.STRETCH_SCALE; hud.position=Vector2(8,vs.y-hud_h-8); hud.size=Vector2(vs.x-16,hud_h); overlay.add_child(hud)
  var inner_w=hud.size.x-32; var card_w=(inner_w-16)/3.0
  for i in party.size():
   var h=party[i]; var card=Label.new(); card.position=hud.position+Vector2(16+i*(card_w+8),12); card.size=Vector2(card_w,74 if land else 92); card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-  card.text=("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("Dante · Devil Trigger · +50%% danni · +30%% statistiche%s\nHP %d/%d · Dado: %s"%[(" · Immune %d turni"%dante_devil_immune) if dante_devil_immune>0 else "",max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_dante_devil(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,HEROES[h.id].role,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"])
+  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d · -12%%/round"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("Dante · Devil Trigger · +50%% danni · +30%% statistiche%s\nHP %d/%d · Dado: %s"%[(" · Immune %d turni"%dante_devil_immune) if dante_devil_immune>0 else "",max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_dante_devil(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,HEROES[h.id].role,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"])
   card.add_theme_font_size_override("font_size",21); card.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.95))); overlay.add_child(card)
  var dice_y=hud.position.y+(98 if land else 116)
  var dw=minf(118,(inner_w-50)/6.0); var total=dw*6+50; var dx=(vs.x-total)/2
@@ -432,7 +469,7 @@ func show_combat():
   if i==selected_die: b.add_theme_stylebox_override("normal",gold_panel(Color(.42,.28,.07,.98)))
  var ay=dice_y+92; var aw=(inner_w-16)/3.0
  for hi in party.size():
-  overlay_button(HEROES[party[hi].id].name,Vector2(32+hi*(aw+8),ay),Vector2(aw,58),assign_die.bind(hi),22)
+  var ab=overlay_button(HEROES[party[hi].id].name+(" 🌀" if hi==swallowed_idx else ""),Vector2(32+hi*(aw+8),ay),Vector2(aw,58),assign_die.bind(hi),22); ab.disabled=hi==swallowed_idx or party[hi].hp<=0
  var cy=ay+68
  overlay_button("Conferma round",Vector2(vs.x/2-230,cy),Vector2(340,64),resolve_round,27)
  overlay_button("Estus %d"%state.estus,Vector2(vs.x/2+122,cy),Vector2(150,64),func(): use_heal_combat("estus"),24)
@@ -459,11 +496,13 @@ func use_heal_combat(kind):
  if state[kind]>0: state[kind]-=1; heal_party(.35); show_combat()
 func alive_enemies(): return enemies.filter(func(e): return e.hp>0)
 func resolve_round():
- if assigned.size()<party.filter(func(h): return h.hp>0).size(): return
+ var required=0
+ for i in party.size(): if party[i].hp>0 and i!=swallowed_idx: required+=1
+ if assigned.size()<required: return
  log_lines=[]
  for hi in party.size():
   var h=party[hi]
-  if h.hp<=0 or not assigned.has(hi): continue
+  if h.hp<=0 or hi==swallowed_idx or not assigned.has(hi): continue
   var face=dice[assigned[hi]]; var hero=HEROES[h.id]; var bear=is_pharos_bear(h.id)
   if bear and face in ["Cura","Difendi"]:
    log_lines.append("Pharos Orso: dado %s inefficace"%face)
@@ -480,16 +519,17 @@ func resolve_round():
    for ti in min(n,targets.size()):
     var e=targets[ti]; var dmg=int(hero.atk*mult*(.7 if n==2 else 1.0)*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0))
     if e.status.get("fire",0)>0: dmg=int(dmg*1.05)
-    if e.get("defending",false): dmg=int(dmg*.5)
-    e.hp-=dmg; log_lines.append("%s colpisce %s per %d%s"%[hero.name,e.name,dmg," (Difesa -50%)" if e.get("defending",false) else ""])
+    if e.get("palude",false): dmg=max(1,int(dmg*.65))
+    e.hp-=dmg; log_lines.append("%s colpisce %s per %d%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) else ""])
     if h.id=="nix": apply_nix(e,hero)
  if alive_enemies().is_empty(): combat_won(); return
  for e in alive_enemies():
   if e.status.get("poison",0)>0: e.hp-=int(e.maxhp*.03); e.status.poison-=1
   if e.status.get("fire",0)>0: e.status.fire-=1
   if e.hp<=0: continue
+  if e.get("palude",false):
+   palude_enemy_turn(e); grant_devil_immune_if_alone(); continue
   if e.status.get("lightning",0)>0: e.status.lightning-=1; log_lines.append(e.name+" interrotto dal Fulmine"); continue
-  if e.get("defending",false): log_lines.append(e.name+" resta in Difesa: -50% danni subiti"); continue
   var living=party.filter(func(h): return h.hp>0)
   if living.is_empty(): break
   var tank=party[0]; var dmg=e.atk
@@ -514,24 +554,65 @@ func resolve_round():
  if party.all(func(h): return h.hp<=0): defeat(); return
  if alive_enemies().is_empty(): combat_won(); return
  combat_round+=1
+ if swallowed_idx>=0 and combat_round>swallowed_until_round:
+  log_lines.append("%s viene rigurgitato e torna in combattimento!"%HEROES[party[swallowed_idx].id].name); swallowed_idx=-1; swallowed_until_round=-1
  if combat_context=="palude" and enemies.size()>0:
-  enemies[0]["defending"]=combat_round%2==0
-  enemies[0]["pose"]="defense" if enemies[0].defending else "attack"
-  log_lines.append("Mostro della Palude: Difesa -50% danni" if enemies[0].defending else "Mostro della Palude: Attacco %d"%enemies[0].atk)
+  enemies[0]["pose"]=palude_pose()
+  log_lines.append("Il Divoratore della Palude: "+palude_intent())
  roll_dice(); show_combat()
+func palude_enemy_turn(e):
+ # Stomach damage on each of the 2 swallowed rounds; never kills by itself (min 1 HP).
+ if swallowed_idx>=0 and combat_round<=swallowed_until_round:
+  var sh=party[swallowed_idx]; var sdmg=int(sh.maxhp*.12); sh.hp=max(1,sh.hp-sdmg)
+  log_lines.append("Nello stomaco: %s subisce %d danni (12%% HP max), HP %d/%d"%[HEROES[sh.id].name,sdmg,sh.hp,sh.maxhp])
+ var lightning_factor=1.0
+ if e.status.get("lightning",0)>0:
+  e.status.lightning-=1; lightning_factor=.70; log_lines.append("Fulmine sul boss: danni del Divoratore -30% questo turno")
+ if combat_round==3:
+  log_lines.append("⚠ Il Divoratore spalanca le fauci: DIVORAMENTO al prossimo turno! Difendi non lo impedisce"); return
+ if combat_round==4 and not devour_used:
+  devour_used=true
+  var candidates=[]
+  for i in party.size():
+   if party[i].hp>0 and not (is_dante_devil(party[i].id) and dante_devil_immune>0): candidates.append(i)
+  if candidates.is_empty():
+   log_lines.append("DIVORAMENTO fallisce: nessun eroe inghiottibile"); return
+  swallowed_idx=candidates[randi()%candidates.size()]; swallowed_until_round=combat_round+2; assigned.erase(swallowed_idx); party[swallowed_idx]["defend"]=false
+  log_lines.append("DIVORAMENTO! %s viene inghiottito per 2 round (-12%% HP max/round, minimo 1 HP)"%HEROES[party[swallowed_idx].id].name); return
+ var cycle=(combat_round-1)%3 if combat_round<3 else (combat_round-5)%3
+ var atk_name=["Morso Devastante","Colpo di Zampa","Carica Brutale"][cycle]
+ var dmg=int([34,30,40][cycle]*lightning_factor)
+ var living=[]
+ for i in party.size(): if party[i].hp>0 and i!=swallowed_idx: living.append(i)
+ if living.is_empty():
+  log_lines.append("Il Divoratore non ha bersagli fuori dallo stomaco"); return
+ var target_idx=living[randi()%living.size()]
+ if cycle==1:
+  target_idx=living[0]
+  for i in living: if party[i].hp<party[target_idx].hp: target_idx=i
+ # Tank Difendi absorbs the whole hit at -25%, as per global rules.
+ if party[0].hp>0 and swallowed_idx!=0 and party[0].get("defend",false):
+  target_idx=0; dmg=int(dmg*.75)
+ elif party[target_idx].get("defend",false): dmg=int(dmg*.5)
+ var target=party[target_idx]
+ if is_dante_devil(target.id) and dante_devil_immune>0:
+  dmg=0; log_lines.append("Dante Devil Trigger è immune")
+ elif is_dante_devil(target.id): dmg=int(dmg/1.3)
+ target.hp-=dmg; log_lines.append("%s: %s colpisce %s per %d"%[e.name,atk_name,HEROES[target.id].name,dmg]); maybe_trigger_devil(target)
 func apply_nix(e,hero):
  var roll=randf(); var kinds=["fire","poison","lightning"]
  if roll<.01: for k in kinds: e.status[k]=2
  else: e.status[kinds[randi()%3]]=2
 func combat_won():
- var gold=220 if combat_context=="palude" else randi_range(60,140)+state.floor*4; var shards=8 if combat_context=="palude" else randi_range(1,4); state.gold+=gold; state.shards+=shards
+ var gold=350 if combat_context=="palude" else randi_range(60,140)+state.floor*4; var shards=12 if combat_context=="palude" else randi_range(1,4); state.gold+=gold; state.shards+=shards
  clear_screen("Vittoria","res://assets/backgrounds/palude_combat.jpg" if combat_context=="palude" else "res://assets/backgrounds/cave_room%d.jpg"%cave_room if combat_context=="cave" else "res://assets/backgrounds/lordran1.jpg" if combat_context=="dungeon" else city_bg()); play_music("lordran" if combat_context in ["dungeon","palude"] else "veyrath"); label("+%d oro · +%d Schegge"%[gold,shards])
  if combat_context=="cave":
   state["cave_room%d_cleared"%cave_room]=true
   if cave_room==4: state.hammer_found=true; state.teddy_found=true; label("Hai recuperato il martello di Garron e l'orsetto di pezza!")
   save_game(); button("Torna alla Caverna",func(): show_cave())
  elif combat_context=="palude":
-  state.palude_cleared=true; selected_poi="palude"; save_game(); label("Hai sconfitto il Mostro della Palude!"); button("Torna alla mappa",show_continent_map)
+  if swallowed_idx>=0: label("%s viene liberato dallo stomaco del Divoratore!"%HEROES[party[swallowed_idx].id].name); swallowed_idx=-1; swallowed_until_round=-1
+  state.palude_cleared=true; selected_poi="palude"; save_game(); label("Hai sconfitto il Divoratore della Palude!"); button("Torna alla mappa",show_continent_map)
  elif combat_context=="world": complete_location(current_location); button("Torna alla mappa",show_continent_map)
  elif combat_context=="world_event": button("Riprendi viaggio",resume_travel)
  else: button("Prosegui",advance)
@@ -559,7 +640,7 @@ func buy_large_dungeon():
 func buy_potion_dungeon():
  if state.gold>=80: state.gold-=80; state.potions+=1; show_dungeon_merchant()
 func assign_die(idx):
- if selected_die>=0 and party[idx].hp>0:
+ if selected_die>=0 and party[idx].hp>0 and idx!=swallowed_idx:
   for k in assigned.keys():
    if assigned[k]==selected_die: assigned.erase(k)
   assigned[idx]=selected_die; selected_die=-1; show_combat()
@@ -651,7 +732,7 @@ func show_continent_map():
  for poi in POIS:
   if poi.id==selected_poi: sel=poi
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
- overlay_label(sel.name+"\n"+("Il Mostro della Palude è stato sconfitto." if sel.id=="palude" and state.get("palude_cleared",false) else sel.desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
+ overlay_label(sel.name+"\n"+("Il Divoratore della Palude è stato sconfitto." if sel.id=="palude" and state.get("palude_cleared",false) else sel.desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
  if sel.id=="portale": overlay_button("Torna a Veyrath",Vector2(bx,vs.y-72),Vector2(bw,58),func(): portal_confirm=true; show_continent_map(),21)
  elif sel.id=="villaggio": overlay_button("Entra nel Villaggio",Vector2(bx,vs.y-72),Vector2(bw,58),show_village,21)
@@ -671,10 +752,10 @@ func show_continent_map():
   overlay_button("No",dp+Vector2(48+bw2,dh-104),Vector2(bw2,72),func(): portal_confirm=false; show_continent_map(),28)
  if palude_confirm:
   var dim2=Panel.new(); dim2.size=vs; dim2.mouse_filter=Control.MOUSE_FILTER_STOP; dim2.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim2)
-  var dw3=minf(640,vs.x-48); var dh3=320.0; var dp3=Vector2((vs.x-dw3)/2,(vs.y-dh3)/2)
+  var dw3=minf(640,vs.x-48); var dh3=380.0; var dp3=Vector2((vs.x-dw3)/2,(vs.y-dh3)/2)
   var dlg3=Panel.new(); dlg3.position=dp3; dlg3.size=Vector2(dw3,dh3); dlg3.mouse_filter=Control.MOUSE_FILTER_STOP; dlg3.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg3)
   overlay_label("Qui è presente un potente mostro che infesta la palude, sei sicuro di voler continuare?",dp3+Vector2(24,24),Vector2(dw3-48,118),29)
-  overlay_label("Mostro della Palude · Miniboss · HP 430 · ATK 24",dp3+Vector2(24,146),Vector2(dw3-48,42),20)
+  overlay_label("Il Divoratore della Palude · Boss livello 5+\nHP 520 · ATK 34 · MAG 5 · DEF 18 · VEL 4 · Corazza -35% fisici\nDivoramento: inghiotte un eroe per 2 round (-12% HP max/round)",dp3+Vector2(24,132),Vector2(dw3-48,86),19)
   var bw3=(dw3-72)/2
   overlay_button("Continua",dp3+Vector2(24,dh3-104),Vector2(bw3,72),start_palude_combat,28)
   overlay_button("Indietro",dp3+Vector2(48+bw3,dh3-104),Vector2(bw3,72),func(): palude_confirm=false; show_continent_map(),28)
@@ -725,9 +806,9 @@ func show_village_interior():
  elif bld.id=="fabbro" and state.get("garron_met",false) and not state.get("garron_in_veyrath",false): show_garron_talk()
 func start_palude_combat():
  palude_confirm=false; combat_round=1; combat_context="palude"; boss_index=-1; combat_is_miniboss=true; reset_devil()
- state.fight_alt+=1; palude_music="fight1" if state.fight_alt%2==1 else "fight2"; play_music(palude_music)
- enemies=[{"name":"Mostro della Palude","hp":430,"maxhp":430,"atk":24,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"idle","defending":false,"flip":true}]
- log_lines=["Mostro della Palude: Attacco 24"]
+ palude_music="palude_boss"; play_music(palude_music)
+ enemies=[{"name":"Il Divoratore della Palude","hp":520,"maxhp":520,"atk":34,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"attack","flip":true}]
+ log_lines=["Il Divoratore della Palude · HP 520 · Corazza Naturale -35% danni fisici","Turno 1: Morso Devastante 34"]
  roll_dice(); show_combat()
 func confirm_return_veyrath():
  portal_confirm=false; state.expedition=false; save_game(); show_town()
