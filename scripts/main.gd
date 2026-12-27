@@ -133,7 +133,7 @@ const PACTS={
  "betrayal":{"name":"VIII · Patto del Tradimento","buff":"Se un eroe muore, gli altri due: +75% danni e +25% HP max fino a fine combattimento.","debuff":"HP massimi -15% a inizio di ogni combattimento.","desc":"Strategia del sacrificio."},
  "eclipse":{"name":"IX · Patto dell'Eclissi","buff":"Round pari: +35% danni degli eroi.","debuff":"Round dispari: -25% danni degli eroi.","desc":"Gestione dei round."},
  "apocalypse":{"name":"X · Patto dell'Apocalisse","buff":"+75% danni di tutti gli eroi.","debuff":"Danni dei nemici +50% e HP massimi nemici +25%.","desc":"Potenza estrema, pericolo estremo."}}
-var selected_pact=""; var betrayal_active=false; var betrayal_heroes=[]
+var selected_pact=""; var pact_offers=[]; var betrayal_active=false; var betrayal_heroes=[]
 var lodgings_filter="Tutti"; var lodgings_selected="julian"
 var relic_choices=[]; var relic_pending_continue=Callable(); var relic_replace_id=""
 var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
@@ -477,39 +477,58 @@ func talent_desc(id,b,t):
  return node[0]
 func show_talent_tree():
  screen="talents"; var id=lodgings_selected; var hero=HEROES[id]; var pr=hero_progress(id)
- begin_overlay("res://assets/backgrounds/talent_tree.jpg",.30); play_music("veyrath")
+ begin_overlay("",1.0); play_music("veyrath")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- var header=lodgings_panel(Vector2(12,10),Vector2(vs.x-24,104),lodgings_role_color(hero.role))
- lodgings_label("%s · ALBERO DELLE ABILITÀ"%hero.name.to_upper(),Vector2(28,16),Vector2(vs.x-230,42),30,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.88,.58))
- lodgings_label("Livello %d/50 · XP %d/%d · %s · Punti talento liberi %d (spesi %d/%d)"%[pr.level,pr.xp,xp_next(pr.level) if pr.level<50 else 0,evolution_text(id),talent_points_free(id),talent_points_spent(id),talent_points_total(id)],Vector2(30,60),Vector2(vs.x-230,48),18)
- overlay_button("← Alloggi",Vector2(vs.x-182,26),Vector2(156,58),show_heroes,23)
+ var bgc=ColorRect.new(); bgc.color=Color(.012,.016,.035,1); bgc.position=Vector2.ZERO; bgc.size=vs; bgc.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(bgc)
+ var glow=ColorRect.new(); glow.color=Color(.10,.06,.16,.55); glow.position=Vector2(0,0); glow.size=Vector2(vs.x,vs.y*.34); glow.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(glow)
+ var role_col=lodgings_role_color(hero.role)
+ lodgings_panel(Vector2(12,10),Vector2(vs.x-24,96),role_col)
+ lodgings_label("%s · ALBERO DELLE ABILITÀ"%hero.name.to_upper(),Vector2(28,16),Vector2(vs.x-220,40),29,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.88,.58))
+ lodgings_label("Lv %d/50 · XP %d/%d · %s · Punti liberi %d (spesi %d/%d)"%[pr.level,pr.xp,xp_next(pr.level) if pr.level<50 else 0,evolution_text(id),talent_points_free(id),talent_points_spent(id),talent_points_total(id)],Vector2(30,58),Vector2(vs.x-220,42),18)
+ overlay_button("← Alloggi",Vector2(vs.x-178,28),Vector2(152,56),show_heroes,23)
  var cap=TALENT_TREES[id].capstone
- lodgings_label("CAPSTONE Lv 50 · %s: %s %s"%[cap[0],cap[1],"ATTIVO" if pr.level>=50 else "(bloccato)"],Vector2(24,118),Vector2(vs.x-48,54),17,HORIZONTAL_ALIGNMENT_CENTER,Color(1,.80,.35) if pr.level>=50 else Color(.85,.85,.9))
- var top=178.0; var bottom=vs.y-(238.0 if not land else 196.0)
- var col_x=[.19,.50,.81]
+ var cap_panel=lodgings_panel(Vector2(12,114),Vector2(vs.x-24,52),Color(1,.78,.28) if pr.level>=50 else Color(.45,.40,.30))
+ lodgings_label("★ CAPSTONE Lv 50 · %s: %s %s"%[cap[0],cap[1],"· ATTIVO" if pr.level>=50 else "· bloccato"],Vector2(24,120),Vector2(vs.x-48,42),17,HORIZONTAL_ALIGNMENT_CENTER,Color(1,.82,.38) if pr.level>=50 else Color(.80,.80,.86))
+ var detail_h=196.0 if not land else 168.0
+ var tree_y=176.0; var tree_h=vs.y-tree_y-detail_h-16
+ var gap=10.0; var col_w=(vs.x-24-gap*2)/3.0
+ var branch_cols=[Color(1,.55,.30),Color(.40,.75,1),Color(.55,.95,.55)]
  for b in 3:
-  lodgings_label(TALENT_TREES[id].branches[b][0],Vector2(vs.x*col_x[b]-150,top-34),Vector2(300,32),19,HORIZONTAL_ALIGNMENT_CENTER,lodgings_role_color(hero.role))
+  var x=12+b*(col_w+gap)
+  lodgings_panel(Vector2(x,tree_y),Vector2(col_w,tree_h),branch_cols[b])
+  lodgings_label(TALENT_TREES[id].branches[b][0].to_upper(),Vector2(x+6,tree_y+8),Vector2(col_w-12,52),18 if land else 16,HORIZONTAL_ALIGNMENT_CENTER,branch_cols[b])
+  var nodes_y=tree_y+62; var nodes_h=tree_h-72; var node_gap=8.0; var node_h=(nodes_h-node_gap*4)/5.0
+  var line=ColorRect.new(); line.color=Color(branch_cols[b].r,branch_cols[b].g,branch_cols[b].b,.45); line.position=Vector2(x+col_w/2-2,nodes_y+node_h/2); line.size=Vector2(4,nodes_h-node_h); line.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(line)
   for t in 5:
-   var cy=bottom-(bottom-top)*float(t)/4.0; var cx=vs.x*col_x[b]
-   var owned=has_talent_node(id,b,t); var req=TALENT_LEVELS[t]
-   var can=not owned and pr.level>=req and talent_points_free(id)>0 and (t==0 or has_talent_node(id,b,t-1))
-   var sz=76.0 if not land else 64.0
-   var btn=overlay_button("✓" if owned else str(req),Vector2(cx-sz/2,cy-sz/2),Vector2(sz,sz),func(): talent_selected_branch=b; talent_selected_tier=t; play_sfx("click"); show_talent_tree(),26)
-   var col=Color(.45,.30,.05,.97) if owned else Color(.05,.28,.10,.95) if can else Color(.05,.05,.08,.92)
-   var st=gold_panel(col); st.set_corner_radius_all(int(sz/2))
-   if b==talent_selected_branch and t==talent_selected_tier: st.border_color=Color(1,.9,.4); st.set_border_width_all(5)
-   btn.add_theme_stylebox_override("normal",st); btn.tooltip_text=TALENT_TREES[id].branches[b][1][t][0]
+   var tier=4-t
+   var y=nodes_y+t*(node_h+node_gap)
+   var owned=has_talent_node(id,b,tier); var req=TALENT_LEVELS[tier]
+   var can=not owned and pr.level>=req and talent_points_free(id)>0 and (tier==0 or has_talent_node(id,b,tier-1))
+   var node=TALENT_TREES[id].branches[b][1][tier]
+   var mark="✓" if owned else "＋" if can else "🔒"
+   var btn=overlay_button("%s Lv %d
+%s"%[mark,req,node[0]],Vector2(x+8,y),Vector2(col_w-16,node_h),func(): talent_selected_branch=b; talent_selected_tier=tier; play_sfx("click"); show_talent_tree(),15 if land else 15)
+   btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+   var col=Color(.42,.28,.04,.98) if owned else Color(.04,.30,.11,.97) if can else Color(.045,.05,.085,.97)
+   var st=gold_panel(col); st.border_color=branch_cols[b] if can or owned else Color(.38,.38,.46)
+   if b==talent_selected_branch and tier==talent_selected_tier: st.border_color=Color(1,.92,.45); st.set_border_width_all(5)
+   btn.add_theme_stylebox_override("normal",st)
+   btn.add_theme_color_override("font_color",Color(1,.92,.65) if owned else Color(.75,1,.80) if can else Color(.78,.80,.88))
  var b=talent_selected_branch; var t=talent_selected_tier; var node=TALENT_TREES[id].branches[b][1][t]
  var owned=has_talent_node(id,b,t); var req=TALENT_LEVELS[t]
  var can=not owned and pr.level>=req and talent_points_free(id)>0 and (t==0 or has_talent_node(id,b,t-1))
  var can_remove=owned and (t==4 or not has_talent_node(id,b,t+1))
- var py=vs.y-(226.0 if not land else 184.0)
- lodgings_panel(Vector2(12,py),Vector2(vs.x-24,vs.y-py-12),Color(1,.78,.28) if owned else lodgings_role_color(hero.role))
- lodgings_label("%s · %s · richiede Lv %d%s"%[TALENT_TREES[id].branches[b][0],node[0],req," · SBLOCCATO" if owned else ""],Vector2(28,py+10),Vector2(vs.x-56,36),23,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
- lodgings_label(talent_desc(id,b,t)+(" Prerequisito: nodo precedente del ramo." if t>0 else ""),Vector2(28,py+50),Vector2(vs.x-56,62),19)
+ var py=vs.y-detail_h-4
+ lodgings_panel(Vector2(12,py),Vector2(vs.x-24,detail_h),Color(1,.78,.28) if owned else branch_cols[b])
+ lodgings_label("%s · %s · richiede Lv %d%s"%[TALENT_TREES[id].branches[b][0],node[0],req," · SBLOCCATO ✓" if owned else ""],Vector2(28,py+10),Vector2(vs.x-56,36),22,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
+ var why=""
+ if not owned and pr.level<req: why=" Livello insufficiente."
+ elif not owned and t>0 and not has_talent_node(id,b,t-1): why=" Prima sblocca il nodo precedente del ramo."
+ elif not owned and talent_points_free(id)<=0: why=" Nessun punto talento libero."
+ lodgings_label(talent_desc(id,b,t)+why,Vector2(28,py+50),Vector2(vs.x-56,54),19)
  var bw=minf(340,(vs.x-48)/2)
- var invest=overlay_button("Investi 1 punto" if can else "Non disponibile",Vector2(24,vs.y-72),Vector2(bw,56),func(): invest_talent(id,b,t),23); invest.disabled=not can
- var remove=overlay_button("Rimuovi (respec gratis)" if can_remove else "Rimuovi",Vector2(vs.x-24-bw,vs.y-72),Vector2(bw,56),func(): remove_talent(id,b,t),23); remove.disabled=not can_remove
+ var invest=overlay_button("Investi 1 punto" if can else "Non disponibile",Vector2(24,vs.y-68),Vector2(bw,54),func(): invest_talent(id,b,t),23); invest.disabled=not can
+ var remove=overlay_button("Rimuovi (respec gratis)" if can_remove else "Rimuovi",Vector2(vs.x-24-bw,vs.y-68),Vector2(bw,54),func(): remove_talent(id,b,t),23); remove.disabled=not can_remove
 func invest_talent(id,b,t):
  var pr=hero_progress(id)
  if has_talent_node(id,b,t) or pr.level<TALENT_LEVELS[t] or talent_points_free(id)<=0: return
@@ -1583,34 +1602,45 @@ func choose_hero(chosen):
  fade_to(func(): show_draft())
 func confirm_expedition():
  fade_to(func():
-  state.expedition=true; state.revives=0; state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0,"pact":""}; selected_pact=""; save_game(); show_pacts())
+  state.expedition=true; state.revives=0; state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0,"pact":""}; selected_pact=""; pact_offers=[]; save_game(); show_pacts())
 func show_pacts():
  screen="pact"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.82); play_music("portal"); var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ if pact_offers.size()!=3:
+  var all=PACTS.keys(); all.shuffle(); pact_offers=all.slice(0,3)
  overlay_label("😈 PATTI COL DIAVOLO",Vector2(0,8),Vector2(vs.x,50),38 if land else 36)
- overlay_label("Scegli esattamente 1 dei 10 patti. È obbligatorio, dura tutta la spedizione e non occupa slot reliquia.",Vector2(20,58),Vector2(vs.x-40,42),20 if land else 19)
- var cols=5 if land else 2; var rows=2 if land else 5
- var gap=10.0; var grid_y=104.0; var grid_h=vs.y-grid_y-92.0
- var cw=(vs.x-32-gap*(cols-1))/cols; var ch=(grid_h-gap*(rows-1))/rows
- var ids=PACTS.keys()
- for i in ids.size():
-  var id=ids[i]; var col=i%cols; var row=i/cols
-  var x=16+col*(cw+gap); var y=grid_y+row*(ch+gap); var sel=selected_pact==id
+ overlay_label("Il Diavolo ti offre 3 patti casuali: scegline esattamente 1. Dura tutta la spedizione, non occupa slot reliquia.",Vector2(20,58),Vector2(vs.x-40,46),20 if land else 19)
+ var gap=12.0; var grid_y=108.0; var grid_h=vs.y-grid_y-92.0
+ var cw=(vs.x-32-gap*2)/3.0 if land else vs.x-32
+ var ch=grid_h if land else (grid_h-gap*2)/3.0
+ for i in pact_offers.size():
+  var id=pact_offers[i]
+  var x=16+i*(cw+gap) if land else 16
+  var y=grid_y if land else grid_y+i*(ch+gap)
+  var sel=selected_pact==id
   var panel=Panel.new(); panel.position=Vector2(x,y); panel.size=Vector2(cw,ch); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  var ps=gold_panel(Color(.16,.03,.05,.98) if sel else Color(.07,.02,.04,.96)); ps.border_color=Color(1,.18,.18,1) if sel else Color(.55,.10,.12,.95); ps.set_border_width_all(5 if sel else 3); panel.add_theme_stylebox_override("panel",ps); overlay.add_child(panel)
+  var ps=gold_panel(Color(.18,.03,.05,.98) if sel else Color(.07,.02,.04,.96)); ps.border_color=Color(1,.18,.18,1) if sel else Color(.55,.10,.12,.95); ps.set_border_width_all(5 if sel else 3); panel.add_theme_stylebox_override("panel",ps); overlay.add_child(panel)
   var icon=TextureRect.new(); var ipath="res://assets/pacts/%s.png"%id
   if ResourceLoader.exists(ipath): icon.texture=load(ipath)
   icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  var ih=minf(ch*.28,cw*.42); icon.position=Vector2(x+(cw-ih)/2,y+6); icon.size=Vector2(ih,ih); overlay.add_child(icon)
-  var name_l=overlay_label(("✓ " if sel else "")+PACTS[id].name,Vector2(x+6,y+ih+4),Vector2(cw-12,40),19 if land else 18)
+  var ih=minf(ch*.30,cw*.48) if land else minf(ch*.62,150)
+  var ix=x+(cw-ih)/2 if land else x+14
+  var iy=y+10 if land else y+(ch-ih)/2
+  icon.position=Vector2(ix,iy); icon.size=Vector2(ih,ih); overlay.add_child(icon)
+  var tx=x+8 if land else x+ih+26
+  var tw=cw-16 if land else cw-ih-40
+  var ty=y+ih+14 if land else y+12
+  var name_l=overlay_label(("✓ " if sel else "")+PACTS[id].name,Vector2(tx,ty),Vector2(tw,52),21 if land else 22)
   name_l.add_theme_color_override("font_color",Color(1,.82,.55))
-  var buff_l=overlay_label("BUFF: "+PACTS[id].buff,Vector2(x+8,y+ih+42),Vector2(cw-16,(ch-ih-46)*.52),16 if land else 15)
+  var desc_l=overlay_label(PACTS[id].desc,Vector2(tx,ty+52),Vector2(tw,34),16)
+  desc_l.add_theme_color_override("font_color",Color(.85,.85,.90))
+  var buff_l=overlay_label("BUFF: "+PACTS[id].buff,Vector2(tx,ty+88),Vector2(tw,(ch-(ty-y)-96)*.52),18)
   buff_l.add_theme_color_override("font_color",Color(.45,1,.55)); buff_l.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-  var deb_l=overlay_label("DEBUFF: "+PACTS[id].debuff,Vector2(x+8,y+ih+42+(ch-ih-46)*.52),Vector2(cw-16,(ch-ih-46)*.48),16 if land else 15)
+  var deb_l=overlay_label("DEBUFF: "+PACTS[id].debuff,Vector2(tx,ty+88+(ch-(ty-y)-96)*.52),Vector2(tw,(ch-(ty-y)-96)*.48),18)
   deb_l.add_theme_color_override("font_color",Color(1,.38,.38)); deb_l.vertical_alignment=VERTICAL_ALIGNMENT_TOP
   var b=Button.new(); b.position=Vector2(x,y); b.size=Vector2(cw,ch); b.tooltip_text=PACTS[id].name+" — "+PACTS[id].desc
   b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); b.add_theme_stylebox_override("hover",panel_style(Color(1,.15,.15,.14))); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.15,.15,.28))); b.add_theme_stylebox_override("focus",panel_style(Color(1,.5,.2,.22)))
   b.pressed.connect(func(): selected_pact=id; play_sfx("click"); show_pacts()); overlay.add_child(b)
- var confirm=overlay_button("Firma il patto selezionato" if selected_pact!="" else "Seleziona un patto per continuare",Vector2(vs.x/2-minf(300,vs.x*.42),vs.y-80),Vector2(minf(600,vs.x*.84),64),confirm_pact,25)
+ var confirm=overlay_button("Firma il patto selezionato" if selected_pact!="" else "Seleziona uno dei 3 patti",Vector2(vs.x/2-minf(300,vs.x*.42),vs.y-80),Vector2(minf(600,vs.x*.84),64),confirm_pact,25)
  confirm.disabled=selected_pact==""
 func confirm_pact():
  if not PACTS.has(selected_pact): return
@@ -1622,7 +1652,7 @@ func confirm_pact():
  overlay_label(pact_name(),Vector2(24,vs.y*.18+isz+76),Vector2(vs.x-48,110),22)
  var tw=create_tween(); tw.tween_interval(1.0); tw.tween_callback(proceed_after_pact)
 func proceed_after_pact():
- selected_pact=""
+ selected_pact=""; pact_offers=[]
  fade_to(func():
   if combat_context=="world" or state.floor<=0: combat_context="world"; current_location="outpost"; selected_location="outpost"; marker_pos=loc_by_id("outpost").pos; discover_around("outpost"); show_continent_map()
   else: state.floor=max(1,state.floor); show_dungeon())
