@@ -22,18 +22,118 @@ var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
 var veyrath_index=0; var veyrath_pos=0.0 # ripresa da dove la playlist hub era stata interrotta
 const RELICS={
- "vampiric_crown":{"name":"Corona Vampirica","desc":"Quando un nemico muore, il party cura 5% HP max."},
- "broken_hourglass":{"name":"Clessidra Rotta","desc":"Ogni 3° round: +20% danni degli eroi."},
- "greedy_goblet":{"name":"Calice Avido","desc":"+50% oro non assicurato · cure ricevute -20%."},
- "arcane_battery":{"name":"Batteria Arcana","desc":"Con un Tris: ulteriori +10% danni (totale Tris +20%, Tris di 6 +25%)."},
- "glass_heart":{"name":"Cuore di Vetro","desc":"+25% danni degli eroi · danni subiti +15%."},
- "blood_contract":{"name":"Contratto di Sangue","desc":"+20% danni degli eroi · a inizio combattimento party -5% HP max (minimo 1 HP)."},
- "cursed_dice":{"name":"Dadi Maledetti","desc":"Dado 6: +25% danni · dado Salta: quell'eroe perde 5 HP (minimo 1)."},
- "golden_bone":{"name":"Osso Dorato","desc":"+50% Schegge non assicurate (arrotondate per eccesso)."},
- "mushroom_shrine":{"name":"Santuario Fungino","desc":"Cure ricevute +30%."},
- "iron_key":{"name":"Chiave di Ferro","desc":"Danni subiti dal party -15%."},
- "poison_vial":{"name":"Fiala Velenosa","desc":"A inizio combattimento tutti i nemici sono avvelenati 2 round (-3% HP max/round)."},
- "cathedral_bell":{"name":"Campana della Cattedrale","desc":"Danni dei nemici -10%."}}
+ "vampiric_crown":{"name":"Corona Vampirica","icon":"👑","desc":"Quando un nemico muore, il party cura 5% HP max."},
+ "broken_hourglass":{"name":"Clessidra Rotta","icon":"⏳","desc":"Ogni 3° round: +20% danni degli eroi."},
+ "greedy_goblet":{"name":"Calice Avido","icon":"🏆","desc":"+50% oro non assicurato · cure ricevute -20%."},
+ "arcane_battery":{"name":"Batteria Arcana","icon":"🔋","desc":"Con un Tris: ulteriori +10% danni (totale Tris +20%, Tris di 6 +25%)."},
+ "glass_heart":{"name":"Cuore di Vetro","icon":"💔","desc":"+25% danni degli eroi · danni subiti +15%."},
+ "blood_contract":{"name":"Contratto di Sangue","icon":"📜","desc":"+20% danni degli eroi · a inizio combattimento party -5% HP max (minimo 1 HP)."},
+ "cursed_dice":{"name":"Dadi Maledetti","icon":"🎲","desc":"Dado 6: +25% danni · dado Salta: quell'eroe perde 5 HP (minimo 1)."},
+ "golden_bone":{"name":"Osso Dorato","icon":"🦴","desc":"+50% Schegge non assicurate (arrotondate per eccesso)."},
+ "mushroom_shrine":{"name":"Santuario Fungino","icon":"🍄","desc":"Cure ricevute +30%."},
+ "iron_key":{"name":"Chiave di Ferro","icon":"🗝️","desc":"Danni subiti dal party -15%."},
+ "poison_vial":{"name":"Fiala Velenosa","icon":"🧪","desc":"A inizio combattimento tutti i nemici sono avvelenati 2 round (-3% HP max/round)."},
+ "cathedral_bell":{"name":"Campana della Cattedrale","icon":"🔔","desc":"Danni dei nemici -10%."},
+ "crimson_dagger":{"name":"Pugnale Cremisi","icon":"🗡️","desc":"+10% danni contro nemici sotto il 50% HP."},
+ "eternal_ember":{"name":"Brace Eterna","icon":"🔥","desc":"Ogni attacco applica Brace 2 round: nemico -3% HP max a round."},
+ "broken_sword":{"name":"Spada Spezzata","icon":"⚔️","desc":"+15% danni degli eroi · cure ricevute -10%."},
+ "skull":{"name":"Teschio","icon":"💀","desc":"+20% danni contro i boss (Palude inclusa, elite esclusi)."},
+ "fang":{"name":"Zanna","icon":"🦷","desc":"+15% danni contro nemici a HP pieni."},
+ "volcano":{"name":"Vulcano","icon":"🌋","desc":"Ogni 4° round: +40% danni degli eroi."},
+ "axe":{"name":"Ascia","icon":"🪓","desc":"+10% danni degli attacchi numerici."},
+ "crimson_eye":{"name":"Occhio Cremisi","icon":"👁️","desc":"Dado 6 (colpo critico): +15% danni."},
+ "spider":{"name":"Ragno","icon":"🕷️","desc":"Ogni 3° attacco degli eroi in spedizione: +25% danni."},
+ "black_feather":{"name":"Piuma Nera","icon":"🪶","desc":"Se tutti gli eroi vivi sono sotto il 50% HP: +20% danni."},
+ "serpent":{"name":"Serpente","icon":"🐍","desc":"+10% danni per ogni nemico avvelenato vivo."},
+ "comet":{"name":"Cometa","icon":"☄️","desc":"Primo attacco degli eroi in ogni combattimento: +50% danni."},
+ "ancient_shield":{"name":"Scudo Antico","icon":"🛡️","desc":"Danni subiti dal party -10%."},
+ "runestone":{"name":"Pietra Runica","icon":"🪨","desc":"+15% HP massimi degli eroi durante la spedizione."},
+ "shell":{"name":"Conchiglia","icon":"🐚","desc":"Primo round di combattimento: danni subiti -20%."},
+ "frost_crystal":{"name":"Cristallo di Gelo","icon":"❄️","desc":"Primo attacco nemico di ogni combattimento: -30% danni."},
+ "amulet":{"name":"Amuleto","icon":"🧿","desc":"Una volta per combattimento, un eroe sopravvive a un colpo letale con 1 HP."},
+ "candle":{"name":"Candela","icon":"🕯️","desc":"Ogni 3 round di combattimento: party cura 3% HP max."},
+ "mirror":{"name":"Specchio","icon":"🪞","desc":"Riflette il 10% dei danni subiti all'attaccante."},
+ "talisman":{"name":"Talismano","icon":"📿","desc":"Danni da effetti negativi -20% · 20% probabilità di evitare Divoramento."},
+ "horn":{"name":"Corno","icon":"📯","desc":"+10% HP massimi degli eroi · danni degli eroi -5%."},
+ "root":{"name":"Radice","icon":"🌱","desc":"Cure ricevute +15%."},
+ "wing":{"name":"Ala","icon":"🪽","desc":"15% probabilità di schivare gli attacchi nemici."},
+ "wall":{"name":"Muro","icon":"🧱","desc":"Eroe sotto il 30% HP: danni subiti -25%."},
+ "aim":{"name":"Mira","icon":"🎯","desc":"Dado 5: +15% danni."},
+ "loaded_die":{"name":"Dado Truccato","icon":"🎲","desc":"Una volta per combattimento: seleziona un dado e ritiralo con il pulsante Ritira."},
+ "oracle_sphere":{"name":"Sfera dell'Oracolo","icon":"🔮","desc":"Le facce Salta diventano 1: attacco debole con +10% danni."},
+ "spiral":{"name":"Spirale","icon":"🌀","desc":"Ogni Tris in spedizione aumenta il bonus del prossimo Tris di +10% cumulativo."},
+ "fortune":{"name":"Fortuna","icon":"🍀","desc":"Ogni dado tirato ha 10% probabilità di diventare 6."},
+ "balance":{"name":"Equilibrio","icon":"⚖️","desc":"Eroe con dado numerico pari assegnato: danni subiti -10% quel round."},
+ "joker":{"name":"Jolly","icon":"🃏","desc":"Il dado numerico più basso tirato viene trattato come 3 se è inferiore."},
+ "cube":{"name":"Cubo","icon":"🧊","desc":"+5% danni per ogni risultato diverso tra i dadi assegnati."},
+ "royal_die":{"name":"Dado Reale","icon":"👑","desc":"Tris di 6: ulteriori +25% danni."},
+ "golden_pouch":{"name":"Borsa Dorata","icon":"👝","desc":"+25% oro dai combattimenti."},
+ "diamond":{"name":"Diamante","icon":"💎","desc":"+25% Schegge dai boss."},
+ "amphora":{"name":"Anfora","icon":"🏺","desc":"20% probabilità a fine combattimento: ricompensa extra +30 oro · +2 Schegge."},
+ "ancient_coin":{"name":"Moneta Antica","icon":"🪙","desc":"Ogni 100 oro raccolto in spedizione: +2% danni, massimo +10%."},
+ "treasure_chest":{"name":"Scrigno del Tesoro","icon":"🧰","desc":"Ricompense degli elite +20% oro e Schegge."},
+ "compass":{"name":"Bussola","icon":"🧭","desc":"+15% probabilità di eventi speciali durante i viaggi."},
+ "debt":{"name":"Debito","icon":"💸","desc":"Subito +200 oro non assicurato · a fine spedizione perdi 10% dell'oro non assicurato."},
+ "spiderweb":{"name":"Ragnatela","icon":"🕸️","desc":"I nemici iniziano il combattimento con -10% HP."},
+ "bat":{"name":"Pipistrello","icon":"🦇","desc":"+20% danni negli incontri al buio: Caverna, Palude e Castello."},
+ "black_ice":{"name":"Ghiaccio Nero","icon":"🧊","desc":"Nemici avvelenati: danni inflitti -15%."},
+ "rib_cage":{"name":"Gabbia Toracica","icon":"🦴","desc":"Quando un eroe muore, gli eroi sopravvissuti curano 20% HP max."},
+ "gravestone":{"name":"Lapide","icon":"🪦","desc":"+20% danni per ogni eroe morto in questa spedizione."},
+ "broken_clock":{"name":"Orologio Rotto","icon":"🕰️","desc":"I nemici saltano il primo round di combattimento."},
+ "dragon_blood":{"name":"Sangue di Drago","icon":"🩸","desc":"Eroe sotto il 25% HP: +30% danni."},
+ "eclipse":{"name":"Eclissi","icon":"🌑","desc":"+20% danni degli eroi · nemici +10% HP massimi."},
+ "berserkers_blood":{"name":"Berserker's Blood","icon":"🩸","rarity":"epic","desc":"Eroe sotto il 40% HP: +20% danni."},
+ "executioners_blade":{"name":"Executioner's Blade","icon":"🪓","rarity":"epic","desc":"+25% danni contro nemici sotto il 25% HP."},
+ "infernal_mark":{"name":"Infernal Mark","icon":"🔥","rarity":"epic","desc":"Nemici avvelenati subiscono +20% danni da tutti gli attacchi."},
+ "crimson_fury":{"name":"Crimson Fury","icon":"🔴","rarity":"epic","desc":"Ogni nemico ucciso: +5% danni del party fino a fine combattimento, cumulativo."},
+ "predators_claw":{"name":"Predator's Claw","icon":"🐾","rarity":"epic","desc":"Primi 2 round di ogni combattimento: +20% danni."},
+ "martyrs_armor":{"name":"Martyr's Armor","icon":"🛡️","rarity":"epic","desc":"+25% HP massimi · danni degli eroi -10%."},
+ "phoenix_tear":{"name":"Phoenix Tear","icon":"🔥","rarity":"epic","desc":"Una volta per combattimento, quando un eroe scende sotto il 20% HP cura 15% HP max."},
+ "regenerative_blood":{"name":"Regenerative Blood","icon":"🩸","rarity":"epic","desc":"Ogni round: party cura 1% HP max."},
+ "spectral_veil":{"name":"Spectral Veil","icon":"👻","rarity":"epic","desc":"Secondo round di ogni combattimento: danni subiti -25%."},
+ "pact_of_resilience":{"name":"Pact of Resilience","icon":"✊","rarity":"epic","desc":"Quando il party subisce danni, il prossimo attacco +5% danni, cumulativo fino a +25%."},
+ "fates_die":{"name":"Fate's Die","icon":"🎲","rarity":"epic","desc":"Ogni risultato 6 aumenta del 10% i danni del prossimo dado assegnato."},
+ "trinity":{"name":"Trinity","icon":"🔱","rarity":"epic","desc":"Tris: ulteriori +25% danni."},
+ "cursed_die_epic":{"name":"Cursed Die","icon":"🎲","rarity":"epic","desc":"Risultati 1, 2 e 3: +20% danni. Risultati 4, 5 e 6: nessun bonus da questa reliquia."},
+ "six_faces":{"name":"Six Faces","icon":"🎲","rarity":"epic","desc":"Eroe con dado 6 assegnato: cura 2% HP max."},
+ "gamblers_hand":{"name":"Gambler's Hand","icon":"🃏","rarity":"epic","desc":"Tutti e tre gli eroi con lo stesso risultato: +20% danni del party."},
+ "pillagers_crown":{"name":"Pillager's Crown","icon":"👑","rarity":"epic","desc":"+100% oro dagli incontri elite."},
+ "crystal_heart":{"name":"Crystal Heart","icon":"💎","rarity":"epic","desc":"Cure +50% · HP massimi -15%."},
+ "toxic_mist":{"name":"Toxic Mist","icon":"☠️","rarity":"epic","desc":"Nemici iniziano avvelenati: -5% HP max per round."},
+ "seal_of_greed":{"name":"Seal of Greed","icon":"🔏","rarity":"epic","desc":"+50% Schegge · oro -20%."},
+ "eye_of_the_abyss":{"name":"Eye of the Abyss","icon":"👁️","rarity":"epic","desc":"Quando un nemico muore, gli altri subiscono danni pari al 5% dei loro HP max."},
+ "dragons_heart":{"name":"Dragon's Heart","icon":"🐉","rarity":"legendary","desc":"+40% danni · +20% HP massimi."},
+ "tyrants_crown":{"name":"Tyrant's Crown","icon":"👑","rarity":"legendary","desc":"+35% danni · danni subiti +20%."},
+ "black_sun":{"name":"Black Sun","icon":"🌑","rarity":"legendary","desc":"Ogni round: +5% danni del party, cumulativo fino a +30%."},
+ "apocalypse_blade":{"name":"Apocalypse Blade","icon":"⚔️","rarity":"legendary","desc":"+50% danni contro i boss · +20% contro gli altri nemici."},
+ "soul_devourer":{"name":"Soul Devourer","icon":"👻","rarity":"legendary","desc":"Quando un nemico muore, l'eroe che lo ha ucciso cura 10% HP max."},
+ "immortal_heart":{"name":"Immortal Heart","icon":"💖","rarity":"legendary","desc":"Una volta per eroe per combattimento: invece di morire, resta al 25% HP max."},
+ "fortress_of_the_gods":{"name":"Fortress of the Gods","icon":"🏰","rarity":"legendary","desc":"Danni subiti -25%."},
+ "tear_of_eternity":{"name":"Tear of Eternity","icon":"💧","rarity":"legendary","desc":"Quando un eroe viene curato, il 25% della cura va anche agli altri due eroi."},
+ "chains_of_hell":{"name":"Chains of Hell","icon":"⛓️","rarity":"legendary","desc":"I nemici iniziano il combattimento con danni -20%."},
+ "phoenix_blessing":{"name":"Phoenix Blessing","icon":"🔥","rarity":"legendary","desc":"A fine di ogni combattimento: party cura 20% HP max."},
+ "primordial_die":{"name":"Primordial Die","icon":"🎲","rarity":"legendary","desc":"I risultati 6 contano doppi per i bonus legati ai dadi, senza creare dadi extra né cambiare il risultato."},
+ "divine_tris":{"name":"Divine Tris","icon":"✨","rarity":"legendary","desc":"Ogni Tris: +5% danni del party per il resto della spedizione, massimo +25%."},
+ "kings_die":{"name":"The King's Die","icon":"👑","rarity":"legendary","desc":"Una volta per combattimento: trasforma un dado selezionato in 6."},
+ "paradox":{"name":"Paradox","icon":"🌀","rarity":"legendary","desc":"Tre dadi assegnati con tre risultati diversi: +30% danni del party."},
+ "unavoidable_fate":{"name":"Unavoidable Fate","icon":"☠️","rarity":"legendary","desc":"Tre 6 assegnati: vittoria immediata contro nemici normali ed elite. Mai contro i boss."},
+ "pact_with_death":{"name":"Pact with Death","icon":"💀","rarity":"legendary","desc":"+60% danni · gli eroi iniziano ogni combattimento al 50% HP max."},
+ "world_devourer":{"name":"World Devourer","icon":"🌍","rarity":"legendary","desc":"I nemici iniziano il combattimento con -25% HP massimi."},
+ "blood_of_the_ancient_god":{"name":"Blood of the Ancient God","icon":"🩸","rarity":"legendary","desc":"Ogni round gli eroi perdono 3% HP max · danni del party +10% per round, massimo +50%."},
+ "reality_fracture":{"name":"Reality Fracture","icon":"🪞","rarity":"legendary","desc":"Ogni combattimento inizia con un Tris già assegnato al party, senza dadi extra."},
+ "last_wish":{"name":"The Last Wish","icon":"🌠","rarity":"legendary","desc":"Quando un eroe muore, gli altri due ottengono +50% danni e subiscono +30% danni fino a fine combattimento."}}
+const PACTS={
+ "carnage":{"name":"I · Patto della Carneficina","buff":"+40% danni di tutti gli eroi.","debuff":"Cure ricevute -50%.","desc":"Build aggressiva glass-cannon."},
+ "immortal":{"name":"II · Patto dell'Immortale","buff":"+50% HP massimi di tutti gli eroi.","debuff":"Danni degli eroi -25%.","desc":"Difesa e sopravvivenza."},
+ "gambler":{"name":"III · Patto del Giocatore","buff":"Dado 6: +50% danni aggiuntivi.","debuff":"Dadi 1, 2 e 3: -25% danni.","desc":"Dadi ad alto rischio."},
+ "blood":{"name":"IV · Patto del Sangue","buff":"Sotto il 50% HP: +60% danni.","debuff":"Ogni combattimento inizia al massimo al 70% HP max.","desc":"Berserker a HP bassi."},
+ "devourer":{"name":"V · Patto del Divoratore","buff":"Nemici: -30% HP massimi a inizio combattimento.","debuff":"Danni dei nemici +25%.","desc":"Eliminazione rapida, alto rischio."},
+ "miser":{"name":"VI · Patto dell'Avaro","buff":"Oro e Schegge della spedizione +100%.","debuff":"Cure ricevute -40%.","desc":"Economia e farming."},
+ "chaos":{"name":"VII · Patto del Caos","buff":"Tris: ulteriori +50% danni.","debuff":"Senza Tris: danni del party -20%.","desc":"Tris o niente."},
+ "betrayal":{"name":"VIII · Patto del Tradimento","buff":"Se un eroe muore, gli altri due: +75% danni e +25% HP max fino a fine combattimento.","debuff":"HP massimi -15% a inizio di ogni combattimento.","desc":"Strategia del sacrificio."},
+ "eclipse":{"name":"IX · Patto dell'Eclissi","buff":"Round pari: +35% danni degli eroi.","debuff":"Round dispari: -25% danni degli eroi.","desc":"Gestione dei round."},
+ "apocalypse":{"name":"X · Patto dell'Apocalisse","buff":"+75% danni di tutti gli eroi.","debuff":"Danni dei nemici +50% e HP massimi nemici +25%.","desc":"Potenza estrema, pericolo estremo."}}
+var selected_pact=""; var betrayal_active=false; var betrayal_heroes=[]
 var relic_choices=[]; var relic_pending_continue=Callable(); var relic_replace_id=""
 var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
@@ -52,7 +152,7 @@ const PATHS=[
  ["ruins","fortress","open"],["hollowwood","fortress","open"],["ruins","mine","open"],["hollowwood","temple","open"],
  ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
 var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(520,1085); var travel_route=[]; var travel_index=0; var travel_event_done=false
-var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var devour_used=false; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_continue=Callable()
+var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var devour_used=false; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_continue=Callable(); var combat_first_attack_used=false; var combat_frost_used=false; var combat_amulet_used=false; var combat_loaded_used=0; var combat_phoenix_used=false; var last_debt_paid=0; var combat_kills=0; var resilience_stacks=0; var phoenix_tear_used={}; var immortal_used={}; var kings_used=false; var fate_bonus=0.0; var last_wish_active=false; var reality_pending=false
 func _ready():
  randomize(); bg=TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(bg)
  shade=ColorRect.new(); shade.color=Color(0,0,0,.45); shade.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shade)
@@ -74,6 +174,7 @@ func _on_resize():
  elif screen=="castle_event": show_castle_event()
  elif screen=="portal": show_portal()
  elif screen in ["draft","draft_confirm"]: show_draft(false)
+ elif screen=="pact": show_pacts()
  elif screen=="relic":
   if relic_replace_id!="": show_relic_replace()
   else: show_relic_choice()
@@ -217,11 +318,22 @@ func play_pending_fx():
   nt.tween_property(l,"modulate:a",0.0,.3); nt.tween_callback(l.queue_free)
 func expedition_state():
  if not state.has("expedition_state") or not state.expedition_state is Dictionary: state["expedition_state"]={"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}
- for k in ["relics"]: if not state.expedition_state.has(k): state.expedition_state[k]=[]
- for k in ["unsecured_gold","unsecured_shards"]: if not state.expedition_state.has(k): state.expedition_state[k]=0
+ for k in ["relics","hero_deaths"]: if not state.expedition_state.has(k): state.expedition_state[k]=[]
+ state.expedition_state.relics=state.expedition_state.relics.filter(func(id): return RELICS.has(id))
+ for k in ["unsecured_gold","unsecured_shards","attack_count","tris_count","gold_collected","debt_count","phoenix_used","divine_tris_bonus"]: if not state.expedition_state.has(k): state.expedition_state[k]=0
  if not state.expedition_state.has("active"): state.expedition_state["active"]=state.get("expedition",false)
+ if not PACTS.has(state.expedition_state.get("pact","")): state.expedition_state["pact"]=""
  return state.expedition_state
 func has_relic(id): return expedition_state().relics.has(id)
+func has_pact(id): return expedition_state().get("pact","")==id
+func pact_name(): return "Patto: "+PACTS[expedition_state().pact].name if PACTS.has(expedition_state().get("pact","")) else "Patto: nessuno"
+func pact_text(): return "Patto: "+PACTS[expedition_state().pact].name+" ("+PACTS[expedition_state().pact].buff+" / "+PACTS[expedition_state().pact].debuff+")" if PACTS.has(expedition_state().get("pact","")) else "Patto: nessuno"
+func has_tris():
+ var counts={}
+ for hi in assigned.keys():
+  var f=dice[assigned[hi]]; counts[f]=counts.get(f,0)+1
+  if counts[f]>=3: return true
+ return false
 func relic_text():
  var r=expedition_state().relics
  if r.is_empty(): return "Reliquie 0/3: nessuna"
@@ -229,63 +341,276 @@ func relic_text():
  for id in r: names.append(RELICS[id].name)
  return "Reliquie %d/3: %s"%[r.size(),", ".join(names)]
 func loot_text(): return "Non assicurato: %d oro · %d Schegge (estratto al Portale)"%[expedition_state().unsecured_gold,expedition_state().unsecured_shards]
-func add_loot(gold,shards):
+func add_loot(gold,shards,combat=false,boss=false,elite=false):
  if has_relic("greedy_goblet"): gold=int(ceil(gold*1.5))
+ if has_pact("miser"): gold*=2; shards*=2
+ if combat and has_relic("golden_pouch"): gold=int(ceil(gold*1.25))
+ if elite and has_relic("pillagers_crown"): gold*=2
+ if has_relic("seal_of_greed"): gold=int(ceil(gold*.8)); shards=int(ceil(shards*1.5))
+ if elite and has_relic("treasure_chest"): gold=int(ceil(gold*1.2)); shards=int(ceil(shards*1.2))
  if has_relic("golden_bone"): shards=int(ceil(shards*1.5))
+ if boss and has_relic("diamond"): shards=int(ceil(shards*1.25))
  if state.get("expedition",false) or expedition_state().active:
-  expedition_state().unsecured_gold+=gold; expedition_state().unsecured_shards+=shards
+  expedition_state().unsecured_gold+=gold; expedition_state().unsecured_shards+=shards; expedition_state().gold_collected+=gold
  else: state.gold+=gold; state.shards+=shards
  return [gold,shards]
 func spend_gold(amount):
  var es=expedition_state(); var total=state.gold+es.unsecured_gold
  if total<amount: return false
  var from_unsecured=min(amount,es.unsecured_gold); es.unsecured_gold-=from_unsecured; state.gold-=amount-from_unsecured; return true
+func sync_relic_maxhp(remove_all=false):
+ var pct=0.0
+ if not remove_all:
+  if has_relic("runestone"): pct+=.15
+  if has_relic("horn"): pct+=.10
+  if has_relic("martyrs_armor"): pct+=.25
+  if has_relic("crystal_heart"): pct-=.15
+  if has_relic("dragons_heart"): pct+=.20
+  if has_pact("immortal"): pct+=.50
+  if has_pact("betrayal"): pct-=.15
+  if betrayal_active: pct+=.25
+ for h in party:
+  var desired=int(round(HEROES[h.id].hp*pct)); var applied=int(h.get("relic_maxhp_bonus",0)); var delta=desired-applied
+  if delta!=0:
+   h.maxhp=max(1,h.maxhp+delta)
+   if delta>0: h.hp+=delta
+   else: h.hp=min(h.hp,h.maxhp)
+   h["relic_maxhp_bonus"]=desired
+func apply_debt():
+ var es=expedition_state(); last_debt_paid=0
+ for i in int(es.get("debt_count",0)):
+  var paid=int(es.unsecured_gold*.10); es.unsecured_gold-=paid; last_debt_paid+=paid
+ es["debt_count"]=0
+ return last_debt_paid
 func extract_loot():
- var es=expedition_state(); var g=es.unsecured_gold; var sh=es.unsecured_shards
- state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["castle"]={}; es.active=false; state.expedition=false
+ var es=expedition_state(); apply_debt(); sync_relic_maxhp(true); var g=es.unsecured_gold; var sh=es.unsecured_shards
+ state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es.active=false; state.expedition=false; betrayal_active=false; betrayal_heroes=[]
  return [g,sh]
-func heal_mult(): return (0.8 if has_relic("greedy_goblet") else 1.0)*(1.3 if has_relic("mushroom_shrine") else 1.0)
-func hero_damage_mult(face):
+func heal_mult():
  var m=1.0
+ if has_relic("greedy_goblet"): m*=.8
+ if has_relic("mushroom_shrine"): m*=1.3
+ if has_relic("broken_sword"): m*=.9
+ if has_relic("root"): m*=1.15
+ if has_relic("crystal_heart"): m*=1.5
+ if has_pact("carnage"): m*=.50
+ if has_pact("miser"): m*=.60
+ return m
+func is_boss_combat(): return boss_index>=0 or combat_context=="palude"
+func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
+ var m=action_mult
  if has_relic("glass_heart"): m+=.25
  if has_relic("blood_contract"): m+=.20
  if has_relic("broken_hourglass") and combat_round%3==0: m+=.20
- if has_relic("arcane_battery") and tris_info()[1]!="": m+=.10
  if has_relic("cursed_dice") and face=="6": m+=.25
+ if has_relic("broken_sword"): m+=.15
+ if has_relic("axe"): m+=.10
+ if has_relic("crimson_eye") and face=="6": m+=.15
+ if has_relic("volcano") and combat_round%4==0: m+=.40
+ if has_relic("aim") and face=="5": m+=.15
+ if has_relic("oracle_sphere") and face=="1": m+=.10
+ if has_relic("horn"): m-=.05
+ if has_relic("eclipse"): m+=.20
+ if has_relic("ancient_coin"): m+=min(.10,int(expedition_state().gold_collected/100)*.02)
+ if has_relic("gravestone"): m+=expedition_state().hero_deaths.size()*.20
+ if has_relic("cube"):
+  var distinct={}
+  for k in assigned.keys(): distinct[dice[assigned[k]]]=true
+  m+=distinct.size()*.05
+ if has_relic("black_feather"):
+  var living=party.filter(func(h): return h.hp>0)
+  if living.size()>0 and living.all(func(h): return h.hp<h.maxhp*.5): m+=.20
+ if has_relic("serpent"): m+=alive_enemies().filter(func(e): return e.status.get("poison",0)>0).size()*.10
+ if has_relic("bat") and combat_context in ["cave","palude","castle"]: m+=.20
+ if hi>=0 and hi<party.size() and has_relic("dragon_blood") and party[hi].hp<party[hi].maxhp*.25: m+=.30
+ if hi>=0 and hi<party.size() and has_relic("berserkers_blood") and party[hi].hp<party[hi].maxhp*.4: m+=.20
+ if has_relic("crimson_fury"): m+=combat_kills*.05
+ if has_relic("predators_claw") and combat_round<=2: m+=.20
+ if has_relic("martyrs_armor"): m-=.10
+ if has_relic("pact_of_resilience"): m+=min(.25,resilience_stacks*.05)
+ if has_relic("cursed_die_epic") and face in ["1","2","3"]: m+=.20
+ if has_relic("dragons_heart"): m+=.40
+ if has_relic("tyrants_crown"): m+=.35
+ if has_relic("black_sun"): m+=min(.30,(combat_round-1)*.05)
+ if has_relic("apocalypse_blade"): m+=.50 if is_boss_combat() else .20
+ if has_relic("divine_tris"): m+=expedition_state().divine_tris_bonus/100.0
+ if has_relic("pact_with_death"): m+=.60
+ if has_relic("blood_of_the_ancient_god"): m+=min(.50,combat_round*.10)
+ if has_relic("last_wish") and last_wish_active: m+=.50
+ if has_pact("carnage"): m+=.40
+ if has_pact("immortal"): m-=.25
+ if has_pact("gambler") and face=="6": m+=.50
+ if has_pact("gambler") and face in ["1","2","3"]: m-=.25
+ if has_pact("blood") and hi>=0 and hi<party.size() and party[hi].hp<party[hi].maxhp*.5: m+=.60
+ if has_pact("chaos") and not has_tris(): m-=.20
+ if has_pact("betrayal") and betrayal_active and betrayal_heroes.has(hi): m+=.75
+ if has_pact("eclipse"): m+=.35 if combat_round%2==0 else -.25
+ if has_pact("apocalypse"): m+=.75
+ if has_relic("primordial_die") and face=="6":
+  if has_relic("cursed_dice"): m+=.25
+  if has_relic("crimson_eye"): m+=.15
+ if target!=null:
+  if has_relic("executioners_blade") and target.hp<target.maxhp*.25: m+=.25
+  if target.status.get("poison",0)>0 and has_relic("infernal_mark"): m+=.20
+  if has_relic("crimson_dagger") and target.hp<target.maxhp*.5: m+=.10
+  if has_relic("fang") and target.hp>=target.maxhp: m+=.15
+  if has_relic("skull") and is_boss_combat(): m+=.20
+ return maxf(.1,m)
+func incoming_mult(hi=-1):
+ var m=1.0
+ if has_relic("glass_heart"): m*=1.15
+ if has_relic("iron_key"): m*=.85
+ if has_relic("cathedral_bell"): m*=.90
+ if has_relic("ancient_shield"): m*=.90
+ if has_relic("shell") and combat_round==1: m*=.80
+ if has_relic("spectral_veil") and combat_round==2: m*=.75
+ if has_relic("tyrants_crown"): m*=1.20
+ if has_relic("fortress_of_the_gods"): m*=.75
+ if has_relic("last_wish") and last_wish_active: m*=1.30
+ if hi>=0 and hi<party.size():
+  if has_relic("wall") and party[hi].hp<party[hi].maxhp*.3: m*=.75
+  if has_relic("balance") and assigned.has(hi) and dice[assigned[hi]] in ["2","4","6"]: m*=.90
  return m
-func incoming_mult(): return (1.15 if has_relic("glass_heart") else 1.0)*(.85 if has_relic("iron_key") else 1.0)*(.90 if has_relic("cathedral_bell") else 1.0)
-func on_enemy_killed(e):
- if has_relic("vampiric_crown") and not e.get("crown_healed",false):
-  e["crown_healed"]=true; heal_party(.05); log_lines.append("Corona Vampirica: party cura 5% HP max")
+func enemy_damage_factor(e):
+ var m=1.0
+ if has_relic("chains_of_hell"): m*=.80
+ if has_pact("devourer"): m*=1.25
+ if has_pact("apocalypse"): m*=1.50
+ if has_relic("black_ice") and e.status.get("poison",0)>0: m*=.85
+ if has_relic("frost_crystal") and not combat_frost_used: m*=.70; combat_frost_used=true; log_lines.append("Cristallo di Gelo: primo attacco nemico -30% danni")
+ return m
+func on_enemy_killed(e,killer=-1):
+ if e.get("kill_healed",false): return
+ e["kill_healed"]=true; var pct=0.0
+ if has_relic("vampiric_crown"): pct+=.05
+ if pct>0: heal_party(pct); log_lines.append("Reliquie: uccisione cura party %d%% HP max"%int(pct*100))
+ combat_kills+=1
+ if has_relic("crimson_fury"): log_lines.append("Crimson Fury: +%d%% danni fino a fine combattimento"%(combat_kills*5))
+ if has_relic("soul_devourer") and killer>=0 and killer<party.size() and party[killer].hp>0:
+  party[killer].hp=min(party[killer].maxhp,party[killer].hp+int(party[killer].maxhp*.10*heal_mult())); log_lines.append("Soul Devourer: %s cura 10%% HP max"%HEROES[party[killer].id].name)
+ if has_relic("eye_of_the_abyss"):
+  for other in alive_enemies():
+   if other!=e:
+    var admg=max(1,int(other.maxhp*.05)); other.hp-=admg; queue_fx("enemy_%d"%enemies.find(other),"-%d abisso"%admg,Color(1.4,.5,2),"hit")
+    if other.hp<=0: on_enemy_killed(other,killer)
+  log_lines.append("Eye of the Abyss: nemici restanti -5% HP max")
+func on_hero_death(hi):
+ var h=party[hi]; var es=expedition_state()
+ if not es.hero_deaths.has(h.id): es.hero_deaths.append(h.id)
+ if has_relic("rib_cage"):
+  for i in party.size():
+   if i!=hi and party[i].hp>0: party[i].hp=min(party[i].maxhp,party[i].hp+int(party[i].maxhp*.20*heal_mult()))
+  log_lines.append("Gabbia Toracica: sopravvissuti curano 20% HP max")
+ if has_relic("gravestone"): log_lines.append("Lapide: +20%% danni per %s caduto (totale +%d%%)"%[HEROES[h.id].name,es.hero_deaths.size()*20])
+ if has_pact("betrayal") and not betrayal_active:
+  betrayal_active=true; betrayal_heroes=[]
+  for i in party.size():
+   if i!=hi and party[i].hp>0: betrayal_heroes.append(i)
+  sync_relic_maxhp(); log_lines.append("Patto del Tradimento: sopravvissuti +75% danni e +25% HP max fino a fine combattimento")
+ if has_relic("last_wish"): last_wish_active=true; log_lines.append("The Last Wish: sopravvissuti +50% danni, danni subiti +30%")
+func damage_hero(hi,dmg,attacker=null,enemy_attack=false):
+ var h=party[hi]
+ if dmg<=0 or h.hp<=0: return 0
+ var dodge_chance=.15 if has_relic("wing") else 0.0
+ if enemy_attack and dodge_chance>0 and randf()<dodge_chance:
+  queue_fx("hero_%d"%hi,"SCHIVATO",Color(.7,1.6,2),"defend","enemy_%d"%enemies.find(attacker) if attacker!=null else ""); log_lines.append("Schivata: %s evita l'attacco"%HEROES[h.id].name); return 0
+ var was_alive=h.hp>0
+ if has_relic("immortal_heart") and not immortal_used.get(hi,false) and h.hp-dmg<=0:
+  immortal_used[hi]=true; h.hp=max(1,int(h.maxhp*.25)); queue_fx("hero_%d"%hi,"IMMORTAL · 25% HP",Color(2,1.2,.35),"heal","",true); log_lines.append("Immortal Heart: %s resta al 25%% HP max"%HEROES[h.id].name)
+ elif has_relic("amulet") and not combat_amulet_used and h.hp-dmg<=0:
+  combat_amulet_used=true; var dealt=max(0,h.hp-1); h.hp=1; queue_fx("hero_%d"%hi,"AMULETO · 1 HP",Color(2,1.7,.5),"defend","",true); log_lines.append("Amuleto: %s sopravvive con 1 HP"%HEROES[h.id].name); dmg=dealt
+ else: h.hp-=dmg
+ if dmg>0 and has_relic("pact_of_resilience"): resilience_stacks=min(5,resilience_stacks+1)
+ if h.hp>0 and h.hp<h.maxhp*.2 and has_relic("phoenix_tear") and not phoenix_tear_used.get(hi,false):
+  phoenix_tear_used[hi]=true; h.hp=min(h.maxhp,h.hp+int(h.maxhp*.15*heal_mult())); queue_fx("hero_%d"%hi,"PHOENIX TEAR +15%",Color(2,1.2,.35),"heal","",true); log_lines.append("Phoenix Tear: %s cura 15%% HP max"%HEROES[h.id].name)
+ var reflect_pct=.10 if has_relic("mirror") else 0.0
+ if attacker!=null and reflect_pct>0 and dmg>0:
+  var reflected=max(1,int(dmg*reflect_pct)); attacker.hp-=reflected; queue_fx("enemy_%d"%enemies.find(attacker),"-%d specchio"%reflected,Color(1.5,1.5,2),"hit"); log_lines.append("Riflesso: %d danni a %s"%[reflected,attacker.name])
+  if attacker.hp<=0: on_enemy_killed(attacker)
+ if was_alive and h.hp<=0: on_hero_death(hi)
+ return dmg
 func start_combat_relics():
+ combat_first_attack_used=false; combat_frost_used=false; combat_amulet_used=false; combat_loaded_used=0; combat_phoenix_used=false; combat_kills=0; resilience_stacks=0; phoenix_tear_used={}; immortal_used={}; kings_used=false; fate_bonus=0.0; last_wish_active=false; reality_pending=has_relic("reality_fracture")
+ if betrayal_active: betrayal_active=false; betrayal_heroes=[]; sync_relic_maxhp()
+ if PACTS.has(expedition_state().get("pact","")): log_lines.append(pact_text())
+ if has_relic("eclipse"):
+  for e in enemies: e.maxhp=int(ceil(e.maxhp*1.10)); e.hp=int(ceil(e.hp*1.10))
+  log_lines.append("Eclissi: eroi +20% danni · nemici +10% HP massimi")
+ if has_relic("world_devourer"):
+  for e in enemies: e.maxhp=max(1,int(ceil(e.maxhp*.75))); e.hp=min(e.hp,e.maxhp)
+  log_lines.append("World Devourer: nemici -25% HP massimi")
+ if has_relic("spiderweb"):
+  var web_pct=.90
+  for e in enemies: e.hp=max(1,int(ceil(e.hp*web_pct)))
+  log_lines.append("Nemici iniziano con -%d%% HP"%int((1.0-web_pct)*100))
+ if has_relic("broken_clock"): log_lines.append("Orologio Rotto: i nemici saltano il primo round")
+ if has_relic("pact_with_death"):
+  for h in party: if h.hp>0: h.hp=max(1,int(h.maxhp*.50))
+  log_lines.append("Pact with Death: eroi al 50% HP max · +60% danni")
  if has_relic("blood_contract"):
-  for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.05))
-  log_lines.append("Contratto di Sangue: party -5% HP max, +20% danni")
+  var cost=.05
+  for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*cost))
+  log_lines.append("Patto oscuro: party -%d%% HP max a inizio combattimento"%int(cost*100))
+ if has_pact("blood"):
+  for h in party: if h.hp>0: h.hp=min(h.hp,max(1,int(h.maxhp*.70)))
+  log_lines.append("Patto del Sangue: eroi al massimo al 70% HP max · sotto 50% HP +60% danni")
+ if has_pact("devourer"):
+  for e in enemies: e.maxhp=max(1,int(ceil(e.maxhp*.70))); e.hp=min(e.hp,e.maxhp)
+  log_lines.append("Patto del Divoratore: nemici -30% HP massimi · danni nemici +25%")
+ if has_pact("apocalypse"):
+  for e in enemies: e.maxhp=int(ceil(e.maxhp*1.25)); e.hp=int(ceil(e.hp*1.25))
+  log_lines.append("Patto dell'Apocalisse: eroi +75% danni · nemici +50% danni e +25% HP massimi")
  if has_relic("poison_vial"):
   for e in enemies: e.status["poison"]=max(2,e.status.get("poison",0))
   log_lines.append("Fiala Velenosa: nemici avvelenati 2 round (-3% HP max/round)")
-func offer_relic(then):
+ if has_relic("toxic_mist"):
+  for e in enemies: e.status["toxic"]=99
+  log_lines.append("Toxic Mist: nemici avvelenati, -5% HP max/round")
+ if has_relic("blood_of_the_ancient_god"):
+  for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.03))
+  log_lines.append("Blood of the Ancient God: party -3% HP max · +10% danni questo round")
+func relic_rarity(id): return RELICS[id].get("rarity","base")
+func relic_rarity_label(id):
+ var r=relic_rarity(id)
+ return "EPICA · solo elite" if r=="epic" else "LEGGENDARIA · solo boss" if r=="legendary" else "Reliquia temporanea"
+func relic_rarity_color(id):
+ var r=relic_rarity(id)
+ return Color(.62,.25,.95,.98) if r=="epic" else Color(.95,.72,.16,.98) if r=="legendary" else Color(.78,.58,.22,.95)
+func add_relic_icon(id,pos,size):
+ var path="res://assets/relics/%s.png"%id
+ if ResourceLoader.exists(path):
+  var img=TextureRect.new(); img.texture=load(path); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; img.position=pos; img.size=size; img.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(img)
+ else:
+  var l=overlay_label(RELICS[id].get("icon","◆"),pos,size,minf(120,size.y*.72))
+  l.add_theme_color_override("font_color",relic_rarity_color(id))
+func offer_relic(then,rarity="base"):
  var pool=[]
- for id in RELICS: if not has_relic(id): pool.append(id)
+ for id in RELICS:
+  if relic_rarity(id)==rarity and not has_relic(id) and not (id=="debt" and expedition_state().debt_count>0): pool.append(id)
  if pool.is_empty(): then.call(); return
  pool.shuffle(); relic_choices=pool.slice(0,min(3,pool.size())); relic_pending_continue=then; relic_replace_id=""; show_relic_choice()
 func show_relic_choice():
  screen="relic"; begin_overlay(combat_bg(),.72); var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("Scegli una reliquia temporanea",Vector2(0,12),Vector2(vs.x,54),36)
- overlay_label(relic_text()+" · "+loot_text()+"\nLe reliquie durano solo questa spedizione.",Vector2(20,68),Vector2(vs.x-40,64),20)
+ overlay_label("Scegli una reliquia temporanea"+(" EPICA" if relic_choices.size()>0 and relic_rarity(relic_choices[0])=="epic" else " LEGGENDARIA" if relic_choices.size()>0 and relic_rarity(relic_choices[0])=="legendary" else ""),Vector2(0,12),Vector2(vs.x,54),36)
+ overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text()+"\nLe reliquie durano solo questa spedizione.",Vector2(20,68),Vector2(vs.x-40,64),20)
  var cw=minf(360,(vs.x-64)/3.0); var ch=minf(vs.y-300,520.0); var x0=(vs.x-(cw*3+32))/2; var y0=142.0
  for i in relic_choices.size():
   var id=relic_choices[i]; var x=x0+i*(cw+16)
-  var panel=Panel.new(); panel.position=Vector2(x,y0); panel.size=Vector2(cw,ch); panel.add_theme_stylebox_override("panel",gold_panel(Color(.04,.035,.07,.96))); overlay.add_child(panel)
-  var img=TextureRect.new(); img.texture=load("res://assets/relics/%s.png"%id); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; img.position=Vector2(x+18,y0+14); img.size=Vector2(cw-36,ch*.48); img.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(img)
+  var panel=Panel.new(); panel.position=Vector2(x,y0); panel.size=Vector2(cw,ch); var ps=gold_panel(Color(.04,.035,.07,.96)); ps.border_color=relic_rarity_color(id); ps.set_border_width_all(4); panel.add_theme_stylebox_override("panel",ps); overlay.add_child(panel)
+  add_relic_icon(id,Vector2(x+18,y0+14),Vector2(cw-36,ch*.42))
+  overlay_label(relic_rarity_label(id),Vector2(x+10,y0+ch*.44),Vector2(cw-20,34),18)
   overlay_label(RELICS[id].name,Vector2(x+10,y0+ch*.52),Vector2(cw-20,58),25)
   overlay_label(RELICS[id].desc,Vector2(x+16,y0+ch*.52+60),Vector2(cw-32,ch*.30),20)
   overlay_button("Prendi",Vector2(x+18,y0+ch-74),Vector2(cw-36,58),choose_relic.bind(id),24)
  overlay_button("Salta reliquia",Vector2(vs.x/2-180,y0+ch+18),Vector2(360,62),func(): var then=relic_pending_continue; relic_choices=[]; then.call(),24)
+func on_relic_acquired(id):
+ if id=="debt":
+  var es=expedition_state(); es.debt_count+=1; es.unsecured_gold+=200; es.gold_collected+=200
+ sync_relic_maxhp()
 func choose_relic(id):
  var es=expedition_state()
  if es.relics.size()<3:
-  es.relics.append(id); save_game(); var then=relic_pending_continue; relic_choices=[]; then.call(); return
+  es.relics.append(id); on_relic_acquired(id); save_game(); var then=relic_pending_continue; relic_choices=[]; then.call(); return
  relic_replace_id=id; show_relic_replace()
 func show_relic_replace():
  screen="relic"; begin_overlay(combat_bg(),.78); var vs=get_viewport_rect().size
@@ -294,11 +619,12 @@ func show_relic_replace():
  var cw=minf(360,(vs.x-64)/3.0); var ch=minf(vs.y-330,460.0); var x0=(vs.x-(cw*3+32))/2; var y0=170.0
  for i in expedition_state().relics.size():
   var old=expedition_state().relics[i]; var x=x0+i*(cw+16)
-  var panel=Panel.new(); panel.position=Vector2(x,y0); panel.size=Vector2(cw,ch); panel.add_theme_stylebox_override("panel",gold_panel(Color(.04,.035,.07,.96))); overlay.add_child(panel)
-  var img=TextureRect.new(); img.texture=load("res://assets/relics/%s.png"%old); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; img.position=Vector2(x+18,y0+14); img.size=Vector2(cw-36,ch*.46); img.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(img)
+  var panel=Panel.new(); panel.position=Vector2(x,y0); panel.size=Vector2(cw,ch); var ps=gold_panel(Color(.04,.035,.07,.96)); ps.border_color=relic_rarity_color(old); ps.set_border_width_all(4); panel.add_theme_stylebox_override("panel",ps); overlay.add_child(panel)
+  add_relic_icon(old,Vector2(x+18,y0+14),Vector2(cw-36,ch*.40))
+  overlay_label(relic_rarity_label(old),Vector2(x+10,y0+ch*.43),Vector2(cw-20,32),17)
   overlay_label(RELICS[old].name,Vector2(x+10,y0+ch*.50),Vector2(cw-20,54),24)
   overlay_label(RELICS[old].desc,Vector2(x+16,y0+ch*.50+56),Vector2(cw-32,ch*.28),19)
-  overlay_button("Sostituisci",Vector2(x+18,y0+ch-72),Vector2(cw-36,56),func(): expedition_state().relics[i]=relic_replace_id; save_game(); var then=relic_pending_continue; relic_choices=[]; then.call(),23)
+  overlay_button("Sostituisci",Vector2(x+18,y0+ch-72),Vector2(cw-36,56),func(): expedition_state().relics[i]=relic_replace_id; on_relic_acquired(relic_replace_id); save_game(); var then=relic_pending_continue; relic_choices=[]; then.call(),23)
  overlay_button("Tieni le attuali",Vector2(vs.x/2-190,y0+ch+18),Vector2(380,62),func(): var then=relic_pending_continue; relic_choices=[]; then.call(),24)
 func save_game():
  state["party"]=party
@@ -308,7 +634,7 @@ func load_game():
  if FileAccess.file_exists("user://dices_save.json"):
   has_save=true
   var d=JSON.parse_string(FileAccess.get_file_as_string("user://dices_save.json"))
-  if d is Dictionary: state.merge(d,true); party=state.get("party",[]); expedition_state(); state["save_version"]=2
+  if d is Dictionary: state.merge(d,true); party=state.get("party",[]); expedition_state(); sync_relic_maxhp(); state["save_version"]=2
 func show_menu():
  screen=""; begin_overlay("",.98); play_music("veyrath")
  var vs=get_viewport_rect().size
@@ -332,11 +658,12 @@ func city_hotspot(name,img_rect,norm,fn):
  b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.18))); b.add_theme_stylebox_override("hover",panel_style(Color(1,.75,.25,.28))); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.75,.25,.45))); b.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.35)))
  b.tooltip_text=name; b.pressed.connect(fn); overlay.add_child(b); return b
 func show_town():
+ if state.get("expedition",false) and party.size()==3 and expedition_state().get("pact","")=="": show_pacts(); return
  screen=""; begin_overlay(city_bg(),.72); play_music("veyrath"); state.estus=state.estus_max
  var vs=get_viewport_rect().size
  var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
  overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-190,54),36,HORIZONTAL_ALIGNMENT_LEFT)
- overlay_label("Oro %d · Schegge %d · Estus %d/%d\n%s · %s"%[state.gold,state.shards,state.estus,state.estus_max,relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label("Oro %d · Schegge %d · Estus %d/%d\n%s · %s · %s"%[state.gold,state.shards,state.estus,state.estus_max,pact_name(),relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_button("Menu",Vector2(vs.x-150,24),Vector2(126,70),show_menu,24)
  if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2((vs.x-480)/2,128),Vector2(480,64),show_dungeon,24)
  var iw=minf(vs.x,(vs.y-250)*16.0/9.0); var ih=iw*9.0/16.0; var img_rect=Rect2(Vector2((vs.x-iw)/2,118+maxf(0,(vs.y-210-ih)/2)),Vector2(iw,ih))
@@ -505,7 +832,7 @@ func area_bg():
  return "res://assets/backgrounds/lordran1.jpg"
 func show_dungeon():
  clear_screen("Lordran · Piano %d/50"%state.floor,area_bg()); play_music("lordran"); save_game()
- label("Party: "+party_text()+"\nOro permanente %d · Schegge permanenti %d · Estus %d\n%s · %s"%[state.gold,state.shards,state.estus,relic_text(),loot_text()])
+ label("Party: "+party_text()+"\nOro permanente %d · Schegge permanenti %d · Estus %d\n%s · %s · %s"%[state.gold,state.shards,state.estus,pact_name(),relic_text(),loot_text()])
  if state.floor in [1,18,35]:
   label("CHECKPOINT",32); button("Torna a Veyrath (spedizione salvata)",show_town)
  if state.floor in [17,34,50]:
@@ -526,9 +853,10 @@ func party_text():
  for h in party: a.append("%s %d/%d"%[HEROES[h.id].name,h.hp,h.maxhp])
  return " · ".join(a)
 func heal_party(p):
+ var tear=1.25 if has_relic("tear_of_eternity") else 1.0
  for i in party.size():
   var h=party[i]
-  if h.hp>0 and i!=swallowed_idx: h.hp=min(h.maxhp,h.hp+int(h.maxhp*p*heal_mult()))
+  if h.hp>0 and i!=swallowed_idx: h.hp=min(h.maxhp,h.hp+int(h.maxhp*p*heal_mult()*tear))
 func use_heal(kind):
  if state[kind]>0: state[kind]-=1; heal_party(.35 if kind=="estus" else .25 if kind=="potions" else .5); show_dungeon()
 func show_dungeon_merchant():
@@ -552,9 +880,29 @@ func start_combat(is_boss,is_miniboss=false):
   for i in count:
    var e=ENEMIES[randi()%4].duplicate(); var scale=1.0+state.floor*.025; e.hp=int(e.hp*scale); e.maxhp=e.hp; e.atk=int(e.atk*(1+state.floor*.012)); e.status={}; enemies.append(e)
  start_combat_relics(); roll_dice(); show_combat()
+func fortune_chance():
+ var c=0.0
+ if has_relic("fortune"): c+=.10
+ return minf(.60,c)
+func reroll_limit():
+ var n=0
+ if has_relic("loaded_die"): n+=1
+ return n
 func roll_dice():
  dice=[]; assigned={}; selected_die=-1; var faces=["Cura","Difendi","Salta","2","3","4","5","6"]
- for i in 6: dice.append(faces[randi()%faces.size()])
+ for i in 6:
+  var face=faces[randi()%faces.size()]
+  if randf()<fortune_chance(): face="6"
+  if has_relic("oracle_sphere") and face=="Salta": face="1"
+  dice.append(face)
+ if has_relic("joker"):
+  var lowest=-1; var lowest_val=99
+  for i in dice.size():
+   if dice[i] in ["1","2","3","4","5","6"] and int(dice[i])<lowest_val: lowest_val=int(dice[i]); lowest=i
+  var joker_val=3
+  if lowest>=0 and lowest_val<joker_val: dice[lowest]=str(joker_val)
+ if reality_pending and combat_round==1 and dice.size()>=3:
+  dice[0]="4"; dice[1]="4"; dice[2]="4"; assigned={0:0,1:1,2:2}; reality_pending=false; log_lines.append("Reality Fracture: Tris di 4 già assegnato")
 func combat_bg():
  if combat_context=="palude": return "res://assets/backgrounds/palude_combat.jpg"
  if combat_context=="cave": return "res://assets/backgrounds/cave_combat.jpg"
@@ -628,8 +976,32 @@ func tris_info():
   var f=dice[assigned[hi]]; counts[f]=counts.get(f,0)+1
  for f in counts.keys():
   if counts[f]>=3:
-   return [1.15,"TRIS DI 6! +15% danni"] if f=="6" else [1.10,"TRIS! +10% danni"]
+   var bonus=.15 if f=="6" else .10
+   if has_relic("arcane_battery"): bonus+=.10
+   if has_relic("trinity"): bonus+=.25
+   if has_pact("chaos"): bonus+=.50
+   if has_relic("gamblers_hand"): bonus+=.20
+   if has_relic("primordial_die") and f=="6": bonus+=.15
+   if f=="6" and has_relic("royal_die"): bonus+=.25
+   if has_relic("spiral"): bonus+=expedition_state().tris_count*.10
+   return [1.0+bonus,("TRIS DI 6! +%d%% danni" if f=="6" else "TRIS! +%d%% danni")%int(round(bonus*100))]
+ if assigned.size()>=3 and has_relic("paradox"):
+  var vals={}
+  for hi in assigned.keys(): vals[dice[assigned[hi]]]=true
+  if vals.size()>=3: return [1.30,"PARADOX! +30% danni"]
  return [1.0,""]
+func reroll_selected_die():
+ if reroll_limit()<=0 or combat_loaded_used>=reroll_limit() or selected_die<0 or selected_die>=dice.size(): return
+ combat_loaded_used+=1; var faces=["Cura","Difendi","Salta","2","3","4","5","6"]; var face=faces[randi()%faces.size()]
+ if randf()<fortune_chance(): face="6"
+ if has_relic("oracle_sphere") and face=="Salta": face="1"
+ dice[selected_die]=face
+ for k in assigned.keys():
+  if assigned[k]==selected_die: assigned.erase(k)
+ log_lines.append("Ritiro dado: → %s (%d/%d)"%[face,combat_loaded_used,reroll_limit()]); play_sfx("dice"); show_combat()
+func kings_transform():
+ if not has_relic("kings_die") or kings_used or selected_die<0 or selected_die>=dice.size(): return
+ kings_used=true; dice[selected_die]="6"; log_lines.append("The King's Die: dado trasformato in 6"); play_sfx("dice"); show_combat()
 func show_combat():
  screen="combat"; fx_units={}; begin_overlay(combat_bg(),.28)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
@@ -677,7 +1049,7 @@ func show_combat():
   var vp=Label.new(); vp.position=hud.position+Vector2(24,98 if land else 116); vp.size=Vector2(hud.size.x-48,150 if land else 190); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",22); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp)
   overlay_button("Continua",Vector2(vs.x/2-170,hud.position.y+hud_h-82),Vector2(340,66),func(): victory_active=false; victory_continue.call(),30)
   play_pending_fx(); return
- overlay_label(relic_text()+" · "+loot_text(),Vector2(0,hud.position.y-62),Vector2(vs.x,28),17)
+ overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(0,hud.position.y-62),Vector2(vs.x,28),17)
  var tris=tris_info()
  if tris[1]!="": overlay_label("✨ "+tris[1],Vector2(0,hud.position.y-36),Vector2(vs.x,30),22)
  var dice_y=hud.position.y+(98 if land else 116)
@@ -691,8 +1063,14 @@ func show_combat():
  for hi in party.size():
   var ab=overlay_button(HEROES[party[hi].id].role+" · "+HEROES[party[hi].id].name+(" 🌀" if hi==swallowed_idx else ""),Vector2(32+hi*(aw+8),ay),Vector2(aw,58),assign_die.bind(hi),22); ab.disabled=hi==swallowed_idx or party[hi].hp<=0
  var cy=ay+68
- overlay_button("Conferma round",Vector2(vs.x/2-230,cy),Vector2(340,64),resolve_round,27)
- overlay_button("Estus %d"%state.estus,Vector2(vs.x/2+122,cy),Vector2(150,64),func(): use_heal_combat("estus"),24)
+ if reroll_limit()>0 or has_relic("kings_die"):
+  overlay_button("Conferma round",Vector2(vs.x/2-350,cy),Vector2(280,64),resolve_round,25)
+  if has_relic("kings_die"):
+   var kb=overlay_button("King → 6",Vector2(vs.x/2-58,cy),Vector2(180,64),kings_transform,22); kb.disabled=kings_used or selected_die<0
+  else:
+   var rb=overlay_button("Ritira %d/%d"%[combat_loaded_used,reroll_limit()],Vector2(vs.x/2-58,cy),Vector2(180,64),reroll_selected_die,22); rb.disabled=combat_loaded_used>=reroll_limit() or selected_die<0
+ else: overlay_button("Conferma round",Vector2(vs.x/2-230,cy),Vector2(340,64),resolve_round,27)
+ overlay_button("Estus %d"%state.estus,Vector2(vs.x/2+134,cy),Vector2(150,64),func(): use_heal_combat("estus"),24)
  play_pending_fx()
  if log_lines.size()>0: overlay_label(" · ".join(log_lines.slice(-2)),Vector2(32,cy+66),Vector2(vs.x-64,34),17)
 
@@ -730,7 +1108,7 @@ func use_heal_combat(kind):
  if state[kind]>0:
   state[kind]-=1
   for i in party.size():
-   if party[i].hp>0 and i!=swallowed_idx: queue_fx("hero_%d"%i,"+%d"%mini(party[i].maxhp-party[i].hp,int(party[i].maxhp*.35)),Color(.45,2,.45),"heal" if i==0 else "")
+   if party[i].hp>0 and i!=swallowed_idx: queue_fx("hero_%d"%i,"+%d"%mini(party[i].maxhp-party[i].hp,int(party[i].maxhp*.35*heal_mult())),Color(.45,2,.45),"heal" if i==0 else "")
   heal_party(.35); show_combat()
 func alive_enemies(): return enemies.filter(func(e): return e.hp>0)
 func resolve_round():
@@ -741,6 +1119,16 @@ func resolve_round():
  for ri in assigned.keys(): resolution_poses[ri]=face_pose(dice[assigned[ri]])
  var tris=tris_info(); var tris_mult=tris[0]
  if tris[1]!="": log_lines.append(tris[1])
+ if has_relic("unavoidable_fate") and not is_boss_combat() and assigned.size()>=3 and assigned.values().all(func(di): return dice[di]=="6"):
+  for e in alive_enemies(): e.hp=0; on_enemy_killed(e)
+  log_lines.append("Unavoidable Fate: tre 6, vittoria immediata (mai contro i boss)"); combat_won(); return
+ if tris[1].begins_with("TRIS") and has_relic("divine_tris"):
+  expedition_state().divine_tris_bonus=min(25,expedition_state().divine_tris_bonus+5); log_lines.append("Divine Tris: +%d%% danni per la spedizione"%expedition_state().divine_tris_bonus)
+ if has_relic("six_faces"):
+  for hi in assigned.keys():
+   if dice[assigned[hi]]=="6" and party[hi].hp>0: party[hi].hp=min(party[hi].maxhp,party[hi].hp+int(party[hi].maxhp*.02*heal_mult()*(2.0 if has_relic("primordial_die") else 1.0)))
+  log_lines.append("Six Faces: eroi con dado 6 curano 2% HP max")
+ fate_bonus=0.0
  for hi in party.size():
   var h=party[hi]
   if h.hp<=0 or hi==swallowed_idx or not assigned.has(hi): continue
@@ -750,51 +1138,74 @@ func resolve_round():
   elif face=="Cura":
    if hero.role=="Supporto":
     for pi in party.size():
-     if party[pi].hp>0 and pi!=swallowed_idx: queue_fx("hero_%d"%pi,"+%d"%mini(party[pi].maxhp-party[pi].hp,int(party[pi].maxhp*.25)),Color(.45,2,.45),"heal" if pi==0 else "","",false,"hero_%d"%hi)
+     if party[pi].hp>0 and pi!=swallowed_idx: queue_fx("hero_%d"%pi,"+%d"%mini(party[pi].maxhp-party[pi].hp,int(party[pi].maxhp*.25*heal_mult())),Color(.45,2,.45),"heal" if pi==0 else "","",false,"hero_%d"%hi)
     heal_party(.25); var dead=party.filter(func(x): return x.hp<=0)
     if dead.size()>0 and state.revives<3: dead[0].hp=int(dead[0].maxhp*.5); state.revives+=1; log_lines.append(hero.name+" rianima un compagno")
-   else: queue_fx("hero_%d"%hi,"+%d"%mini(h.maxhp-h.hp,int(h.maxhp*.15)),Color(.45,2,.45),"heal","",false,"hero_%d"%hi); h.hp=min(h.maxhp,h.hp+int(h.maxhp*.15*heal_mult()))
+   else: queue_fx("hero_%d"%hi,"+%d"%mini(h.maxhp-h.hp,int(h.maxhp*.15*heal_mult())),Color(.45,2,.45),"heal","",false,"hero_%d"%hi); h.hp=min(h.maxhp,h.hp+int(h.maxhp*.15*heal_mult()))
   elif face=="Difendi": h["defend"]=true; queue_fx("hero_%d"%hi,"DIFESA",Color(.55,.8,2),"defend","",false,"hero_%d"%hi)
   elif face=="Salta":
-   if has_relic("cursed_dice"): h.hp=max(1,h.hp-5); queue_fx("hero_%d"%hi,"-5 maledizione",Color(1.4,.5,2),"enemy_hit","",false,"hero_%d"%hi); log_lines.append("Dadi Maledetti: %s perde 5 HP"%hero.name)
+   if has_relic("cursed_dice"): h.hp=max(1,h.hp-5); queue_fx("hero_%d"%hi,"-5 maledizione",Color(1.4,.5,2),"enemy_hit","",false,"hero_%d"%hi); log_lines.append("Maledizione: %s perde 5 HP"%hero.name)
   elif face!="Salta":
    var mult=int(face)/4.0; var targets=alive_enemies()
    if targets.is_empty(): break
+   var action_mult=1.0+fate_bonus; expedition_state().attack_count+=1
+   if has_relic("comet") and not combat_first_attack_used: action_mult+=.50; log_lines.append("Cometa: primo attacco +50% danni")
+   combat_first_attack_used=true
+   if has_relic("spider") and expedition_state().attack_count%3==0: action_mult+=.25; log_lines.append("Ragno: 3° attacco +25% danni")
+   if has_relic("fates_die") and face=="6": fate_bonus+=.10; log_lines.append("Fate's Die: prossimo dado assegnato +10% danni")
    var n=2 if hero.role=="DPS" and h.id!="nix" else 1
    for ti in min(n,targets.size()):
-    var e=targets[ti]; var dmg=int(hero.atk*mult*tris_mult*hero_damage_mult(face)*(.7 if n==2 else 1.0)*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0))
+    var e=targets[ti]; var target_factor=1.0 if n==1 or ti==0 else .7; var dmg=int(hero.atk*mult*tris_mult*hero_damage_mult(face,hi,e,action_mult)*target_factor*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0))
     if e.status.get("fire",0)>0: dmg=int(dmg*1.05)
     if e.get("palude",false): dmg=max(1,int(dmg*.65))
     e.hp-=dmg
-    if e.hp<=0: on_enemy_killed(e)
+    if has_relic("eternal_ember") and e.hp>0: e.status["ember"]=2
+    if e.hp<=0: on_enemy_killed(e,hi)
     queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) else ""])
     if h.id=="nix": apply_nix(e,hero)
+ if tris[1]!="" and has_relic("spiral"): expedition_state().tris_count+=1; log_lines.append("Spirale: prossimo Tris +%d%% danni extra"%(expedition_state().tris_count*10))
  if alive_enemies().is_empty(): combat_won(); return
  for e in alive_enemies():
+  if e.status.get("ember",0)>0:
+   var edmg=int(e.maxhp*.03); e.hp-=edmg
+   if e.hp<=0: on_enemy_killed(e)
+   queue_fx("enemy_%d"%enemies.find(e),"-%d brace"%edmg,Color(2,.55,.2),"hit"); e.status.ember-=1
+  if e.hp<=0: continue
+  if e.status.get("toxic",0)>0:
+   var tdmg=int(e.maxhp*.05); e.hp-=tdmg
+   if e.hp<=0: on_enemy_killed(e)
+   queue_fx("enemy_%d"%enemies.find(e),"-%d tossico"%tdmg,Color(1.4,.5,2),"hit")
+  if e.hp<=0: continue
   if e.status.get("poison",0)>0:
    var pdmg=int(e.maxhp*.03); e.hp-=pdmg
    if e.hp<=0: on_enemy_killed(e)
    queue_fx("enemy_%d"%enemies.find(e),"-%d veleno"%pdmg,Color(1.4,.5,2),"hit"); e.status.poison-=1
   if e.status.get("fire",0)>0: e.status.fire-=1
   if e.hp<=0: continue
+  if combat_round==1 and has_relic("broken_clock"):
+   log_lines.append("Orologio Rotto: %s salta il primo round"%e.name); continue
   if e.get("palude",false):
    palude_enemy_turn(e); grant_devil_immune_if_alone(); continue
   if e.status.get("lightning",0)>0: e.status.lightning-=1; log_lines.append(e.name+" interrotto dal Fulmine"); continue
   var living=party.filter(func(h): return h.hp>0)
   if living.is_empty(): break
-  var tank=party[0]; var dmg=e.atk
+  var tank=party[0]; var dmg=int(e.atk*enemy_damage_factor(e))
   if tank.get("defend",false):
    dmg=int(dmg*.75)
    if is_dante_devil(tank.id) and dante_devil_immune>0: dmg=0; log_lines.append("Dante Devil Trigger è immune")
    elif is_dante_devil(tank.id): dmg=int(dmg/1.3)
-   dmg=int(dmg*incoming_mult()); tank.hp-=dmg; queue_fx("hero_0","-%d"%dmg,Color(2,.5,.4),"enemy_hit","enemy_%d"%enemies.find(e)); log_lines.append("Tank assorbe %d danni attenuati"%dmg); maybe_trigger_devil(tank)
+   dmg=int(dmg*incoming_mult(0)); dmg=damage_hero(0,dmg,e,true); queue_fx("hero_0","-%d"%dmg,Color(2,.5,.4),"enemy_hit","enemy_%d"%enemies.find(e)); log_lines.append("Tank assorbe %d danni attenuati"%dmg); maybe_trigger_devil(tank)
   else:
-   var target=living[randi()%living.size()]
+   var target=living[randi()%living.size()]; var target_idx=party.find(target)
    if target.get("defend",false): dmg=int(dmg*.5)
    if is_dante_devil(target.id) and dante_devil_immune>0: dmg=0; log_lines.append("Dante Devil Trigger è immune")
    elif is_dante_devil(target.id): dmg=int(dmg/1.3)
-   dmg=int(dmg*incoming_mult()); target.hp-=dmg; queue_fx("hero_%d"%party.find(target),"-%d"%dmg,Color(2,.5,.4),"enemy_hit","enemy_%d"%enemies.find(e)); log_lines.append("%s colpisce %s per %d"%[e.name,HEROES[target.id].name,dmg]); maybe_trigger_devil(target)
+   dmg=int(dmg*incoming_mult(target_idx)); dmg=damage_hero(target_idx,dmg,e,true); queue_fx("hero_%d"%target_idx,"-%d"%dmg,Color(2,.5,.4),"enemy_hit","enemy_%d"%enemies.find(e)); log_lines.append("%s colpisce %s per %d"%[e.name,HEROES[target.id].name,dmg]); maybe_trigger_devil(target)
   grant_devil_immune_if_alone()
+ if has_relic("candle") and combat_round%3==0 and party.any(func(h): return h.hp>0):
+  heal_party(.03); log_lines.append("Candela: party cura 3% HP max")
+ if has_relic("regenerative_blood") and party.any(func(h): return h.hp>0):
+  heal_party(.01); log_lines.append("Regenerative Blood: party cura 1% HP max")
  for h in party: h["defend"]=false
  if dante_devil and party.any(func(h): return h.id=="dante" and h.hp<=0):
   dante_devil=false; dante_devil_immune=0
@@ -804,6 +1215,9 @@ func resolve_round():
  if party.all(func(h): return h.hp<=0): defeat(); return
  if alive_enemies().is_empty(): combat_won(); return
  combat_round+=1
+ if has_relic("blood_of_the_ancient_god"):
+  for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.03))
+  log_lines.append("Blood of the Ancient God: party -3% HP max · danni +%d%%"%int(min(.50,combat_round*.10)*100))
  if swallowed_idx>=0 and combat_round>swallowed_until_round:
   log_lines.append("%s viene rigurgitato e torna in combattimento!"%HEROES[party[swallowed_idx].id].name); swallowed_idx=-1; swallowed_until_round=-1
  if combat_context=="palude" and enemies.size()>0:
@@ -813,7 +1227,7 @@ func resolve_round():
 func palude_enemy_turn(e):
  # Stomach damage on each of the 2 swallowed rounds; never kills by itself (min 1 HP).
  if swallowed_idx>=0 and combat_round<=swallowed_until_round:
-  var sh=party[swallowed_idx]; var sdmg=int(sh.maxhp*.12); sh.hp=max(1,sh.hp-sdmg)
+  var sh=party[swallowed_idx]; var sdmg=int(sh.maxhp*.12*(.8 if has_relic("talisman") else 1.0)); sh.hp=max(1,sh.hp-sdmg)
   queue_fx("hero_%d"%swallowed_idx,"-%d stomaco"%sdmg,Color(1.4,.5,2),"enemy_hit"); log_lines.append("Nello stomaco: %s subisce %d danni (12%% HP max), HP %d/%d"%[HEROES[sh.id].name,sdmg,sh.hp,sh.maxhp])
  var lightning_factor=1.0
  if e.status.get("lightning",0)>0:
@@ -827,11 +1241,13 @@ func palude_enemy_turn(e):
    if party[i].hp>0 and not (is_dante_devil(party[i].id) and dante_devil_immune>0): candidates.append(i)
   if candidates.is_empty():
    log_lines.append("DIVORAMENTO fallisce: nessun eroe inghiottibile"); return
+  if has_relic("talisman") and randf()<.20:
+   queue_fx("enemy_0","TALISMANO!",Color(.7,1.6,2),"defend","",true); log_lines.append("Talismano: DIVORAMENTO evitato (20%)"); return
   swallowed_idx=candidates[randi()%candidates.size()]; swallowed_until_round=combat_round+2; assigned.erase(swallowed_idx); party[swallowed_idx]["defend"]=false
   queue_fx("hero_%d"%swallowed_idx,"INGHIOTTITO!",Color(2,.6,.25),"devour","enemy_0",true); log_lines.append("DIVORAMENTO! %s viene inghiottito per 2 round (-12%% HP max/round, minimo 1 HP)"%HEROES[party[swallowed_idx].id].name); return
  var cycle=(combat_round-1)%3 if combat_round<3 else (combat_round-5)%3
  var atk_name=["Morso Devastante","Colpo di Zampa","Carica Brutale"][cycle]
- var dmg=int([34,30,40][cycle]*lightning_factor)
+ var dmg=int([34,30,40][cycle]*lightning_factor*enemy_damage_factor(e))
  var living=[]
  for i in party.size(): if party[i].hp>0 and i!=swallowed_idx: living.append(i)
  if living.is_empty():
@@ -848,17 +1264,23 @@ func palude_enemy_turn(e):
  if is_dante_devil(target.id) and dante_devil_immune>0:
   dmg=0; log_lines.append("Dante Devil Trigger è immune")
  elif is_dante_devil(target.id): dmg=int(dmg/1.3)
- dmg=int(dmg*incoming_mult()); target.hp-=dmg; queue_fx("hero_%d"%target_idx,"-%d"%dmg,Color(2,.5,.4),"heavy","enemy_0",true); log_lines.append("%s: %s colpisce %s per %d"%[e.name,atk_name,HEROES[target.id].name,dmg]); maybe_trigger_devil(target)
+ dmg=int(dmg*incoming_mult(target_idx)); dmg=damage_hero(target_idx,dmg,e,true); queue_fx("hero_%d"%target_idx,"-%d"%dmg,Color(2,.5,.4),"heavy","enemy_0",true); log_lines.append("%s: %s colpisce %s per %d"%[e.name,atk_name,HEROES[target.id].name,dmg]); maybe_trigger_devil(target)
 func apply_nix(e,hero):
  var roll=randf(); var kinds=["fire","poison","lightning"]
  if roll<.01: for k in kinds: e.status[k]=2
  else: e.status[kinds[randi()%3]]=2
 func combat_won():
  if victory_active: return
+ if betrayal_active: betrayal_active=false; betrayal_heroes=[]; sync_relic_maxhp()
+ if has_relic("phoenix_blessing"): heal_party(.20); log_lines.append("Phoenix Blessing: party cura 20% HP max")
  resolving=false; play_sfx("heavy"); var wt=create_tween(); wt.tween_interval(.18); wt.tween_callback(play_sfx.bind("win"))
  var cave_rewards={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
- var gold=CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4); var got=add_loot(gold,shards); gold=got[0]; shards=got[1]
- victory_loot=["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),relic_text()]
+ var gold=CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
+ var is_elite=combat_context=="castle" and castle_node=="elite"
+ var got=add_loot(gold,shards,true,is_boss_combat(),is_elite); gold=got[0]; shards=got[1]
+ victory_loot=["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),pact_text(),relic_text()]
+ if has_relic("amphora") and randf()<.20:
+  var extra=add_loot(30,2,true,is_boss_combat(),is_elite); victory_loot.append("Anfora: ricompensa extra +%d oro · +%d Schegge"%extra)
  # Resta sulla scena del fight: nemici a 0 HP, eroi e musica del combattimento invariati.
  if combat_context=="cave":
   state["cave_room%d_cleared"%cave_room]=true
@@ -876,13 +1298,14 @@ func combat_won():
  else: victory_continue=func(): advance()
  var eligible=(combat_context=="castle" and castle_node in ["elite","boss"]) or combat_context=="palude" or boss_index>=0 or combat_is_miniboss or (combat_context=="cave" and cave_room in [4,7])
  if eligible:
-  var next=victory_continue; victory_continue=func(): offer_relic(next)
-  victory_loot.append("Continua: scelta reliquia temporanea 1 di 3")
+  var rarity="epic" if is_elite else "legendary" if is_boss_combat() else "base"
+  var next=victory_continue; victory_continue=func(): offer_relic(next,rarity)
+  victory_loot.append("Continua: scelta reliquia %s 1 di 3"%("EPICA (solo elite)" if rarity=="epic" else "LEGGENDARIA (solo boss)" if rarity=="legendary" else "temporanea"))
  save_game(); victory_active=true; show_combat()
 func defeat():
  resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose")
- var es=expedition_state(); var kept_gold=int(es.unsecured_gold*.25); var kept_shards=max(1,int(es.unsecured_shards*.10)) if es.unsecured_shards>0 else 0; state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["castle"]={}; es.active=false; state.expedition=false; state.floor=0; party=[]; save_game()
- clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("Loot permanente intatto. Del loot non assicurato conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1 se ne avevi). Reliquie temporanee perse."%[kept_gold,kept_shards]); button("Veyrath",show_town)
+ var es=expedition_state(); var debt_paid=apply_debt(); sync_relic_maxhp(true); var kept_gold=int(es.unsecured_gold*.25); var kept_shards=max(1,int(es.unsecured_shards*.10)) if es.unsecured_shards>0 else 0; state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es.active=false; state.expedition=false; state.floor=0; party=[]; betrayal_active=false; betrayal_heroes=[]; save_game()
+ clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("Loot permanente intatto. Del loot non assicurato conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1 se ne avevi).%s Reliquie temporanee perse."%[kept_gold,kept_shards," Debito pagato: -%d oro non assicurato."%debt_paid if debt_paid>0 else ""]); button("Veyrath",show_town)
 func victory():
  var got=extract_loot(); state.floor=0; save_game(); clear_screen("Lordran conquistata","res://assets/backgrounds/throne.jpg"); label("Aurelian è caduto."); button("Veyrath",show_town)
 
@@ -896,9 +1319,49 @@ func choose_hero(chosen):
  fade_to(func(): show_draft())
 func confirm_expedition():
  fade_to(func():
-  state.expedition=true; state.revives=0; state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0}; save_game()
-  if combat_context=="world": current_location="outpost"; selected_location="outpost"; marker_pos=loc_by_id("outpost").pos; discover_around("outpost"); show_continent_map()
-  else: state.floor=1; show_dungeon())
+  state.expedition=true; state.revives=0; state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0,"pact":""}; selected_pact=""; save_game(); show_pacts())
+func show_pacts():
+ screen="pact"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.82); play_music("portal"); var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("😈 PATTI COL DIAVOLO",Vector2(0,8),Vector2(vs.x,50),38 if land else 36)
+ overlay_label("Scegli esattamente 1 dei 10 patti. È obbligatorio, dura tutta la spedizione e non occupa slot reliquia.",Vector2(20,58),Vector2(vs.x-40,42),20 if land else 19)
+ var cols=5 if land else 2; var rows=2 if land else 5
+ var gap=10.0; var grid_y=104.0; var grid_h=vs.y-grid_y-92.0
+ var cw=(vs.x-32-gap*(cols-1))/cols; var ch=(grid_h-gap*(rows-1))/rows
+ var ids=PACTS.keys()
+ for i in ids.size():
+  var id=ids[i]; var col=i%cols; var row=i/cols
+  var x=16+col*(cw+gap); var y=grid_y+row*(ch+gap); var sel=selected_pact==id
+  var panel=Panel.new(); panel.position=Vector2(x,y); panel.size=Vector2(cw,ch); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  var ps=gold_panel(Color(.16,.03,.05,.98) if sel else Color(.07,.02,.04,.96)); ps.border_color=Color(1,.18,.18,1) if sel else Color(.55,.10,.12,.95); ps.set_border_width_all(5 if sel else 3); panel.add_theme_stylebox_override("panel",ps); overlay.add_child(panel)
+  var icon=TextureRect.new(); var ipath="res://assets/pacts/%s.png"%id
+  if ResourceLoader.exists(ipath): icon.texture=load(ipath)
+  icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  var ih=minf(ch*.28,cw*.42); icon.position=Vector2(x+(cw-ih)/2,y+6); icon.size=Vector2(ih,ih); overlay.add_child(icon)
+  var name_l=overlay_label(("✓ " if sel else "")+PACTS[id].name,Vector2(x+6,y+ih+4),Vector2(cw-12,40),19 if land else 18)
+  name_l.add_theme_color_override("font_color",Color(1,.82,.55))
+  var buff_l=overlay_label("BUFF: "+PACTS[id].buff,Vector2(x+8,y+ih+42),Vector2(cw-16,(ch-ih-46)*.52),16 if land else 15)
+  buff_l.add_theme_color_override("font_color",Color(.45,1,.55)); buff_l.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+  var deb_l=overlay_label("DEBUFF: "+PACTS[id].debuff,Vector2(x+8,y+ih+42+(ch-ih-46)*.52),Vector2(cw-16,(ch-ih-46)*.48),16 if land else 15)
+  deb_l.add_theme_color_override("font_color",Color(1,.38,.38)); deb_l.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+  var b=Button.new(); b.position=Vector2(x,y); b.size=Vector2(cw,ch); b.tooltip_text=PACTS[id].name+" — "+PACTS[id].desc
+  b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); b.add_theme_stylebox_override("hover",panel_style(Color(1,.15,.15,.14))); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.15,.15,.28))); b.add_theme_stylebox_override("focus",panel_style(Color(1,.5,.2,.22)))
+  b.pressed.connect(func(): selected_pact=id; play_sfx("click"); show_pacts()); overlay.add_child(b)
+ var confirm=overlay_button("Firma il patto selezionato" if selected_pact!="" else "Seleziona un patto per continuare",Vector2(vs.x/2-minf(300,vs.x*.42),vs.y-80),Vector2(minf(600,vs.x*.84),64),confirm_pact,25)
+ confirm.disabled=selected_pact==""
+func confirm_pact():
+ if not PACTS.has(selected_pact): return
+ expedition_state()["pact"]=selected_pact; sync_relic_maxhp(); save_game(); play_sfx("devour")
+ screen="pact_seal"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.88); var vs=get_viewport_rect().size
+ var icon=TextureRect.new(); icon.texture=load("res://assets/pacts/%s.png"%selected_pact); icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var isz=minf(vs.x,vs.y)*.42; icon.position=Vector2((vs.x-isz)/2,vs.y*.18); icon.size=Vector2(isz,isz); overlay.add_child(icon)
+ overlay_label("SIGILLO DEMONIACO ATTIVATO",Vector2(0,vs.y*.18+isz+18),Vector2(vs.x,52),34)
+ overlay_label(pact_name(),Vector2(24,vs.y*.18+isz+76),Vector2(vs.x-48,110),22)
+ var tw=create_tween(); tw.tween_interval(1.0); tw.tween_callback(proceed_after_pact)
+func proceed_after_pact():
+ selected_pact=""
+ fade_to(func():
+  if combat_context=="world" or state.floor<=0: combat_context="world"; current_location="outpost"; selected_location="outpost"; marker_pos=loc_by_id("outpost").pos; discover_around("outpost"); show_continent_map()
+  else: state.floor=max(1,state.floor); show_dungeon())
 func buy_large_dungeon():
  if spend_gold(160): state.large+=1; show_dungeon_merchant()
 func buy_potion_dungeon():
@@ -994,7 +1457,7 @@ func show_continent_map():
  var img=TextureRect.new(); img.texture=atlas; img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_SCALE; img.position=origin; img.size=drawn; overlay.add_child(img)
  var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.58))); overlay.add_child(top)
  overlay_label("Lordran — Macroarea 1",Vector2(0,2),Vector2(vs.x,52),36)
- overlay_label(relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
+ overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
  for poi in POIS:
   var c=origin+Vector2((poi.pos.x*1600.0-region.position.x)/region.size.x*drawn.x,(poi.pos.y*1212.0-region.position.y)/region.size.y*drawn.y); var id=poi.id
   var bw2=minf(210.0,vs.x*.30)
@@ -1176,7 +1639,7 @@ func show_castle():
    var line=Line2D.new(); line.points=PackedVector2Array([origin+CASTLE_NODES[id].pos*Vector2(iw,ih),origin+CASTLE_NODES[nxt].pos*Vector2(iw,ih)]); line.width=4; line.default_color=Color(.95,.78,.3,.9) if id==cs.current and avail.has(nxt) else Color(1,1,1,.35); overlay.add_child(line)
  var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.72))); overlay.add_child(top)
  overlay_label("Castello dei Cavalieri — scegli il percorso",Vector2(0,2),Vector2(vs.x,50),33)
- overlay_label(relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
+ overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
  for id in CASTLE_NODES:
   var n=CASTLE_NODES[id]; var c=origin+n.pos*Vector2(iw,ih); var done=cs.done.has(id); var open=avail.has(id)
   var label=("✓ " if done else "")+(n.icon+" " if n.icon!="" else "")+n.name
@@ -1225,7 +1688,7 @@ func show_castle_event():
    show_castle_event(),22); y+=72
  elif n.type=="cursed":
   overlay_button("Accetta: party -15% HP → reliquia 1 di 3",Vector2(px+32,y),Vector2(bw,64),func():
-   for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.15))
+   for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.15*heal_mult()))
    castle_mark_done(castle_node); offer_relic(func(): show_castle()),22); y+=76
   overlay_button("Rifiuta → 60 oro non assicurato",Vector2(px+32,y),Vector2(bw,64),func(): add_loot(60,0); castle_event_done("rifiuta"),22); y+=76
  overlay_button("Lascia / prosegui" if n.type=="merchant" else "Lascia (nodo completato)",Vector2(px+32,y),Vector2(bw,64),func(): castle_event_done("lascia"),22)
@@ -1266,7 +1729,7 @@ func travel_step():
  var tw=create_tween(); tw.tween_property(self,"marker_pos",to,.65)
  await tw.finished
  current_location=dest; selected_location=dest
- if not travel_event_done and travel_index<travel_route.size()-1 and randf()<.45:
+ if not travel_event_done and travel_index<travel_route.size()-1 and randf()<(.60 if has_relic("compass") else .45):
   travel_event_done=true; show_travel_event(); return
  if travel_index<travel_route.size()-1: travel_step(); return
  arrive_location()
