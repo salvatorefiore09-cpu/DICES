@@ -134,6 +134,7 @@ const PACTS={
  "eclipse":{"name":"IX · Patto dell'Eclissi","buff":"Round pari: +35% danni degli eroi.","debuff":"Round dispari: -25% danni degli eroi.","desc":"Gestione dei round."},
  "apocalypse":{"name":"X · Patto dell'Apocalisse","buff":"+75% danni di tutti gli eroi.","debuff":"Danni dei nemici +50% e HP massimi nemici +25%.","desc":"Potenza estrema, pericolo estremo."}}
 var selected_pact=""; var betrayal_active=false; var betrayal_heroes=[]
+var lodgings_filter="Tutti"; var lodgings_selected="julian"
 var relic_choices=[]; var relic_pending_continue=Callable(); var relic_replace_id=""
 var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
@@ -175,6 +176,8 @@ func _on_resize():
  elif screen=="portal": show_portal()
  elif screen in ["draft","draft_confirm"]: show_draft(false)
  elif screen=="pact": show_pacts()
+ elif screen=="lodgings": show_heroes()
+ elif screen=="talents": show_talent_tree()
  elif screen=="relic":
   if relic_replace_id!="": show_relic_replace()
   else: show_relic_choice()
@@ -370,7 +373,7 @@ func sync_relic_maxhp(remove_all=false):
   if has_pact("betrayal"): pct-=.15
   if betrayal_active: pct+=.25
  for h in party:
-  var desired=int(round(HEROES[h.id].hp*pct)); var applied=int(h.get("relic_maxhp_bonus",0)); var delta=desired-applied
+  var desired=int(round(hero_base_maxhp(h.id)*(pct+talent_sum(h.id,"maxhp")))); var applied=int(h.get("relic_maxhp_bonus",0)); var delta=desired-applied
   if delta!=0:
    h.maxhp=max(1,h.maxhp+delta)
    if delta>0: h.hp+=delta
@@ -386,6 +389,137 @@ func extract_loot():
  var es=expedition_state(); apply_debt(); sync_relic_maxhp(true); var g=es.unsecured_gold; var sh=es.unsecured_shards
  state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es.active=false; state.expedition=false; betrayal_active=false; betrayal_heroes=[]
  return [g,sh]
+
+var talent_selected_branch=0; var talent_selected_tier=0
+func hero_progress(id):
+ if not state.has("heroes_progress") or not state.heroes_progress is Dictionary: state["heroes_progress"]={}
+ if not state.heroes_progress.has(id) or not state.heroes_progress[id] is Dictionary: state.heroes_progress[id]={"level":1,"xp":0,"talents":[]}
+ var pr=state.heroes_progress[id]
+ if not pr.has("level"): pr["level"]=1
+ if not pr.has("xp"): pr["xp"]=0
+ if not pr.has("talents") or not pr.talents is Array: pr["talents"]=[]
+ pr.level=clampi(int(pr.level),1,50); pr.xp=maxi(0,int(pr.xp))
+ pr.talents=pr.talents.filter(func(t): return t is String)
+ return pr
+func hero_level(id): return int(hero_progress(id).level)
+func xp_next(level): return 60+level*12
+func talent_points_total(id): return mini(10,1+int(hero_level(id)/5)) # 1 punto iniziale +1 ogni 5 livelli: 10 punti entro il Lv 45
+func talent_points_spent(id): return hero_progress(id).talents.size()
+func talent_points_free(id): return maxi(0,talent_points_total(id)-talent_points_spent(id))
+func has_talent_node(id,b,t): return hero_progress(id).talents.has("%d-%d"%[b,t])
+func talent_sum(id,code):
+ var total=0.0
+ for key in hero_progress(id).talents:
+  var parts=key.split("-")
+  if parts.size()!=2: continue
+  var b=int(parts[0]); var t=int(parts[1])
+  if b<0 or b>2 or t<0 or t>4: continue
+  var node=TALENT_TREES[id].branches[b][1][t]
+  if node[1]==code: total+=float(node[2])
+ return total
+func party_talent_sum(code):
+ var total=0.0
+ for h in party: total+=talent_sum(h.id,code)
+ return total
+func hero_base_maxhp(id): return int(round(HEROES[id].hp*(1.0+(hero_level(id)-1)*.03)))
+func hero_atk(id): return HEROES[id].atk*(1.0+(hero_level(id)-1)*.025)
+func evolution_text(id):
+ var lv=hero_level(id)
+ if lv>=50: return "Evoluzione V · Capstone attivo"
+ if lv>=40: return "Evoluzione IV"
+ if lv>=30: return "Evoluzione III"
+ if lv>=20: return "Evoluzione II"
+ if lv>=10: return "Evoluzione I"
+ return "Forma base · Evoluzione I al Lv 10"
+func gain_xp(amount):
+ var msgs=[]
+ var party_ids=[]
+ for h in party: party_ids.append(h.id)
+ for id in HEROES:
+  var gain=amount if party_ids.has(id) else int(amount*.40)
+  if gain<=0: continue
+  var pr=hero_progress(id)
+  if pr.level>=50: continue
+  pr.xp+=gain
+  while pr.level<50 and pr.xp>=xp_next(pr.level):
+   pr.xp-=xp_next(pr.level); pr.level+=1
+   if party_ids.has(id): msgs.append("%s sale al livello %d!%s"%[HEROES[id].name,pr.level," Nuovo punto talento." if pr.level%5==0 and pr.level<=50 else ""])
+   if pr.level in [10,20,30,40,50] and party_ids.has(id): msgs.append("%s: %s"%[HEROES[id].name,evolution_text(id)])
+ return msgs
+func talent_desc(id,b,t):
+ var node=TALENT_TREES[id].branches[b][1][t]; var code=node[1]; var v=float(node[2]); var pct=int(round(v*100)); var nm=HEROES[id].name
+ match code:
+  "dmg": return "+%d%% danni di %s."%[pct,nm]
+  "dmg_low": return "+%d%% danni di %s contro nemici sotto il 50%% HP."%[pct,nm]
+  "dmg_exec": return "+%d%% danni di %s contro nemici sotto il 25%% HP."%[pct,nm]
+  "dmg_full": return "+%d%% danni di %s contro nemici a HP pieni."%[pct,nm]
+  "dmg_boss": return "+%d%% danni di %s contro boss e miniboss."%[pct,nm]
+  "dmg_early": return "+%d%% danni di %s nei primi 2 round."%[pct,nm]
+  "dmg_late": return "+%d%% danni di %s dal round 4."%[pct,nm]
+  "dmg_die6": return "+%d%% danni di %s con dado 6."%[pct,nm]
+  "dmg_die5": return "+%d%% danni di %s con dado 5 o 6."%[pct,nm]
+  "dmg_dielow": return "+%d%% danni di %s con dado 2 o 3."%[pct,nm]
+  "dmg_selflow": return "Sotto il 50%% HP: +%d%% danni di %s."%[pct,nm]
+  "tris": return "Tris del party: ulteriori +%d%% danni."%pct
+  "heal": return "Cure del party +%d%% finché %s è in party."%[pct,nm]
+  "incoming": return "Danni subiti da %s -%d%%."%[nm,pct]
+  "incoming_low": return "Sotto il 50%% HP: danni subiti da %s -%d%%."%[nm,pct]
+  "incoming_party": return "Danni subiti dal party -%d%% finché %s è in party."%[pct,nm]
+  "maxhp": return "HP massimi di %s +%d%%."%[nm,pct]
+  "kill_heal": return "Quando %s uccide un nemico: cura %d%% HP max."%[nm,pct]
+  "regen": return "Ogni round il party cura %s%% HP max."%str(v*100)
+  "lifesteal": return "%s ha %d%% lifesteal sui danni reali inflitti."%[nm,pct]
+  "poison_start": return "I nemici iniziano avvelenati per %d round (-3%% HP max/round)."%int(v)
+  "enemy_down": return "Danni dei nemici -%d%% finché %s è in party."%[pct,nm]
+  "dodge": return "%s: %d%% probabilità di schivare gli attacchi nemici."%[nm,pct]
+  "reflect": return "%s riflette il %d%% dei danni subiti all'attaccante."%[nm,pct]
+  "start_heal": return "A inizio combattimento il party cura %d%% HP max."%pct
+ return node[0]
+func show_talent_tree():
+ screen="talents"; var id=lodgings_selected; var hero=HEROES[id]; var pr=hero_progress(id)
+ begin_overlay("res://assets/backgrounds/talent_tree.jpg",.30); play_music("veyrath")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ var header=lodgings_panel(Vector2(12,10),Vector2(vs.x-24,104),lodgings_role_color(hero.role))
+ lodgings_label("%s · ALBERO DELLE ABILITÀ"%hero.name.to_upper(),Vector2(28,16),Vector2(vs.x-230,42),30,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.88,.58))
+ lodgings_label("Livello %d/50 · XP %d/%d · %s · Punti talento liberi %d (spesi %d/%d)"%[pr.level,pr.xp,xp_next(pr.level) if pr.level<50 else 0,evolution_text(id),talent_points_free(id),talent_points_spent(id),talent_points_total(id)],Vector2(30,60),Vector2(vs.x-230,48),18)
+ overlay_button("← Alloggi",Vector2(vs.x-182,26),Vector2(156,58),show_heroes,23)
+ var cap=TALENT_TREES[id].capstone
+ lodgings_label("CAPSTONE Lv 50 · %s: %s %s"%[cap[0],cap[1],"ATTIVO" if pr.level>=50 else "(bloccato)"],Vector2(24,118),Vector2(vs.x-48,54),17,HORIZONTAL_ALIGNMENT_CENTER,Color(1,.80,.35) if pr.level>=50 else Color(.85,.85,.9))
+ var top=178.0; var bottom=vs.y-(238.0 if not land else 196.0)
+ var col_x=[.19,.50,.81]
+ for b in 3:
+  lodgings_label(TALENT_TREES[id].branches[b][0],Vector2(vs.x*col_x[b]-150,top-34),Vector2(300,32),19,HORIZONTAL_ALIGNMENT_CENTER,lodgings_role_color(hero.role))
+  for t in 5:
+   var cy=bottom-(bottom-top)*float(t)/4.0; var cx=vs.x*col_x[b]
+   var owned=has_talent_node(id,b,t); var req=TALENT_LEVELS[t]
+   var can=not owned and pr.level>=req and talent_points_free(id)>0 and (t==0 or has_talent_node(id,b,t-1))
+   var sz=76.0 if not land else 64.0
+   var btn=overlay_button("✓" if owned else str(req),Vector2(cx-sz/2,cy-sz/2),Vector2(sz,sz),func(): talent_selected_branch=b; talent_selected_tier=t; play_sfx("click"); show_talent_tree(),26)
+   var col=Color(.45,.30,.05,.97) if owned else Color(.05,.28,.10,.95) if can else Color(.05,.05,.08,.92)
+   var st=gold_panel(col); st.set_corner_radius_all(int(sz/2))
+   if b==talent_selected_branch and t==talent_selected_tier: st.border_color=Color(1,.9,.4); st.set_border_width_all(5)
+   btn.add_theme_stylebox_override("normal",st); btn.tooltip_text=TALENT_TREES[id].branches[b][1][t][0]
+ var b=talent_selected_branch; var t=talent_selected_tier; var node=TALENT_TREES[id].branches[b][1][t]
+ var owned=has_talent_node(id,b,t); var req=TALENT_LEVELS[t]
+ var can=not owned and pr.level>=req and talent_points_free(id)>0 and (t==0 or has_talent_node(id,b,t-1))
+ var can_remove=owned and (t==4 or not has_talent_node(id,b,t+1))
+ var py=vs.y-(226.0 if not land else 184.0)
+ lodgings_panel(Vector2(12,py),Vector2(vs.x-24,vs.y-py-12),Color(1,.78,.28) if owned else lodgings_role_color(hero.role))
+ lodgings_label("%s · %s · richiede Lv %d%s"%[TALENT_TREES[id].branches[b][0],node[0],req," · SBLOCCATO" if owned else ""],Vector2(28,py+10),Vector2(vs.x-56,36),23,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
+ lodgings_label(talent_desc(id,b,t)+(" Prerequisito: nodo precedente del ramo." if t>0 else ""),Vector2(28,py+50),Vector2(vs.x-56,62),19)
+ var bw=minf(340,(vs.x-48)/2)
+ var invest=overlay_button("Investi 1 punto" if can else "Non disponibile",Vector2(24,vs.y-72),Vector2(bw,56),func(): invest_talent(id,b,t),23); invest.disabled=not can
+ var remove=overlay_button("Rimuovi (respec gratis)" if can_remove else "Rimuovi",Vector2(vs.x-24-bw,vs.y-72),Vector2(bw,56),func(): remove_talent(id,b,t),23); remove.disabled=not can_remove
+func invest_talent(id,b,t):
+ var pr=hero_progress(id)
+ if has_talent_node(id,b,t) or pr.level<TALENT_LEVELS[t] or talent_points_free(id)<=0: return
+ if t>0 and not has_talent_node(id,b,t-1): return
+ pr.talents.append("%d-%d"%[b,t]); sync_relic_maxhp(); save_game(); play_sfx("heal"); show_talent_tree()
+func remove_talent(id,b,t):
+ var pr=hero_progress(id)
+ if not has_talent_node(id,b,t): return
+ if t<4 and has_talent_node(id,b,t+1): return
+ pr.talents.erase("%d-%d"%[b,t]); sync_relic_maxhp(); save_game(); play_sfx("click"); show_talent_tree()
 func heal_mult():
  var m=1.0
  if has_relic("greedy_goblet"): m*=.8
@@ -395,6 +529,7 @@ func heal_mult():
  if has_relic("crystal_heart"): m*=1.5
  if has_pact("carnage"): m*=.50
  if has_pact("miser"): m*=.60
+ m*=1.0+party_talent_sum("heal")
  return m
 func is_boss_combat(): return boss_index>=0 or combat_context=="palude"
 func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
@@ -449,6 +584,21 @@ func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
  if has_relic("primordial_die") and face=="6":
   if has_relic("cursed_dice"): m+=.25
   if has_relic("crimson_eye"): m+=.15
+ if hi>=0 and hi<party.size():
+  var tid=party[hi].id
+  m+=talent_sum(tid,"dmg")
+  if combat_round<=2: m+=talent_sum(tid,"dmg_early")
+  if combat_round>=4: m+=talent_sum(tid,"dmg_late")
+  if face=="6": m+=talent_sum(tid,"dmg_die6")
+  if face in ["5","6"]: m+=talent_sum(tid,"dmg_die5")
+  if face in ["2","3"]: m+=talent_sum(tid,"dmg_dielow")
+  if party[hi].hp<party[hi].maxhp*.5: m+=talent_sum(tid,"dmg_selflow")
+  if hero_level(tid)>=50: m+=float(TALENT_TREES[tid].capstone[2])
+  if target!=null:
+   if target.hp<target.maxhp*.5: m+=talent_sum(tid,"dmg_low")
+   if target.hp<target.maxhp*.25: m+=talent_sum(tid,"dmg_exec")
+   if target.hp>=target.maxhp: m+=talent_sum(tid,"dmg_full")
+   if is_boss_combat() or combat_is_miniboss: m+=talent_sum(tid,"dmg_boss")
  if target!=null:
   if has_relic("executioners_blade") and target.hp<target.maxhp*.25: m+=.25
   if target.status.get("poison",0)>0 and has_relic("infernal_mark"): m+=.20
@@ -467,12 +617,16 @@ func incoming_mult(hi=-1):
  if has_relic("tyrants_crown"): m*=1.20
  if has_relic("fortress_of_the_gods"): m*=.75
  if has_relic("last_wish") and last_wish_active: m*=1.30
+ m*=1.0-minf(.35,party_talent_sum("incoming_party"))
  if hi>=0 and hi<party.size():
+  m*=1.0-minf(.40,talent_sum(party[hi].id,"incoming"))
+  if party[hi].hp<party[hi].maxhp*.5: m*=1.0-minf(.40,talent_sum(party[hi].id,"incoming_low"))
+  if hero_level(party[hi].id)>=50: m*=.90
   if has_relic("wall") and party[hi].hp<party[hi].maxhp*.3: m*=.75
   if has_relic("balance") and assigned.has(hi) and dice[assigned[hi]] in ["2","4","6"]: m*=.90
  return m
 func enemy_damage_factor(e):
- var m=1.0
+ var m=1.0-minf(.30,party_talent_sum("enemy_down"))
  if has_relic("chains_of_hell"): m*=.80
  if has_pact("devourer"): m*=1.25
  if has_pact("apocalypse"): m*=1.50
@@ -486,6 +640,8 @@ func on_enemy_killed(e,killer=-1):
  if pct>0: heal_party(pct); log_lines.append("Reliquie: uccisione cura party %d%% HP max"%int(pct*100))
  combat_kills+=1
  if has_relic("crimson_fury"): log_lines.append("Crimson Fury: +%d%% danni fino a fine combattimento"%(combat_kills*5))
+ if killer>=0 and killer<party.size() and party[killer].hp>0 and talent_sum(party[killer].id,"kill_heal")>0:
+  var kh=talent_sum(party[killer].id,"kill_heal"); party[killer].hp=min(party[killer].maxhp,party[killer].hp+int(party[killer].maxhp*kh*heal_mult())); log_lines.append("Talento: %s cura %d%% HP max per l'uccisione"%[HEROES[party[killer].id].name,int(kh*100)])
  if has_relic("soul_devourer") and killer>=0 and killer<party.size() and party[killer].hp>0:
   party[killer].hp=min(party[killer].maxhp,party[killer].hp+int(party[killer].maxhp*.10*heal_mult())); log_lines.append("Soul Devourer: %s cura 10%% HP max"%HEROES[party[killer].id].name)
  if has_relic("eye_of_the_abyss"):
@@ -511,7 +667,7 @@ func on_hero_death(hi):
 func damage_hero(hi,dmg,attacker=null,enemy_attack=false):
  var h=party[hi]
  if dmg<=0 or h.hp<=0: return 0
- var dodge_chance=.15 if has_relic("wing") else 0.0
+ var dodge_chance=(.15 if has_relic("wing") else 0.0)+talent_sum(h.id,"dodge")
  if enemy_attack and dodge_chance>0 and randf()<dodge_chance:
   queue_fx("hero_%d"%hi,"SCHIVATO",Color(.7,1.6,2),"defend","enemy_%d"%enemies.find(attacker) if attacker!=null else ""); log_lines.append("Schivata: %s evita l'attacco"%HEROES[h.id].name); return 0
  var was_alive=h.hp>0
@@ -523,7 +679,7 @@ func damage_hero(hi,dmg,attacker=null,enemy_attack=false):
  if dmg>0 and has_relic("pact_of_resilience"): resilience_stacks=min(5,resilience_stacks+1)
  if h.hp>0 and h.hp<h.maxhp*.2 and has_relic("phoenix_tear") and not phoenix_tear_used.get(hi,false):
   phoenix_tear_used[hi]=true; h.hp=min(h.maxhp,h.hp+int(h.maxhp*.15*heal_mult())); queue_fx("hero_%d"%hi,"PHOENIX TEAR +15%",Color(2,1.2,.35),"heal","",true); log_lines.append("Phoenix Tear: %s cura 15%% HP max"%HEROES[h.id].name)
- var reflect_pct=.10 if has_relic("mirror") else 0.0
+ var reflect_pct=(.10 if has_relic("mirror") else 0.0)+talent_sum(h.id,"reflect")
  if attacker!=null and reflect_pct>0 and dmg>0:
   var reflected=max(1,int(dmg*reflect_pct)); attacker.hp-=reflected; queue_fx("enemy_%d"%enemies.find(attacker),"-%d specchio"%reflected,Color(1.5,1.5,2),"hit"); log_lines.append("Riflesso: %d danni a %s"%[reflected,attacker.name])
   if attacker.hp<=0: on_enemy_killed(attacker)
@@ -569,6 +725,11 @@ func start_combat_relics():
  if has_relic("blood_of_the_ancient_god"):
   for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.03))
   log_lines.append("Blood of the Ancient God: party -3% HP max · +10% danni questo round")
+ if party_talent_sum("poison_start")>0:
+  for e in enemies: e.status["poison"]=maxi(int(party_talent_sum("poison_start")),e.status.get("poison",0))
+  log_lines.append("Talenti: nemici avvelenati %d round (-3%% HP max/round)"%int(party_talent_sum("poison_start")))
+ if party_talent_sum("start_heal")>0:
+  heal_party(party_talent_sum("start_heal")); log_lines.append("Talenti: party cura %d%% HP max a inizio combattimento"%int(party_talent_sum("start_heal")*100))
 func relic_rarity(id): return RELICS[id].get("rarity","base")
 func relic_rarity_label(id):
  var r=relic_rarity(id)
@@ -740,14 +901,111 @@ func show_merchant():
  var b=building_button("Compra Pozione Grande",r,0,buy_large_town); b.disabled=state.gold<160; building_back(r)
 func show_storage():
  var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione.","res://assets/backgrounds/storage_interior.jpg"); building_back(r)
+const TALENT_TREES={
+ "julian":{"branches":[["Firma — Marchio",[["Marchio Inciso","dmg_low",0.08],["Marchio Doppio","dmg",0.06],["Marchio Condiviso","kill_heal",0.06],["Marchio Profondo","dmg_exec",0.15],["Signore del Marchio","dmg_boss",0.18]]],["Difesa — Servo",[["Servo Legato","maxhp",0.08],["Servo Evoluto","incoming",0.08],["Assorbimento Spettrale","incoming_low",0.15],["Eredità","regen",0.01],["Servo Sovrano","incoming_party",0.08]]],["Maestria — Ombre",[["Servo che Agisce","dmg_early",0.1],["Ombre Affamate","lifesteal",0.06],["Patto Oscuro","dmg_selflow",0.15],["Legione Minore","tris",0.08],["Apoteosi Minore","dmg_die6",0.2]]]],"capstone":["Apoteosi","Marchio potenziato e Servo al limite massimo: +25% danni di Julian e -10% danni subiti.",0.25]},
+ "altair":{"branches":[["Firma — Invisibilità",[["Ombra Silenziosa","dmg_die5",0.08],["Passo del Corvo","dmg",0.06],["Invisibilità Evoluta","dodge",0.08],["Estate","dmg_early",0.12],["Colpo del Corvo","dmg_die6",0.22]]],["Difesa — Ombra",[["Senso Allenato","dodge",0.06],["Riflesso","incoming",0.08],["Passo Leggero","incoming_low",0.15],["Velo del Corvo","regen",0.01],["Intoccabile","dodge",0.1]]],["Maestria — Assassinio",[["Colpo Basso","dmg_low",0.1],["Colpo Doppio","dmg_full",0.12],["Assassinio","dmg_exec",0.18],["Lama Opportunista","kill_heal",0.06],["Esecuzione Silenziosa","dmg_boss",0.15]]]],"capstone":["Colpo del Corvo Supremo","Critico da invisibile devastante: +25% danni di Altair e -10% danni subiti.",0.25]},
+ "dante":{"branches":[["Firma — Stylish Combat",[["Doppio Bersaglio","dmg_full",0.1],["Stile Crescente","dmg_late",0.1],["Stile Perfetto","dmg_die6",0.15],["Stile Infrangibile","dmg",0.08],["Spettacolo Finale","tris",0.1]]],["Difesa — Devil Trigger",[["Sangue Demoniaco","maxhp",0.08],["Pelle Demoniaca","incoming",0.08],["Devil Prolungato","incoming_low",0.15],["Rigenerazione","regen",0.01],["Ultimo in Piedi","dodge",0.08]]],["Maestria — Arsenal",[["Corvo e Colomba","dmg_early",0.1],["Cacciatore di Boss","dmg_boss",0.15],["Arsenal Pesante","dmg_low",0.1],["Colpo di Grazia","dmg_exec",0.18],["Devil Arsenal","dmg_die5",0.12]]]],"capstone":["Devil Trigger Definitivo","Forma demoniaca definitiva: +30% danni di Dante e -10% danni subiti.",0.3]},
+ "nix":{"branches":[["Firma — Fiale",[["Fiale Stabilizzate","dmg_die5",0.08],["Fuoco Persistente","dmg_low",0.1],["Veleno Concentrato","poison_start",2],["Fulmine Controllato","enemy_down",0.06],["Doppia Fiala","dmg_die6",0.2]]],["Difesa — Antidoti",[["Antidoto","incoming",0.08],["Filtro Alchemico","heal",0.1],["Siero Rigenerante","regen",0.01],["Scudo Chimico","incoming_party",0.06],["Immunità","incoming_low",0.15]]],["Maestria — Catalizzatore",[["Catalizzatore Carico","dmg_late",0.12],["Esplosione a Catena","tris",0.08],["Reagenti Instabili","dmg",0.08],["Catalizzatore Evoluto","dmg_boss",0.15],["Alchimia Perfetta","dmg_exec",0.18]]]],"capstone":["Alchimia Perfetta Suprema","Tutte e tre le fiale in armonia: +25% danni di Nix e -10% danni subiti.",0.25]},
+ "malenia":{"branches":[["Firma — Parry",[["Parry Affilato","dmg_early",0.1],["Contrattacco","reflect",0.12],["Parry Doppio","dodge",0.08],["Lama Reattiva","dmg_die5",0.1],["Parry Perfetto","dmg_die6",0.2]]],["Difesa — Guardia",[["Guardia Evoluta","incoming_party",0.08],["Guardia Stretta","incoming_low",0.15],["Postura Salda","maxhp",0.08],["Muro di Lame","incoming",0.1],["Guardia Assoluta","incoming_party",0.1]]],["Maestria — Ultima Lama",[["Ultima Lama","dmg_selflow",0.15],["Lama Spezzata","dmg",0.08],["Immortale","kill_heal",0.08],["Ultimo Respiro","dmg_exec",0.18],["Fioritura","dmg_boss",0.15]]]],"capstone":["Fioritura Scarlatta","Ultima Lama potenziata e immunità ai controlli: +30% danni di Malenia e -10% danni subiti.",0.3]},
+ "deathwing":{"branches":[["Firma — Rage",[["Rage Crescente","dmg_late",0.1],["Furia","dmg_selflow",0.15],["Rage Doppio","dmg_die6",0.18],["Urlo di Guerra","enemy_down",0.06],["Berserker","dmg",0.1]]],["Difesa — Pelle Corazzata",[["Pelle Corazzata","incoming",0.08],["Tank Evoluto","incoming_party",0.08],["Massa Inarrestabile","maxhp",0.1],["Furia Difensiva","incoming_low",0.15],["Muro Vivente","incoming_party",0.1]]],["Maestria — Sete",[["Sete","lifesteal",0.06],["Uccisione","kill_heal",0.08],["Sete Profonda","lifesteal",0.08],["Predatore","dmg_low",0.1],["Divoratore","dmg_exec",0.18]]]],"capstone":["Berserker Supremo","Furia totale a costo di sangue: +30% danni di DeathWing e -10% danni subiti.",0.3]},
+ "cassia":{"branches":[["Firma — Tempo Denso",[["Tempo Denso","enemy_down",0.05],["Rallentamento Profondo","enemy_down",0.06],["Eco Temporale","dmg_late",0.1],["Tempo Spezzato","tris",0.08],["Signora del Tempo","dmg_boss",0.15]]],["Difesa — Stasi",[["Stasi","incoming_party",0.06],["Stasi Lunga","incoming",0.1],["Velo Cronale","dodge",0.08],["Stasi di Massa","enemy_down",0.08],["Cronostasi Difensiva","incoming_low",0.15]]],["Maestria — Riavvolgimento",[["Riavvolgimento","heal",0.1],["Secondo Respiro","regen",0.01],["Turno Rubato","dmg_early",0.12],["Destino Riscritto","kill_heal",0.08],["Cronostasi","dmg",0.1]]]],"capstone":["Cronostasi Suprema","Riavvolgimento al 70% HP e Stasi gratuita: +25% danni di Cassia e -10% danni subiti.",0.25]},
+ "wraith":{"branches":[["Firma — Ampolla",[["Ampolla Capiente","dmg_late",0.1],["Artiglio","dmg",0.08],["Mietitura","dmg_low",0.12],["Ampolla Traboccante","tris",0.08],["Grido","dmg_boss",0.18]]],["Difesa — Velo",[["Velo","incoming",0.08],["Forma Caduta","incoming_low",0.15],["Seconda Vita","kill_heal",0.08],["Spettro Intangibile","dodge",0.1],["Velo Assoluto","incoming_party",0.08]]],["Maestria — Apoteosi",[["Decadimento Lento","regen",0.01],["Soglia Abbassata","dmg_early",0.1],["Apoteosi","dmg_die6",0.18],["Eco Spettrale","reflect",0.15],["Mietitore","dmg_exec",0.2]]]],"capstone":["Grido dell'Abisso","Party potenziato dall'Ampolla: +30% danni di Wraith e -10% danni subiti.",0.3]},
+ "kratos":{"branches":[["Firma — Resolve",[["Resolve","dmg_late",0.1],["Resolve Doppio","kill_heal",0.06],["Furia Spartana","dmg_selflow",0.15],["Resolve Massimo","dmg",0.1],["Ira degli Dei","dmg_boss",0.18]]],["Difesa — Guard",[["Guard","incoming",0.1],["Intercept","incoming_party",0.08],["Guard Evoluta","maxhp",0.1],["Scudo di Ares","incoming_low",0.15],["Guard Assoluta","incoming_party",0.1]]],["Maestria — Godbreaker",[["Cleaver","dmg_full",0.12],["Earthshaker","enemy_down",0.06],["Judgment","dmg_exec",0.18],["Cleaver Divino","dmg_die6",0.2],["Godbreaker","dmg_low",0.12]]]],"capstone":["Godbreaker Supremo","Judgment devastante: +30% danni di Kratos e -10% danni subiti.",0.3]},
+ "pharos":{"branches":[["Firma — Orso",[["Orso Potente","dmg_late",0.12],["Forma Rapida","dmg_early",0.08],["Orso Lunare","maxhp",0.1],["Ultimo Turno","dmg_boss",0.18],["Apice Lunare","dmg_exec",0.2]]],["Difesa — Elfo",[["Elfo Guaritore","heal",0.1],["Corteccia","incoming",0.08],["Radici Protettive","incoming_party",0.06],["Rigenerazione Naturale","regen",0.015],["Guardiano della Foresta","incoming_low",0.15]]],["Maestria — Druido",[["Druido","heal",0.12],["Esausto Ridotto","dmg",0.06],["Revive Naturale","kill_heal",0.06],["Sinergia Selvaggia","tris",0.08],["Cuore della Foresta","start_heal",0.1]]]],"capstone":["Apice Lunare Supremo","Attacco finale dell'Orso: +30% danni di Pharos e -10% danni subiti.",0.3]},
+ "tribilion":{"branches":[["Firma — Orchestra",[["Orchestra","dmg_late",0.1],["Assolo","dmg",0.06],["Orchestra Piena","tris",0.1],["Crescendo","dmg_die6",0.15],["Sinfonia","dmg_boss",0.15]]],["Difesa — Coro",[["Coro","heal",0.1],["Difendi Armonico","incoming_party",0.08],["Melodia Curativa","regen",0.01],["Scudo Sonoro","incoming",0.1],["Coro Celeste","start_heal",0.08]]],["Maestria — Bis",[["Bis","dmg_die5",0.1],["Encore","kill_heal",0.06],["Ritmo Incalzante","dmg_early",0.1],["Cap Spedizione","dmg_low",0.1],["Gran Finale","dmg_exec",0.18]]]],"capstone":["Sinfonia Suprema","Orchestra al massimo: +25% danni di Tribilion e -10% danni subiti.",0.25]},
+ "tyrande":{"branches":[["Firma — Cura",[["Cura Potenziata","heal",0.1],["Cura Party","heal",0.12],["Luce Lunare","dmg",0.06],["Cura Suprema","heal",0.15],["Fonte di Elune","regen",0.015]]],["Difesa — Benedizione",[["Benedizione","incoming_party",0.08],["Scudo di Elune","incoming",0.1],["Grazia","dodge",0.08],["Benedizione Maggiore","incoming_party",0.1],["Aegis Lunare","incoming_low",0.15]]],["Maestria — Resurrezione",[["Revive","kill_heal",0.06],["Ordine Anti-Morte","start_heal",0.08],["Mass Resurrect","heal",0.12],["Luce Purificatrice","dmg_boss",0.12],["Resurrezione Perfetta","tris",0.08]]]],"capstone":["Resurrezione Perfetta Suprema","Mass Resurrect perfetta: +25% danni di Tyrande e -10% danni subiti.",0.25]},
+ "vesper":{"branches":[["Firma — Sete Cremisi",[["Sete","lifesteal",0.05],["Sete Profonda","lifesteal",0.07],["Brand","dmg_low",0.1],["Brand Profondo","dmg",0.08],["Patto Cremisi","dmg_boss",0.15]]],["Difesa — Chains",[["Chains","enemy_down",0.06],["Chains Pesanti","enemy_down",0.08],["Velo di Sangue","incoming",0.08],["Catene Difensive","incoming_party",0.06],["Chains Supreme","incoming_low",0.15]]],["Maestria — Communion",[["Communion","heal",0.1],["Scarlet Judgment","tris",0.08],["Communion Profonda","regen",0.01],["Giudizio Cremisi","dmg_exec",0.18],["Comunione Cremisi","kill_heal",0.08]]]],"capstone":["Comunione Cremisi Suprema","Communion al massimo: +25% danni di Vesper e -10% danni subiti.",0.25]},
+}
+const TALENT_LEVELS=[5,15,25,35,45]
+const HERO_DETAILS={
+ "julian":{"class":"Warlock","attack":"2 bersagli: 100% sul primo, 70% sul secondo. Ogni nemico colpito viene Marchiato.","defend":"Il Servo Ombra assorbe il 75% dei danni diretti a Julian.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Marchio: +10% danni subiti. Al primo Marchio nasce il Servo Ombra al 50% delle statistiche; cresce con le uccisioni Marchiate, massimo 75%."},
+ "altair":{"class":"Rogue","attack":"2 bersagli: 100% sul primo, 70% sul secondo. Con faccia 5 o 6 diventa invisibile.","defend":"Diventa subito invisibile; il prossimo attacco colpisce entrambi i bersagli al 100%.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Da invisibile: critico garantito +40%. Colpo alle Spalle: +20% contro nemici sotto il 50% HP."},
+ "dante":{"class":"Cacciatore di Demoni","attack":"2 bersagli con Corvo e Colomba: 100% sul primo, 70% sul secondo; ogni colpo genera Stile.","defend":"Subisce il 50% dei danni e guadagna Stile.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Stile: +7% danni per carica, massimo 8. Devil Trigger sotto il 10% HP contro miniboss/boss: HP pieni, +50% danni e +30% statistiche."},
+ "nix":{"class":"Alchimista","attack":"1 bersaglio al 100% e lancia una fiala casuale: Fuoco, Veleno o Fulmine per 2 round.","defend":"Subisce il 60% dei danni; chi la attacca viene sempre avvelenato.","heal":"Cura se stessa del 15% degli HP massimi.","ability":"Catalizzatore: ogni 5 effetti applicati esplode per 150% dei danni di Nix, +10% per effetto sul nemico. Faccia 6: due fiale."},
+ "malenia":{"class":"Cavaliere","attack":"2 bersagli: 100% sul primo, 70% sul secondo.","defend":"Parry: subisce il 50% dei danni e contrattacca al 60%, massimo 2 volte per round.","heal":"Cura se stessa del 15% degli HP massimi.","ability":"Guardia: gli alleati subiscono solo il 20% dei danni, 10% se Malenia è sotto il 50% HP. Ultima Lama: a 1 HP, immortale 2 turni con +50% danni, poi muore."},
+ "deathwing":{"class":"Barbaro","attack":"1 bersaglio con tutta l'azione a +35% danni; ogni attacco costa il 3% degli HP massimi, senza poterlo uccidere.","defend":"Assorbe tutti i danni del party, attenuati del 25%.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Rage e lifesteal: le uccisioni curano l'8%; sotto il 25% HP subisce il 20% di danni in meno."},
+ "cassia":{"class":"Cronomante","attack":"1 bersaglio al 100%; chi attacca viene Rallentato.","defend":"Assorbe tutti i danni del party, attenuati del 25%; la seconda metà del danno che la colpisce viene dispersa.","heal":"Cura se stessa del 15% degli HP massimi.","ability":"Tempo Denso: Rallentato infligge -15% danni. Stasi blocca un nemico, ricarica 3 round. Riavvolgimento annulla un wipe una volta per spedizione, senza curare i nemici."},
+ "wraith":{"class":"Entità Spettrale","attack":"1 bersaglio al 100%; la sua potenza cresce con l'Ampolla.","defend":"Assorbe tutti i danni del party, attenuati del 25%.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Ampolla persistente con soglie 25/50/75/95%. Seconda Vita dal 15%: torna al 40% HP una volta per combattimento."},
+ "kratos":{"class":"Godbreaker","attack":"1 bersaglio al 110%. Titan's Cleaver colpisce 2 nemici al 150%, ricarica 2 round.","defend":"Guard: Kratos subisce -40% danni, gli alleati -10%; intercetta il danno di un alleato 70/30.","heal":"Cura se stesso del 20% degli HP massimi.","ability":"Resolve, massimo 5: ogni stack +6% danni inflitti e -2% subiti. Earthshaker 65% ad area; Judgment 220% più bonus Resolve."},
+ "pharos":{"class":"Druido","attack":"Da elfo 1 bersaglio al 100%. Nei round 4-7 diventa Orso: +50% danni.","defend":"Da elfo mitiga il 10% dei danni del party. Da Orso il dado Difendi è inefficace.","heal":"Da elfo cura tutto il party del 25% e può rianimare. Da Orso il dado Cura è inefficace.","ability":"Forma Orso automatica nei round 4-7. Dopo la trasformazione è Esausto: -10% danni, -5% cure, +3% danni subiti."},
+ "tribilion":{"class":"Bardo","attack":"1 bersaglio al 100%, potenziato dall'Orchestra.","defend":"Mitiga il 10% dei danni del party e cura se stesso del 5%.","heal":"Cura tutto il party del 20% e può rianimare un compagno.","ability":"Orchestra Continua: parte da +5%, cresce del 3,5% a round, massimo +30% in combattimento. Bis: un alleato con faccia 6 aggiunge un round di Orchestra."},
+ "tyrande":{"class":"Sacerdote","attack":"1 bersaglio al 100% con luce lunare.","defend":"Mitiga il 10% dei danni del party.","heal":"Cura tutto il party del 25% e può rianimare un compagno al 50% HP.","ability":"Mass Resurrect: solo in caso di wipe, riporta tutto il party al 100% HP una volta per spedizione."},
+ "vesper":{"class":"Bloodweaver","attack":"1 bersaglio al 100%; Brand aumenta i danni subiti dal nemico del 12% per 2 round.","defend":"Mitiga il 10% dei danni del party. Chains riduce i danni nemici del 20% per 2 round.","heal":"Eccezione Supporto: cura solo se stessa del 30% degli HP massimi.","ability":"Patto della Sete Cremisi: finché Vesper vive, tutto il party ha 15% lifesteal. Communion converte il 50% dei danni reali in cura all'alleato più ferito, massimo 10% HP a round."}}
+func lodgings_role_color(role):
+ return Color(.35,.62,1) if role=="Tank" else Color(1,.42,.30) if role=="DPS" else Color(.38,.92,.55)
+func lodgings_panel(pos,size,border):
+ var panel=Panel.new(); panel.position=pos; panel.size=size; panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var style=gold_panel(Color(.025,.025,.045,.94)); style.border_color=border; style.set_border_width_all(3); panel.add_theme_stylebox_override("panel",style); overlay.add_child(panel); return panel
+func lodgings_label(text,pos,size,font=20,align=HORIZONTAL_ALIGNMENT_LEFT,color=Color.WHITE):
+ var l=overlay_label(text,pos,size,font,align); l.vertical_alignment=VERTICAL_ALIGNMENT_TOP; l.add_theme_color_override("font_color",color); return l
+func lodgings_party_member(id):
+ for h in party:
+  if h.id==id: return h
+ return {}
 func show_heroes():
- clear_screen("Alloggi","res://assets/backgrounds/alloggi_interior.jpg")
- for id in HEROES: add_unit_card(HEROES[id].name+" · "+HEROES[id].role,"res://assets/heroes/%s_front.webp"%id,"HP %d · ATK %d"%[HEROES[id].hp,HEROES[id].atk])
- button("Indietro",show_town)
-func add_unit_card(n,img,sub):
- var h=HBoxContainer.new(); content.add_child(h); var t=TextureRect.new(); t.custom_minimum_size=Vector2(110,140); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
- if ResourceLoader.exists(img): t.texture=load(img)
- h.add_child(t); var l=Label.new(); l.text=n+"\n"+sub; l.add_theme_font_size_override("font_size",24); h.add_child(l)
+ screen="lodgings"; begin_overlay("res://assets/backgrounds/alloggi_interior.jpg",.66); play_music("veyrath")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ if not HEROES.has(lodgings_selected): lodgings_selected="julian"
+ var header=lodgings_panel(Vector2(14,12),Vector2(vs.x-28,92),Color(.78,.58,.22,.95))
+ lodgings_label("ALLOGGI DI VEYRATH",Vector2(34,20),Vector2(vs.x-250,48),36,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.88,.58))
+ lodgings_label("13 eroi · tocca una scheda per statistiche, attacco, Difendi, Cura e abilità",Vector2(36,66),Vector2(vs.x-250,34),19,HORIZONTAL_ALIGNMENT_LEFT,Color(.88,.88,.92))
+ overlay_button("← Veyrath",Vector2(vs.x-196,28),Vector2(168,60),show_town,24)
+ var filters=["Tutti","Tank","DPS","Supporto"]; var fw=(vs.x-28-3*10)/4.0
+ for i in filters.size():
+  var f=filters[i]; var b=overlay_button(f,Vector2(14+i*(fw+10),116),Vector2(fw,54),func(): lodgings_filter=f; play_sfx("click"); show_heroes(),23)
+  if lodgings_filter==f: b.add_theme_stylebox_override("normal",gold_panel(Color(.38,.25,.06,.98)))
+ var ids=[]
+ for id in HEROES:
+  if lodgings_filter=="Tutti" or HEROES[id].role==lodgings_filter: ids.append(id)
+ if not ids.has(lodgings_selected): lodgings_selected=ids[0]
+ var detail_rect=Rect2(14,182,vs.x-28,372) if not land else Rect2(vs.x*.635,182,vs.x*.365-14,vs.y-196)
+ var grid_rect=Rect2(14,566,vs.x-28,vs.y-580) if not land else Rect2(14,182,vs.x*.635-24,vs.y-196)
+ show_lodgings_detail(detail_rect,land)
+ var cols=3 if not land else 4
+ var rows=int(ceil(float(ids.size())/cols)); var gap=10.0
+ var cw=(grid_rect.size.x-gap*(cols-1))/cols; var ch=(grid_rect.size.y-gap*(rows-1))/rows
+ for i in ids.size():
+  var id=ids[i]; var hero=HEROES[id]; var col=i%cols; var row=i/cols
+  var pos=grid_rect.position+Vector2(col*(cw+gap),row*(ch+gap)); var selected=id==lodgings_selected
+  lodgings_panel(pos,Vector2(cw,ch),Color(1,.78,.28) if selected else lodgings_role_color(hero.role))
+  var member=lodgings_party_member(id)
+  var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%id); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  sprite.position=pos+Vector2(4,4); sprite.size=Vector2(cw*.42,ch-8); overlay.add_child(sprite)
+  lodgings_label(hero.name,pos+Vector2(cw*.44,8),Vector2(cw*.54,34),20,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.92,.72))
+  lodgings_label(hero.role+" · "+HERO_DETAILS[id].class,pos+Vector2(cw*.44,42),Vector2(cw*.54,28),16,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
+  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero.hp
+  lodgings_label(hp_text+" · ATK %d · Lv %d"%[hero.atk,hero_level(id)],pos+Vector2(cw*.44,72),Vector2(cw*.54,30),17)
+  if not member.is_empty(): lodgings_label("IN PARTY",pos+Vector2(cw*.44,ch-34),Vector2(cw*.54,28),16,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55))
+  var hit=Button.new(); hit.position=pos; hit.size=Vector2(cw,ch); hit.focus_mode=Control.FOCUS_ALL; hit.tooltip_text=hero.name
+  hit.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); hit.add_theme_stylebox_override("hover",panel_style(Color(1,.78,.28,.16))); hit.add_theme_stylebox_override("pressed",panel_style(Color(1,.78,.28,.28))); hit.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.22)))
+  var hero_id=id; hit.pressed.connect(func(): lodgings_selected=hero_id; play_sfx("click"); show_heroes()); overlay.add_child(hit)
+func show_lodgings_detail(rect,land):
+ var id=lodgings_selected; var hero=HEROES[id]; var detail=HERO_DETAILS[id]; var member=lodgings_party_member(id)
+ lodgings_panel(rect.position,rect.size,lodgings_role_color(hero.role))
+ var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%id); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ if land:
+  sprite.position=rect.position+Vector2(8,8); sprite.size=Vector2(150,150); overlay.add_child(sprite)
+  var x=rect.position.x+166; var w=rect.size.x-184
+  lodgings_label(hero.name,Vector2(x,rect.position.y+14),Vector2(w,42),31,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
+  lodgings_label(hero.role+" · "+detail.class,Vector2(x,rect.position.y+58),Vector2(w,30),20,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
+  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero.hp
+  lodgings_label(hp_text+"    ATK %d"%hero.atk,Vector2(x,rect.position.y+92),Vector2(w,32),22)
+  if not member.is_empty(): lodgings_label("IN PARTY",Vector2(x,rect.position.y+126),Vector2(w,28),17,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55))
+  lodgings_label("ATTACCO  "+detail.attack+"\nDIFENDI  "+detail.defend+"\nCURA  "+detail.heal+"\nABILITÀ  "+detail.ability,Vector2(rect.position.x+18,rect.position.y+166),Vector2(rect.size.x-36,rect.size.y-240),17)
+  lodgings_talent_button(rect)
+ else:
+  sprite.position=rect.position+Vector2(10,10); sprite.size=Vector2(rect.size.x*.30,rect.size.y-20); overlay.add_child(sprite)
+  var x=rect.position.x+rect.size.x*.325; var w=rect.size.x*.655
+  lodgings_label(hero.name,Vector2(x,rect.position.y+12),Vector2(w,44),34,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
+  lodgings_label(hero.role+" · "+detail.class,Vector2(x,rect.position.y+56),Vector2(w,30),21,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
+  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero.hp
+  lodgings_label(hp_text+"    ATK %d"%hero.atk,Vector2(x,rect.position.y+88),Vector2(w,32),22)
+  lodgings_label("ATTACCO  "+detail.attack+"\nDIFENDI  "+detail.defend+"\nCURA  "+detail.heal+"\nABILITÀ  "+detail.ability,Vector2(x,rect.position.y+126),Vector2(w,rect.size.y-200),17)
+  lodgings_talent_button(rect)
+func lodgings_talent_button(rect):
+ var id=lodgings_selected; var pr=hero_progress(id)
+ var b=overlay_button("🌳 Albero Talenti · Lv %d · punti liberi %d"%[pr.level,talent_points_free(id)],Vector2(rect.position.x+rect.size.x-330,rect.position.y+rect.size.y-62),Vector2(316,52),func(): talent_selected_branch=0; talent_selected_tier=0; show_talent_tree(),20)
+ return b
 func continent_hotspot(name,img_rect,norm,fn,locked=false):
  var b=city_hotspot(name,img_rect,norm,fn)
  b.add_theme_font_size_override("font_size",26)
@@ -805,7 +1063,7 @@ func show_draft(new_choices=true):
   var info_y=img_rect.position.y+img_rect.size.y*.665
   var panel=Panel.new(); panel.position=Vector2(cx-card_w/2,info_y); panel.size=Vector2(card_w,maxf(126,img_rect.size.y*.24)); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_theme_stylebox_override("panel",panel_style(Color(.02,.02,.05,.88))); overlay.add_child(panel)
   overlay_label(HEROES[id].name,Vector2(cx-card_w/2+8,info_y+4),Vector2(card_w-16,44),30 if land else 25)
-  overlay_label("%s · HP %d · ATK %d"%[HEROES[id].role,HEROES[id].hp,HEROES[id].atk],Vector2(cx-card_w/2+8,info_y+48),Vector2(card_w-16,34),20 if land else 15)
+  overlay_label("%s · Lv %d · HP %d · ATK %d"%[HEROES[id].role,hero_level(id),hero_base_maxhp(id),int(round(hero_atk(id)))],Vector2(cx-card_w/2+8,info_y+48),Vector2(card_w-16,34),20 if land else 15)
   overlay_label(ABILITIES[id],Vector2(cx-card_w/2+12,info_y+82),Vector2(card_w-24,panel.size.y-88),19 if land else 14)
   var b=Button.new(); b.position=Vector2(cx-card_w/2,img_rect.position.y+img_rect.size.y*.13); b.size=Vector2(card_w,img_rect.size.y*.85); b.tooltip_text="Scegli "+HEROES[id].name
   b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); b.add_theme_stylebox_override("hover",panel_style(Color(1,.75,.25,.16))); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.75,.25,.34))); b.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.20)))
@@ -984,6 +1242,7 @@ func tris_info():
    if has_relic("primordial_die") and f=="6": bonus+=.15
    if f=="6" and has_relic("royal_die"): bonus+=.25
    if has_relic("spiral"): bonus+=expedition_state().tris_count*.10
+   bonus+=party_talent_sum("tris")
    return [1.0+bonus,("TRIS DI 6! +%d%% danni" if f=="6" else "TRIS! +%d%% danni")%int(round(bonus*100))]
  if assigned.size()>=3 and has_relic("paradox"):
   var vals={}
@@ -1155,10 +1414,11 @@ func resolve_round():
    if has_relic("fates_die") and face=="6": fate_bonus+=.10; log_lines.append("Fate's Die: prossimo dado assegnato +10% danni")
    var n=2 if hero.role=="DPS" and h.id!="nix" else 1
    for ti in min(n,targets.size()):
-    var e=targets[ti]; var target_factor=1.0 if n==1 or ti==0 else .7; var dmg=int(hero.atk*mult*tris_mult*hero_damage_mult(face,hi,e,action_mult)*target_factor*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0))
+    var e=targets[ti]; var target_factor=1.0 if n==1 or ti==0 else .7; var dmg=int(hero_atk(h.id)*mult*tris_mult*hero_damage_mult(face,hi,e,action_mult)*target_factor*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0))
     if e.status.get("fire",0)>0: dmg=int(dmg*1.05)
     if e.get("palude",false): dmg=max(1,int(dmg*.65))
     e.hp-=dmg
+    if talent_sum(h.id,"lifesteal")>0 and h.hp>0: h.hp=min(h.maxhp,h.hp+int(maxi(0,dmg)*talent_sum(h.id,"lifesteal")))
     if has_relic("eternal_ember") and e.hp>0: e.status["ember"]=2
     if e.hp<=0: on_enemy_killed(e,hi)
     queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) else ""])
@@ -1204,6 +1464,8 @@ func resolve_round():
   grant_devil_immune_if_alone()
  if has_relic("candle") and combat_round%3==0 and party.any(func(h): return h.hp>0):
   heal_party(.03); log_lines.append("Candela: party cura 3% HP max")
+ if party_talent_sum("regen")>0 and party.any(func(h): return h.hp>0):
+  heal_party(party_talent_sum("regen")); log_lines.append("Talenti: party cura %s%% HP max"%str(party_talent_sum("regen")*100))
  if has_relic("regenerative_blood") and party.any(func(h): return h.hp>0):
   heal_party(.01); log_lines.append("Regenerative Blood: party cura 1% HP max")
  for h in party: h["defend"]=false
@@ -1278,7 +1540,9 @@ func combat_won():
  var gold=CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
  var is_elite=combat_context=="castle" and castle_node=="elite"
  var got=add_loot(gold,shards,true,is_boss_combat(),is_elite); gold=got[0]; shards=got[1]
- victory_loot=["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),pact_text(),relic_text()]
+ var xp_gain=220 if is_boss_combat() else 150 if is_elite else 60+cave_room*15 if combat_context=="cave" else 90 if combat_context=="castle" else 70+state.floor*2
+ var xp_msgs=gain_xp(xp_gain)
+ victory_loot=["+%d XP party (fuori party 40%%)"%xp_gain]+xp_msgs+["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),pact_text(),relic_text()]
  if has_relic("amphora") and randf()<.20:
   var extra=add_loot(30,2,true,is_boss_combat(),is_elite); victory_loot.append("Anfora: ricompensa extra +%d oro · +%d Schegge"%extra)
  # Resta sulla scena del fight: nemici a 0 HP, eroi e musica del combattimento invariati.
@@ -1315,7 +1579,7 @@ func upgrade_estus():
  if state.gold>=300 and state.shards>=10: state.gold-=300; state.shards-=10; state.estus_max+=1; state.estus=state.estus_max; save_game(); show_blacksmith()
 func choose_hero(chosen):
  if transitioning: return
- party.append({"id":chosen,"hp":HEROES[chosen].hp,"maxhp":HEROES[chosen].hp}); draft_role+=1
+ party.append({"id":chosen,"hp":hero_base_maxhp(chosen),"maxhp":hero_base_maxhp(chosen)}); draft_role+=1
  fade_to(func(): show_draft())
 func confirm_expedition():
  fade_to(func():
