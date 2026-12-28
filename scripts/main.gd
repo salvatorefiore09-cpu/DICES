@@ -20,7 +20,7 @@ var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
-var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0; var guild_message="" # ripresa da dove la playlist hub era stata interrotta
+var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0; var restore_dialogue_step=0; var restore_dialogue_id="lordran"; var guild_message="" # ripresa da dove la playlist hub era stata interrotta
 const RELICS={
  "vampiric_crown":{"name":"Corona Vampirica","icon":"👑","desc":"Quando un nemico muore, il party cura 5% HP max."},
  "broken_hourglass":{"name":"Clessidra Rotta","icon":"⏳","desc":"Ogni 3° round: +20% danni degli eroi."},
@@ -134,9 +134,9 @@ const PACTS={
  "eclipse":{"name":"IX · Patto dell'Eclissi","buff":"Round pari: +35% danni degli eroi.","debuff":"Round dispari: -25% danni degli eroi.","desc":"Gestione dei round."},
  "apocalypse":{"name":"X · Patto dell'Apocalisse","buff":"+75% danni di tutti gli eroi.","debuff":"Danni dei nemici +50% e HP massimi nemici +25%.","desc":"Potenza estrema, pericolo estremo."}}
 var selected_pact=""; var pact_offers=[]; var betrayal_active=false; var betrayal_heroes=[]
-var lodgings_filter="Tutti"; var lodgings_selected="julian"
+var lodgings_filter="Tank"; var lodgings_selected="deathwing"; var lodgings_view="classes"
 var relic_choices=[]; var relic_pending_continue=Callable(); var relic_replace_id=""
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -183,6 +183,8 @@ func _on_resize():
  elif screen=="intro": layout_intro()
  elif screen=="bob_welcome": show_bob_welcome(bob_welcome_step)
  elif screen=="guild": show_guild()
+ elif screen=="guild_restore": show_guild_restore()
+ elif screen=="restore_dialogue": show_restore_dialogue(restore_dialogue_id,restore_dialogue_step)
  elif screen=="relic":
   if relic_replace_id!="": show_relic_replace()
   else: show_relic_choice()
@@ -961,7 +963,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1021,7 +1023,7 @@ func show_town():
  var iw=minf(vs.x,(vs.y-250)*16.0/9.0); var ih=iw*9.0/16.0; var img_rect=Rect2(Vector2((vs.x-iw)/2,118+maxf(0,(vs.y-210-ih)/2)),Vector2(iw,ih))
  var city=TextureRect.new(); city.texture=load(city_bg()); city.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; city.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; city.position=img_rect.position; city.size=img_rect.size; overlay.add_child(city)
  city_hotspot("Fabbro",img_rect,Rect2(0,.27,.175,.55),show_blacksmith)
- city_hotspot("Alloggi",img_rect,Rect2(.155,.16,.165,.47),show_heroes)
+ city_hotspot("Alloggi",img_rect,Rect2(.155,.16,.165,.47),enter_lodgings)
  city_hotspot("Guild Hall",img_rect,Rect2(.315,.09,.365,.60),show_guild)
  city_hotspot("Magazzino",img_rect,Rect2(.675,.16,.15,.25),show_storage)
  city_hotspot("Portale",img_rect,Rect2(.705,.40,.12,.31),show_portal)
@@ -1042,12 +1044,14 @@ func building_button(text,rect,slot,fn):
 func building_back(rect):
  building_button("Indietro",rect,1,show_town)
 # NPC di Veyrath: nomi/ruoli di Mercante e Custode sono provvisori, in attesa di
-# nomi e sprite definitivi di Salvatore. Bob e Garron sono canonici.
+# nomi e sprite definitivi di Salvatore. Bob, Vehra e Garron sono canonici.
 const VEYRATH_NPCS={
  "bob":{"name":"Bob, il sindaco","sprite":"res://assets/npc/bob_mayor_drunk.png","lines":[
   "Benvenuti a Veyrath. Sono Bob, il sindaco: tengo insieme la città, i registri e, nei giorni buoni, anche le mie ginocchia.",
   "Il mondo è spezzato in otto continenti, ma tranquilli: per ogni continente ho preparato un modulo. Ne mancano solo sette firme.",
   "Se tornate da una spedizione con oro e Schegge, passate dal Portale e mettete tutto al sicuro. Gli eroi morti non compilano ricevute."]},
+ "vehra":{"name":"Vehra, la più anziana di Veyrath","sprite":"res://assets/npc/vehra_front.png","lines":[
+  "Sono Vehra, la più anziana di Veyrath... e la moglie di Bob."]},
  "garron":{"name":"Garron Ironhand","sprite":"res://assets/npc/garron_ironhand_front.png","lines":[
   "Martello ritrovato, forgia accesa. A Veyrath almeno le incudini non cercano di uccidermi.",
   "Vuoi più cariche Estus? Porta oro e Schegge. Io batto il metallo, tu cerca di non farti battere dai mostri.",
@@ -1084,16 +1088,114 @@ const BOB_SAVE_LINES=[
  "Vai tranquillo, figliolo: ho messo i tuoi ricordi nel cassetto delle posate, proprio tra il cavatappi rotto e l'antani della domenica."]
 func guild_save():
  save_game(); guild_message=BOB_SAVE_LINES[randi()%BOB_SAVE_LINES.size()]; show_guild()
+# Restauro Veyrath: niente pagamento. Ogni grado 2-7 si sblocca completando
+# il continente indicato (regola di Salvatore, 28 dicembre 2026).
+const RESTORE_GRADES=[
+ {"stage":2,"continent":"lordran","name":"Lordran"},
+ {"stage":3,"continent":"new_tokyo","name":"New Tokyo"},
+ {"stage":4,"continent":"lumiere","name":"Lumière"},
+ {"stage":5,"continent":"continent_5","name":"Continente 5"},
+ {"stage":6,"continent":"infernum","name":"Infernum"},
+ {"stage":7,"continent":"final_continent","name":"Continente finale"}]
+func continent_completed(id):
+ var done=state.get("continents_completed",{})
+ if done is Dictionary and bool(done.get(id,false)): return true
+ return bool(state.get(id+"_completed",false))
 func guild_restore():
- # Costo/requisiti di restauro non ancora definiti da Salvatore: per ora il
- # pulsante avanza di uno stadio (max 7) e salva; da bilanciare con lui.
- if city_stage()>=7:
-  guild_message="Veyrath è già allo stadio 7, il massimo. Più restaurata di così diventa un'altra città e poi devo rifare tutti i moduli... hic."
- else:
-  state["city_stage"]=city_stage()+1; save_game()
-  guild_message="Fatto! Veyrath è salita allo stadio %d su 7. Ho già firmato tre permessi, perso due timbri e brindato una volta sola. Per ora."%city_stage()
+ show_guild_restore()
+func apply_restore(grade):
+ var stage=int(grade.stage)
+ if stage!=city_stage()+1 or not continent_completed(grade.continent): return
+ state["city_stage"]=stage; save_game()
+ if stage==2:
+  # Dialogo canonico di Salvatore dopo il restauro legato a Lordran.
+  # La descrizione scherzosa dell'upgrade non aggiunge elementi reali alla scena.
+  show_restore_dialogue("lordran",0); return
+ if stage==3:
+  # Dialogo canonico di Salvatore dopo il restauro legato a New Tokyo.
+  # La descrizione scherzosa dell'upgrade non aggiunge elementi reali alla scena.
+  show_restore_dialogue("new_tokyo",0); return
+ if stage==4:
+  # Dialogo canonico di Salvatore dopo il restauro legato a Lumière.
+  # La descrizione scherzosa dell'upgrade non aggiunge elementi reali alla scena.
+  show_restore_dialogue("lumiere",0); return
+ guild_message="Fatto! Veyrath è salita allo stadio %d su 7. Ho già firmato tre permessi, perso due timbri e brindato una volta sola. Per ora."%stage
  show_guild()
+const RESTORE_LORDRAN_DIALOGUE=[
+ {"speaker":"Bob","text":"Ah, sei tornato. Hai ucciso il Papa-Re. Ottimo. Ho preparato un modulo per la sua anima. L'hai portata? No? Pazienza, la fattura te la mando lo stesso. In triplice copia.","button":"Chi era il Papa-Re?"},
+ {"speaker":"Bob","text":"Un grande uomo. Un uomo di fede. Un uomo che vendeva indulgenze a prezzo fisso, con tre fasce di reddito. Io ero il suo contabile. Tecnicamente sono il contabile di un'anima dannata. Il che mi rende... un commercialista con esperienza.","button":"Continua"},
+ {"speaker":"Vehra","text":"Papa-Re! L'ho conosciuto. No, l'ha conosciuto mio cugino. No, mio cugino sono io. Comunque aveva un cappello. Un cappello enorme. E il cappello gli parlava.","button":"Continua"},
+ {"speaker":"Bob","text":"Vhera, il cappello non gli parlava.","button":"Continua"},
+ {"speaker":"Vehra","text":"Il cappello gli parlava. E lui rispondeva. Una volta ho sentito il cappello dire: 'Distruggi tutto'. E il Papa ha detto: 'Subito, cappello'. E poi ha bruciato un villaggio. Ma era un villaggio brutto. Quindi nessuno si è lamentato.","button":"Continua"},
+ {"speaker":"Bob","text":"Vhera. Il Papa-Re aveva un accordo commerciale con entità che non definirei... comuni. Il cappello, tecnicamente, era un dispositivo di comunicazione. Ecco. L'ho detto. Adesso ho bisogno di firmare qualcosa per dimenticarlo.","button":"Con chi aveva un accordo?"},
+ {"speaker":"Bob","text":"Con qualcuno che aveva bisogno di un cappello. Non lo so, non era nella mia giurisdizione. Io tenevo i conti. I conti erano in ordine. Il resto... era sopra il mio livello di competenza.","button":"Concludi dialogo"}]
+const RESTORE_NEW_TOKYO_DIALOGUE=[
+ {"speaker":"Bob","text":"Ah, sei tornato. Hai spento... come si chiamava. La corporazione. Quella con il logo. Il logo con il... vabbè, l'hai spenta. Ottimo. Ho un modulo per le corporazioni estinte. È nuovo. L'ho inventato stamattina.","button":"Cosa voleva la corporazione?"},
+ {"speaker":"Bob","text":"Voleva capire la Frattura. Voleva capire i portali. Voleva capire perché il mondo è a pezzi e come rimetterlo insieme. In teoria per salvarlo. In pratica per venderlo a rate.","button":"Continua"},
+ {"speaker":"Vehra","text":"Troppe luci. Troppe. Mi fanno male gli occhi. E anche il fegato. Le luci fanno male al fegato, lo dico sempre. Nessuno mi crede.","button":"Continua"},
+ {"speaker":"Bob","text":"Vhera, le luci non fanno male al fegato.","button":"Continua"},
+ {"speaker":"Vehra","text":"Le luci di Tokyo sì. Una volta ho visto una luce. Mi ha detto di bere. Io ho bevuto. Poi ho visto un'altra luce. Mi ha detto di bere ancora. Poi sono finita in un posto con tante luci e tante persone che ballavano. Non ricordo altro.","button":"Continua"},
+ {"speaker":"Bob","text":"Vhera, quella era una festa.","button":"Continua"},
+ {"speaker":"Vehra","text":"Era Tokyo. O una festa. O una festa a Tokyo. Comunque il capo della corporazione aveva un occhio solo. E l'altro occhio era un neon. E il neon diceva 'compra'. E io ho comprato. Non ricordo cosa. Ma ho comprato.","button":"Continua"},
+ {"speaker":"Bob","text":"La corporazione studiava la Frattura. Aveva trovato un modo per aprire i portali senza chiave. Il che è tecnicamente possibile. Tecnicamente pericoloso. Tecnicamente... ecco perché il mondo è a pezzi. Qualcuno ha aperto un portale e non l'ha chiuso.","button":"Chi ha aperto il portale?"},
+ {"speaker":"Bob","text":"Non lo so. Ma il cappello del Papa-Re lo sapeva. E il capo della corporazione lo sapeva. E io ho un modulo per le cose che non so. Lo compilo. È catartico.","button":"Concludi dialogo"}]
+const RESTORE_LUMIERE_DIALOGUE=[
+ {"speaker":"Bob","text":"Ah, sei tornato. Hai... come si dice... hai tagliato la testa al problema. Ottimo. Ho un modulo per le teste tagliate. È in francese. Non lo capisco. Ma ce l'ho.","button":"Cosa è successo a Lumière?"},
+ {"speaker":"Bob","text":"Rivoluzione. Aristocratici contro popolo. Popolo contro aristocratici. Aristocratici contro aristocratici. Popolo contro popolo. Un gran casino. Ma il vero affare era sotto. Gli aristocratici sapevano qualcosa. Qualcosa di grosso. E hanno provato a fermarlo con... con una ghigliottina.","button":"Continua"},
+ {"speaker":"Vehra","text":"Ah, la mia vecchia amica! No, non era mia amica. Era mia zia. No, mia zia era la ghigliottina. O era la fornaia? Comunque tagliava bene. Tagliava tutto bene. Teste, pane, formaggio. Una volta ha tagliato un uomo. L'uomo era mio marito. O era il mio pane. Non ricordo.","button":"Continua"},
+ {"speaker":"Bob","text":"Vhera, la ghigliottina non tagliava il pane.","button":"Continua"},
+ {"speaker":"Vehra","text":"La ghigliottina tagliava tutto. E poi gli aristocratici dicevano: 'Tagliamo le teste per salvarlo'. 'Lui' chi? Boh. Ma lo dicevano. E ridevano. E bevevano. E poi tagliavano.","button":"Continua"},
+ {"speaker":"Bob","text":"Gli aristocratici di Lumière avevano scoperto un rituale. Un rituale per... sigillare qualcosa. Qualcuno. Non so chi. Ma il rituale richiedeva sangue nobile. Ecco perché tagliavano le teste. Non era una rivoluzione. Era una... una pratica burocratica. Con il sangue. Io ho un modulo per i rituali di sangue. È in tre lingue. Tutte morte.","button":"Cosa sigillavano?"},
+ {"speaker":"Bob","text":"Qualcosa che era già sigillato. Il rituale ha funzionato. In parte. Ha sigillato la cosa sbagliata. O ha aperto la cosa giusta. Non lo so. Ho un modulo per le cose sbagliate. E uno per le cose giuste. E uno per le cose che non so. Li compilo tutti. È il mio lavoro.","button":"Concludi dialogo"}]
+func show_restore_dialogue(id,step):
+ restore_dialogue_id=id
+ var dialogue=RESTORE_LUMIERE_DIALOGUE if id=="lumiere" else (RESTORE_NEW_TOKYO_DIALOGUE if id=="new_tokyo" else RESTORE_LORDRAN_DIALOGUE)
+ restore_dialogue_step=clampi(step,0,dialogue.size()-1); screen="restore_dialogue"; begin_overlay("res://assets/backgrounds/guild_hall_interior.jpg",.28); play_music("veyrath")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ var line=dialogue[restore_dialogue_step]
+ # Bob davanti agli interni della Guild Hall; Vehra arriva di lato dalla sua prima battuta.
+ var bh=vs.y*(.68 if land else .58); var bw2=bh*.50
+ if restore_dialogue_step<2:
+  npc_sprite("res://assets/npc/bob_mayor_drunk.png",Vector2((vs.x-bw2)/2,4),Vector2(bw2,bh))
+ else:
+  var gap=minf(70,vs.x*.06); var pair_w=bw2*2+gap; var start_x=(vs.x-pair_w)/2
+  npc_sprite("res://assets/npc/bob_mayor_drunk.png",Vector2(start_x,4),Vector2(bw2,bh))
+  npc_sprite("res://assets/npc/vehra_front.png",Vector2(start_x+bw2+gap,4),Vector2(bw2,bh))
+ var pw=minf(920,vs.x-32); var ph=minf(390 if land else 470,vs.y*.46); var px=(vs.x-pw)/2; var py=vs.y-ph-18
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.96))); overlay.add_child(panel)
+ overlay_label(line.speaker,Vector2(px+28,py+14),Vector2(pw-56,52),32,HORIZONTAL_ALIGNMENT_LEFT)
+ var body=overlay_label(line.text,Vector2(px+28,py+72),Vector2(pw-56,ph-168),24 if land else 25,HORIZONTAL_ALIGNMENT_LEFT); body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var last=restore_dialogue_step>=dialogue.size()-1
+ var next_fn=func():
+  if last:
+   state["restore_"+restore_dialogue_id+"_dialogue_seen"]=true; guild_message=""; save_game(); show_guild()
+  else: show_restore_dialogue(restore_dialogue_id,restore_dialogue_step+1)
+ overlay_button(line.button,Vector2(px+28,py+ph-88),Vector2(pw-56,68),next_fn,27)
+func show_guild_restore():
+ screen="guild_restore"; begin_overlay("res://assets/backgrounds/guild_hall_interior.jpg",.35); play_music("veyrath")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ var pw=minf(860,vs.x-32); var ph=minf(vs.y-32,760 if land else 900); var px=(vs.x-pw)/2; var py=(vs.y-ph)/2
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.96))); overlay.add_child(panel)
+ overlay_label("Restaura Veyrath · stadio attuale %d/7"%city_stage(),Vector2(px+28,py+14),Vector2(pw-56,52),30,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label("Il restauro non si paga: ogni grado si sblocca completando il continente indicato.",Vector2(px+28,py+68),Vector2(pw-56,58),22,HORIZONTAL_ALIGNMENT_LEFT)
+ var top=py+132; var avail=ph-132-92; var rh=avail/6.0
+ for i in RESTORE_GRADES.size():
+  var grade=RESTORE_GRADES[i]; var stage=int(grade.stage); var y=top+i*rh
+  var status=""; var enabled=false
+  if city_stage()>=stage: status="✓ Completato"
+  elif stage>city_stage()+1: status="🔒 Prima raggiungi il grado %d"%(stage-1)
+  elif continent_completed(grade.continent): status="Sbloccato — tocca per restaurare"; enabled=true
+  else: status="🔒 Completa %s"%grade.name
+  var b=overlay_button("Grado %d · %s\n%s"%[stage,grade.name,status],Vector2(px+28,y+4),Vector2(pw-56,rh-8),func(): apply_restore(grade),24)
+  b.disabled=not enabled
+ overlay_button("Indietro",Vector2(px+28,py+ph-80),Vector2(pw-56,64),show_guild,25)
 func show_guild():
+ if city_stage()>=2 and not bool(state.get("restore_lordran_dialogue_seen",false)):
+  show_restore_dialogue("lordran",0); return
+ if city_stage()>=3 and not bool(state.get("restore_new_tokyo_dialogue_seen",false)):
+  show_restore_dialogue("new_tokyo",0); return
+ if city_stage()>=4 and not bool(state.get("restore_lumiere_dialogue_seen",false)):
+  show_restore_dialogue("lumiere",0); return
  screen="guild"; begin_overlay("res://assets/backgrounds/guild_hall_interior.jpg",.22); play_music("veyrath")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
  # Bob grande davanti agli interni della Guild Hall, pannello in basso.
@@ -1106,7 +1208,6 @@ func show_guild():
  var body=overlay_label(msg,Vector2(px+28,py+66),Vector2(pw-56,ph-262),24 if land else 25,HORIZONTAL_ALIGNMENT_LEFT); body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
  var bw3=(pw-72)/2
  var restore_btn=overlay_button("Restaura Veyrath",Vector2(px+28,py+ph-184),Vector2(bw3,76),guild_restore,26)
- restore_btn.disabled=city_stage()>=7
  overlay_button("Salva partita",Vector2(px+44+bw3,py+ph-184),Vector2(bw3,76),guild_save,26)
  overlay_button("Indietro",Vector2(px+28,py+ph-92),Vector2(pw-56,68),func(): guild_message=""; show_town(),25)
 func garron_sprite(pos,sz):
@@ -1204,69 +1305,136 @@ func lodgings_party_member(id):
  for h in party:
   if h.id==id: return h
  return {}
+func enter_lodgings():
+ lodgings_view="classes"; show_heroes()
+func lodgings_class_title(role):
+ return "Potenzia i Tank" if role=="Tank" else "Potenzia i DPS" if role=="DPS" else "Potenzia i Supporti"
+func lodgings_class_desc(role):
+ return "Assorbono i danni e proteggono tutto il party." if role=="Tank" else "Infliggono i danni principali e chiudono i combattimenti." if role=="DPS" else "Curano, rianimano e potenziano i compagni."
+func lodgings_hero_ids(role):
+ var ids=[]
+ for id in HEROES:
+  if HEROES[id].role==role: ids.append(id)
+ return ids
+func lodgings_header(vs,land,subtitle,back_text,back_fn):
+ lodgings_panel(Vector2(14,12),Vector2(vs.x-28,96),Color(.78,.58,.22,.95))
+ var title_w=maxf(240.0,vs.x-452.0)
+ lodgings_label("ALLOGGI DI VEYRATH",Vector2(34,18),Vector2(title_w,44),31 if land else 24,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.88,.58))
+ lodgings_label(subtitle,Vector2(36,62),Vector2(title_w,36),18,HORIZONTAL_ALIGNMENT_LEFT,Color(.90,.90,.94))
+ # Vehra, la più anziana di Veyrath e moglie di Bob, si trova negli Alloggi.
+ npc_sprite("res://assets/npc/vehra_front.png",Vector2(vs.x-430,10),Vector2(54,88))
+ overlay_button("Parla con Vehra",Vector2(vs.x-378,28),Vector2(190,60),func(): show_veyrath_npc("vehra",show_heroes),21)
+ overlay_button(back_text,Vector2(vs.x-180,28),Vector2(164,60),back_fn,22)
 func show_heroes():
  screen="lodgings"; begin_overlay("res://assets/backgrounds/alloggi_interior.jpg",.66); play_music("veyrath")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- if not HEROES.has(lodgings_selected): lodgings_selected="julian"
- var header=lodgings_panel(Vector2(14,12),Vector2(vs.x-28,92),Color(.78,.58,.22,.95))
- lodgings_label("ALLOGGI DI VEYRATH",Vector2(34,20),Vector2(vs.x-250,48),36,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.88,.58))
- lodgings_label("13 eroi · tocca una scheda per statistiche, attacco, Difendi, Cura e abilità",Vector2(36,66),Vector2(vs.x-250,34),19,HORIZONTAL_ALIGNMENT_LEFT,Color(.88,.88,.92))
- overlay_button("← Veyrath",Vector2(vs.x-196,28),Vector2(168,60),show_town,24)
- var filters=["Tutti","Tank","DPS","Supporto"]; var fw=(vs.x-28-3*10)/4.0
- for i in filters.size():
-  var f=filters[i]; var b=overlay_button(f,Vector2(14+i*(fw+10),116),Vector2(fw,54),func(): lodgings_filter=f; play_sfx("click"); show_heroes(),23)
-  if lodgings_filter==f: b.add_theme_stylebox_override("normal",gold_panel(Color(.38,.25,.06,.98)))
- var ids=[]
- for id in HEROES:
-  if lodgings_filter=="Tutti" or HEROES[id].role==lodgings_filter: ids.append(id)
+ if lodgings_view=="classes": show_lodgings_classes(vs,land)
+ else: show_lodgings_heroes(vs,land)
+func show_lodgings_classes(vs,land):
+ lodgings_header(vs,land,"Scegli chi potenziare · Vehra è qui","← Veyrath",show_town)
+ var roles=["Tank","DPS","Supporto"]; var gap=14.0
+ var area=Rect2(14,124,vs.x-28,vs.y-152)
+ var cw=(area.size.x-gap*2)/3.0 if land else area.size.x
+ var ch=area.size.y if land else (area.size.y-gap*2)/3.0
+ for i in roles.size():
+  var role=roles[i]; var ids=lodgings_hero_ids(role); var col=lodgings_role_color(role)
+  var pos=area.position+(Vector2(i*(cw+gap),0) if land else Vector2(0,i*(ch+gap)))
+  var panel=lodgings_panel(pos,Vector2(cw,ch),col)
+  var style=panel.get_theme_stylebox("panel").duplicate(); style.set_border_width_all(4); panel.add_theme_stylebox_override("panel",style)
+  var pad=22.0; var inner_w=cw-pad*2
+  lodgings_label(lodgings_class_title(role),pos+Vector2(pad,16),Vector2(inner_w-52,48),32,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.92,.72))
+  lodgings_label("›",pos+Vector2(cw-58,10),Vector2(40,56),42,HORIZONTAL_ALIGNMENT_CENTER,col)
+  lodgings_label("%d eroi · %s"%[ids.size(),lodgings_class_desc(role)],pos+Vector2(pad,66),Vector2(inner_w,58),19,HORIZONTAL_ALIGNMENT_LEFT,Color(.90,.90,.94))
+  var free_points=0; var names=[]
+  for id in ids:
+   free_points+=talent_points_free(id); names.append("%s Lv %d"%[HEROES[id].name,hero_level(id)])
+  var badge="● %d punti talento liberi"%free_points if free_points>0 else "Nessun punto talento libero"
+  lodgings_label(badge,pos+Vector2(pad,124),Vector2(inner_w,34),19,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.82,.38) if free_points>0 else Color(.72,.72,.78))
+  lodgings_label(" · ".join(names),pos+Vector2(pad,158),Vector2(inner_w,58),18,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
+  # Ritagli degli eroi della classe lungo il fondo della scheda.
+  var strip_h=minf(240.0,maxf(104.0,ch-250.0)); var strip_y=pos.y+ch-strip_h-14.0; var sw=inner_w/float(ids.size())
+  for j in ids.size():
+   var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%ids[j]); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
+   sprite.position=Vector2(pos.x+pad+j*sw,strip_y); sprite.size=Vector2(sw,strip_h); overlay.add_child(sprite)
+  var hit=Button.new(); hit.position=pos; hit.size=Vector2(cw,ch); hit.focus_mode=Control.FOCUS_ALL; hit.tooltip_text=lodgings_class_title(role)
+  hit.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); hit.add_theme_stylebox_override("hover",panel_style(Color(col.r,col.g,col.b,.14))); hit.add_theme_stylebox_override("pressed",panel_style(Color(col.r,col.g,col.b,.26))); hit.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.18)))
+  var role_copy=role
+  hit.pressed.connect(func(): lodgings_filter=role_copy; lodgings_view="heroes"; lodgings_selected=lodgings_hero_ids(role_copy)[0]; play_sfx("click"); show_heroes())
+  overlay.add_child(hit)
+func show_lodgings_heroes(vs,land):
+ if not ["Tank","DPS","Supporto"].has(lodgings_filter): lodgings_filter="Tank"
+ var ids=lodgings_hero_ids(lodgings_filter)
  if not ids.has(lodgings_selected): lodgings_selected=ids[0]
- var detail_rect=Rect2(14,182,vs.x-28,372) if not land else Rect2(vs.x*.635,182,vs.x*.365-14,vs.y-196)
- var grid_rect=Rect2(14,566,vs.x-28,vs.y-580) if not land else Rect2(14,182,vs.x*.635-24,vs.y-196)
+ lodgings_header(vs,land,"%s · %d eroi"%[lodgings_class_title(lodgings_filter),ids.size()],"← Classi",func(): lodgings_view="classes"; play_sfx("click"); show_heroes())
+ # Le stesse tre classi restano a portata di tocco per cambiare schermata.
+ var roles=["Tank","DPS","Supporto"]; var tw=(vs.x-28-20)/3.0
+ for i in roles.size():
+  var role=roles[i]; var role_copy=role
+  var b=overlay_button(lodgings_class_title(role),Vector2(14+i*(tw+10),118),Vector2(tw,54),func(): lodgings_filter=role_copy; lodgings_selected=lodgings_hero_ids(role_copy)[0]; play_sfx("click"); show_heroes(),22)
+  if lodgings_filter==role:
+   var st=gold_panel(Color(.34,.24,.07,.98)); st.border_color=lodgings_role_color(role); st.set_border_width_all(3); b.add_theme_stylebox_override("normal",st)
+   b.add_theme_color_override("font_color",Color(1,.92,.72))
+ var body_y=184.0; var body_h=vs.y-body_y-16.0
+ var detail_rect:Rect2; var grid_rect:Rect2
+ if land:
+  grid_rect=Rect2(14,body_y,vs.x*.40,body_h)
+  detail_rect=Rect2(24+vs.x*.40,body_y,vs.x-38-vs.x*.40,body_h)
+ else:
+  var detail_h=clampf(body_h*.46,400.0,500.0)
+  detail_rect=Rect2(14,body_y,vs.x-28,detail_h)
+  grid_rect=Rect2(14,body_y+detail_h+12,vs.x-28,body_h-detail_h-12)
  show_lodgings_detail(detail_rect,land)
- var cols=3 if not land else 4
- var rows=int(ceil(float(ids.size())/cols)); var gap=10.0
+ var cols=2; var rows=int(ceil(float(ids.size())/cols)); var gap=10.0
  var cw=(grid_rect.size.x-gap*(cols-1))/cols; var ch=(grid_rect.size.y-gap*(rows-1))/rows
  for i in ids.size():
   var id=ids[i]; var hero=HEROES[id]; var col=i%cols; var row=i/cols
   var pos=grid_rect.position+Vector2(col*(cw+gap),row*(ch+gap)); var selected=id==lodgings_selected
-  lodgings_panel(pos,Vector2(cw,ch),Color(1,.78,.28) if selected else lodgings_role_color(hero.role))
+  var panel=lodgings_panel(pos,Vector2(cw,ch),Color(1,.78,.28) if selected else lodgings_role_color(hero.role))
+  if selected:
+   var style=panel.get_theme_stylebox("panel").duplicate(); style.set_border_width_all(5); panel.add_theme_stylebox_override("panel",style)
   var member=lodgings_party_member(id)
   var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%id); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  sprite.position=pos+Vector2(4,4); sprite.size=Vector2(cw*.42,ch-8); overlay.add_child(sprite)
-  lodgings_label(hero.name,pos+Vector2(cw*.44,8),Vector2(cw*.54,34),20,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.92,.72))
-  lodgings_label(hero.role+" · "+HERO_DETAILS[id].class,pos+Vector2(cw*.44,42),Vector2(cw*.54,28),16,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
-  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero.hp
-  lodgings_label(hp_text+" · ATK %d · Lv %d"%[hero.atk,hero_level(id)],pos+Vector2(cw*.44,72),Vector2(cw*.54,30),17)
-  if not member.is_empty(): lodgings_label("IN PARTY",pos+Vector2(cw*.44,ch-34),Vector2(cw*.54,28),16,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55))
+  sprite.position=pos+Vector2(4,4); sprite.size=Vector2(cw*.36,ch-8); overlay.add_child(sprite)
+  var tx=pos.x+cw*.385; var tw2=cw*.60
+  lodgings_label(hero.name,Vector2(tx,pos.y+8),Vector2(tw2,34),21,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.92,.72))
+  lodgings_label(HERO_DETAILS[id].class+" · Lv %d"%hero_level(id),Vector2(tx,pos.y+42),Vector2(tw2,28),16,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
+  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero_base_maxhp(id)
+  lodgings_label("%s · ATK %d"%[hp_text,int(round(hero_atk(id)))],Vector2(tx,pos.y+70),Vector2(tw2,28),16)
+  var free_points=talent_points_free(id)
+  var foot="IN PARTY" if not member.is_empty() else ("● %d punti liberi"%free_points if free_points>0 else "Talenti %d/%d"%[talent_points_spent(id),talent_points_total(id)])
+  lodgings_label(foot,Vector2(tx,pos.y+ch-32),Vector2(tw2,28),15,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color(1,.82,.38) if free_points>0 else Color(.74,.74,.80))
   var hit=Button.new(); hit.position=pos; hit.size=Vector2(cw,ch); hit.focus_mode=Control.FOCUS_ALL; hit.tooltip_text=hero.name
-  hit.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); hit.add_theme_stylebox_override("hover",panel_style(Color(1,.78,.28,.16))); hit.add_theme_stylebox_override("pressed",panel_style(Color(1,.78,.28,.28))); hit.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.22)))
+  hit.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); hit.add_theme_stylebox_override("hover",panel_style(Color(1,.78,.28,.14))); hit.add_theme_stylebox_override("pressed",panel_style(Color(1,.78,.28,.26))); hit.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.18)))
   var hero_id=id; hit.pressed.connect(func(): lodgings_selected=hero_id; play_sfx("click"); show_heroes()); overlay.add_child(hit)
+func lodgings_ability_block(title,text,pos,size,color):
+ lodgings_label(title,pos,Vector2(size.x,26),16,HORIZONTAL_ALIGNMENT_LEFT,color)
+ lodgings_label(text,pos+Vector2(0,26),Vector2(size.x,size.y-26),15,HORIZONTAL_ALIGNMENT_LEFT,Color(.93,.93,.96))
 func show_lodgings_detail(rect,land):
- var id=lodgings_selected; var hero=HEROES[id]; var detail=HERO_DETAILS[id]; var member=lodgings_party_member(id)
- lodgings_panel(rect.position,rect.size,lodgings_role_color(hero.role))
+ var id=lodgings_selected; var hero=HEROES[id]; var detail=HERO_DETAILS[id]; var member=lodgings_party_member(id); var pr=hero_progress(id)
+ var panel=lodgings_panel(rect.position,rect.size,lodgings_role_color(hero.role))
+ var style=panel.get_theme_stylebox("panel").duplicate(); style.set_border_width_all(4); panel.add_theme_stylebox_override("panel",style)
+ var pad=18.0
  var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%id); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
- if land:
-  sprite.position=rect.position+Vector2(8,8); sprite.size=Vector2(150,150); overlay.add_child(sprite)
-  var x=rect.position.x+166; var w=rect.size.x-184
-  lodgings_label(hero.name,Vector2(x,rect.position.y+14),Vector2(w,42),31,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
-  lodgings_label(hero.role+" · "+detail.class,Vector2(x,rect.position.y+58),Vector2(w,30),20,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
-  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero.hp
-  lodgings_label(hp_text+"    ATK %d"%hero.atk,Vector2(x,rect.position.y+92),Vector2(w,32),22)
-  if not member.is_empty(): lodgings_label("IN PARTY",Vector2(x,rect.position.y+126),Vector2(w,28),17,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55))
-  lodgings_label("ATTACCO  "+detail.attack+"\nDIFENDI  "+detail.defend+"\nCURA  "+detail.heal+"\nABILITÀ  "+detail.ability,Vector2(rect.position.x+18,rect.position.y+166),Vector2(rect.size.x-36,rect.size.y-240),17)
-  lodgings_talent_button(rect)
- else:
-  sprite.position=rect.position+Vector2(10,10); sprite.size=Vector2(rect.size.x*.30,rect.size.y-20); overlay.add_child(sprite)
-  var x=rect.position.x+rect.size.x*.325; var w=rect.size.x*.655
-  lodgings_label(hero.name,Vector2(x,rect.position.y+12),Vector2(w,44),34,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
-  lodgings_label(hero.role+" · "+detail.class,Vector2(x,rect.position.y+56),Vector2(w,30),21,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
-  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero.hp
-  lodgings_label(hp_text+"    ATK %d"%hero.atk,Vector2(x,rect.position.y+88),Vector2(w,32),22)
-  lodgings_label("ATTACCO  "+detail.attack+"\nDIFENDI  "+detail.defend+"\nCURA  "+detail.heal+"\nABILITÀ  "+detail.ability,Vector2(x,rect.position.y+126),Vector2(w,rect.size.y-200),17)
-  lodgings_talent_button(rect)
+ var head_h=158.0
+ sprite.position=rect.position+Vector2(pad,10); sprite.size=Vector2(150,head_h-16); overlay.add_child(sprite)
+ var x=rect.position.x+pad+162; var w=rect.size.x-pad*2-162
+ lodgings_label(hero.name,Vector2(x,rect.position.y+12),Vector2(w,42),32,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
+ lodgings_label("%s · %s"%[hero.role,detail.class],Vector2(x,rect.position.y+54),Vector2(w,30),20,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
+ var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero_base_maxhp(id)
+ lodgings_label("%s    ATK %d%s"%[hp_text,int(round(hero_atk(id))),"    IN PARTY" if not member.is_empty() else ""],Vector2(x,rect.position.y+86),Vector2(w,30),20,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
+ var xp_text="XP %d/%d"%[pr.xp,xp_next(pr.level)] if pr.level<50 else "XP MAX"
+ lodgings_label("Lv %d/50 · %s · %s"%[pr.level,xp_text,evolution_text(id)],Vector2(x,rect.position.y+116),Vector2(w,30),17,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
+ # Quattro blocchi separati e leggibili invece di un unico muro di testo.
+ var blocks_y=rect.position.y+head_h+8; var blocks_h=rect.size.y-head_h-86
+ var col_w=(rect.size.x-pad*2-24)/3.0; var row_h=(blocks_h-12)/2.0
+ lodgings_ability_block("ATTACCO",detail.attack,Vector2(rect.position.x+pad,blocks_y),Vector2(col_w,row_h),Color(1,.62,.48))
+ lodgings_ability_block("DIFENDI",detail.defend,Vector2(rect.position.x+pad+col_w+12,blocks_y),Vector2(col_w,row_h),Color(.55,.74,1))
+ lodgings_ability_block("CURA",detail.heal,Vector2(rect.position.x+pad+(col_w+12)*2,blocks_y),Vector2(col_w,row_h),Color(.48,.95,.60))
+ lodgings_ability_block("ABILITÀ",detail.ability,Vector2(rect.position.x+pad,blocks_y+row_h+12),Vector2(rect.size.x-pad*2,row_h),Color(1,.84,.42))
+ lodgings_talent_button(rect)
 func lodgings_talent_button(rect):
  var id=lodgings_selected; var pr=hero_progress(id)
- var b=overlay_button("🌳 Albero Talenti · Lv %d · punti liberi %d"%[pr.level,talent_points_free(id)],Vector2(rect.position.x+rect.size.x-330,rect.position.y+rect.size.y-62),Vector2(316,52),func(): talent_selected_branch=0; talent_selected_tier=0; show_talent_tree(),20)
+ var b=overlay_button("🌳 Albero Talenti · Lv %d · punti liberi %d (%d/%d spesi)"%[pr.level,talent_points_free(id),talent_points_spent(id),talent_points_total(id)],Vector2(rect.position.x+18,rect.position.y+rect.size.y-64),Vector2(rect.size.x-36,52),func(): talent_selected_branch=0; talent_selected_tier=0; show_talent_tree(),20)
  return b
 func continent_hotspot(name,img_rect,norm,fn,locked=false):
  var b=city_hotspot(name,img_rect,norm,fn)
