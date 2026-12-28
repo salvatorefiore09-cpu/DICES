@@ -20,7 +20,7 @@ var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
-var veyrath_index=0; var veyrath_pos=0.0 # ripresa da dove la playlist hub era stata interrotta
+var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0 # ripresa da dove la playlist hub era stata interrotta
 const RELICS={
  "vampiric_crown":{"name":"Corona Vampirica","icon":"👑","desc":"Quando un nemico muore, il party cura 5% HP max."},
  "broken_hourglass":{"name":"Clessidra Rotta","icon":"⏳","desc":"Ogni 3° round: +20% danni degli eroi."},
@@ -181,6 +181,7 @@ func _on_resize():
  elif screen=="lodgings": show_heroes()
  elif screen=="talents": show_talent_tree()
  elif screen=="intro": layout_intro()
+ elif screen=="bob_welcome": show_bob_welcome(bob_welcome_step)
  elif screen=="relic":
   if relic_replace_id!="": show_relic_replace()
   else: show_relic_choice()
@@ -947,8 +948,10 @@ func show_menu():
  screen=""; begin_overlay("",.98); play_music("veyrath")
  var vs=get_viewport_rect().size
  var logo=TextureRect.new(); logo.texture=load("res://assets/ui/dices_logo.png"); logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
- var lw=minf(650,vs.x*.92); var lh=lw*.64; logo.position=Vector2((vs.x-lw)/2,55); logo.size=Vector2(lw,lh); overlay.add_child(logo)
- var bw=minf(420,vs.x*.72); var bx=(vs.x-bw)/2; var by=80+lh+55
+ var lw=minf(650,vs.x*.92); var lh=lw*.64; logo.position=Vector2((vs.x-lw)/2,40); logo.size=Vector2(lw,lh); overlay.add_child(logo)
+ var subtitle=overlay_label("A serious world.. full of unserious people..",Vector2(16,48+lh),Vector2(vs.x-32,44),25)
+ subtitle.add_theme_color_override("font_color",Color(1,.86,.55))
+ var bw=minf(420,vs.x*.72); var bx=(vs.x-bw)/2; var by=104+lh
  overlay_button("Nuova partita",Vector2(bx,by),Vector2(bw,86),new_game,32)
  var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
  overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
@@ -961,7 +964,7 @@ func new_game():
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
- if stream==null: show_town(); return
+ if stream==null: show_bob_welcome(0); return
  intro_player=VideoStreamPlayer.new(); intro_player.stream=stream; intro_player.expand=true; intro_player.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(intro_player)
  intro_player.finished.connect(end_intro)
  intro_skip=overlay_button("Salta >>",Vector2.ZERO,Vector2(190,72),end_intro,28)
@@ -975,7 +978,25 @@ func layout_intro():
 func end_intro():
  if screen!="intro": return
  if intro_player!=null and is_instance_valid(intro_player): intro_player.stop()
- intro_player=null; intro_skip=null; show_town()
+ intro_player=null; intro_skip=null; show_bob_welcome(0)
+const BOB_WELCOME=[
+ "S-salve, avventu... hic... avventuriero! Scusa, mi si è spostato il pavimento. Sei a Veyrath, una città di merda... hic... volevo dire la miglior città del continente! Ed è anche l'unica, quindi tecnicamente ho pure ragione, e se qualcuno ti dice il contrario... burp... probabilmente gli devo dei soldi.",
+ "Quel portale lì ti darà la possibilità di esplorare gli altri continenti, ma occhio: nessun altro è gioioso come il nostro, sono tutti esauriti. Gente che urla, gente che brucia roba, e manco una taverna decente dove farti fare credito dopo la quarta... hic... settima caraffa.",
+ "Comunque, da sindaco ti do il benvenuto ufficiale: non rompere il portale, non guardare troppo negli occhi le pozzanghere e se vedi Nonna Vhera dille che non le ho mai chiesto di sposarmi... hic... almeno non da sobrio. E adesso scusami che la panca mi sta chiamando per nome."]
+func show_bob_welcome(step):
+ bob_welcome_step=clampi(step,0,2); screen="bob_welcome"; begin_overlay(city_bg(),.28); play_music("veyrath")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ # Bob grande davanti a Veyrath, dialogo in basso senza coprirlo del tutto.
+ var bh=vs.y*(.72 if land else .62); var bw2=bh*.52
+ var bob=TextureRect.new(); bob.texture=load("res://assets/npc/bob_mayor_drunk.png"); bob.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bob.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; bob.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ bob.position=Vector2((vs.x-bw2)/2,8); bob.size=Vector2(bw2,bh); overlay.add_child(bob)
+ var pw=minf(920,vs.x-32); var ph=minf(390 if land else 470,vs.y*.44); var px=(vs.x-pw)/2; var py=vs.y-ph-18
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.96))); overlay.add_child(panel)
+ overlay_label("Bob, il sindaco",Vector2(px+28,py+14),Vector2(pw-56,52),32,HORIZONTAL_ALIGNMENT_LEFT)
+ var body=overlay_label(BOB_WELCOME[bob_welcome_step],Vector2(px+28,py+72),Vector2(pw-56,ph-168),25 if land else 26,HORIZONTAL_ALIGNMENT_LEFT); body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var last=bob_welcome_step>=2
+ var next_fn=show_town if last else func(): show_bob_welcome(bob_welcome_step+1)
+ overlay_button("Concludi dialogo" if last else "Continua",Vector2(px+28,py+ph-88),Vector2(pw-56,68),next_fn,27)
 func city_stage():
  var v=int(state.get("city_stage",state.get("city_level",state.get("restoration",1))))
  return clampi(v,1,7)
@@ -1004,7 +1025,7 @@ func show_town():
  city_hotspot("Magazzino",img_rect,Rect2(.675,.16,.15,.25),show_storage)
  city_hotspot("Portale",img_rect,Rect2(.705,.40,.12,.31),show_portal)
  city_hotspot("Mercante",img_rect,Rect2(.82,.39,.18,.47),show_merchant)
- overlay_label("Tocca un edificio",Vector2(0,img_rect.end.y+18),Vector2(vs.x,48),25)
+ overlay_label("Tocca un edificio · dentro trovi gli NPC di Veyrath",Vector2(0,img_rect.end.y+18),Vector2(vs.x,48),25)
 func building_screen(name,desc,interior=""):
  # Interno dedicato se disponibile; altrimenti placeholder scuro, mai la città dietro.
  if interior!="" and ResourceLoader.exists(interior): begin_overlay(interior,.22)
@@ -1019,8 +1040,40 @@ func building_button(text,rect,slot,fn):
  var bw=minf(500,rect.size.x-72); var b=overlay_button(text,Vector2(rect.position.x+(rect.size.x-bw)/2,rect.position.y+rect.size.y-216+slot*94),Vector2(bw,80),fn,27); return b
 func building_back(rect):
  building_button("Indietro",rect,1,show_town)
+# NPC di Veyrath: nomi/ruoli di Mercante e Custode sono provvisori, in attesa di
+# nomi e sprite definitivi di Salvatore. Bob e Garron sono canonici.
+const VEYRATH_NPCS={
+ "bob":{"name":"Bob, il sindaco","sprite":"res://assets/npc/bob_mayor_drunk.png","lines":[
+  "Benvenuti a Veyrath. Sono Bob, il sindaco: tengo insieme la città, i registri e, nei giorni buoni, anche le mie ginocchia.",
+  "Il mondo è spezzato in otto continenti, ma tranquilli: per ogni continente ho preparato un modulo. Ne mancano solo sette firme.",
+  "Se tornate da una spedizione con oro e Schegge, passate dal Portale e mettete tutto al sicuro. Gli eroi morti non compilano ricevute."]},
+ "garron":{"name":"Garron Ironhand","sprite":"res://assets/npc/garron_ironhand_front.png","lines":[
+  "Martello ritrovato, forgia accesa. A Veyrath almeno le incudini non cercano di uccidermi.",
+  "Vuoi più cariche Estus? Porta oro e Schegge. Io batto il metallo, tu cerca di non farti battere dai mostri.",
+  "A Lordran mi hanno rubato il martello. Qui mi hanno già chiesto tre sconti. Non so cosa sia peggio."]},
+ "mercante":{"name":"Il Mercante","sprite":"","lines":[
+  "Pozione Grande: cura il 50% degli HP. Costa 160 oro, ma morire costa molto di più. Ho fatto i conti.",
+  "Non vendo dadi. L'ultima volta un dado ha deciso di vendere me.",
+  "Comprate prima di partire. Le pozioni lasciate qui non curano nessuno, anche se ci provano con grande impegno."]},
+ "custode":{"name":"Il Custode del Magazzino","sprite":"","lines":[
+  "Qui il bottino estratto è al sicuro. Quello rimasto in spedizione, invece, appartiene ancora al destino. E il destino non fa magazzino.",
+  "Ogni scatola è etichettata. Tranne quella che sussurra: per lei non ho trovato una categoria.",
+  "Se riportate qualcosa di maledetto, avvisatemi prima. Mi serve il guanto buono."]}}
+func npc_sprite(path,pos,sz):
+ var t=TextureRect.new(); t.texture=load(path); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.position=pos; t.size=sz; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(t); return t
+func show_veyrath_npc(id,back_fn):
+ var npc=VEYRATH_NPCS[id]
+ var counts=state.get("npc_talk_counts",{})
+ if not counts is Dictionary: counts={}
+ var n=int(counts.get(id,0)); counts[id]=n+1; state["npc_talk_counts"]=counts; save_game()
+ garron_dialog(npc.name,npc.lines[n%npc.lines.size()],"Indietro",back_fn,npc.sprite)
+func npc_talk_button(id,rect,back_fn):
+ var npc=VEYRATH_NPCS[id]
+ overlay_button("Parla con %s"%npc.name,Vector2(rect.end.x-360,rect.position.y-84),Vector2(360,68),func(): show_veyrath_npc(id,back_fn),24)
 func show_guild():
  var r=building_screen("Guild Hall","Bob, Codex, salvataggio e Reliquie della Gilda.","res://assets/backgrounds/guild_hall_interior.jpg")
+ npc_sprite("res://assets/npc/bob_mayor_drunk.png",Vector2(r.position.x+18,r.position.y-330),Vector2(220,330))
+ npc_talk_button("bob",r,show_guild)
  building_button("Salva partita",r,0,func(): save_game(); show_guild()); building_back(r)
 func garron_sprite(pos,sz):
  var t=TextureRect.new(); t.texture=load("res://assets/npc/garron_ironhand_front.png"); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.position=pos; t.size=sz; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(t); return t
@@ -1029,8 +1082,9 @@ func garron_dialog(title_text,body,btn_text,fn,sprite="res://assets/npc/garron_i
  var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
  var dw=minf(860,vs.x-32); var dh=minf(600,vs.y-64); var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
  var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
- var sw=dw*.30; var tx=dp.x+sw+36; var tw=dw-sw-64
- var st=TextureRect.new(); st.texture=load(sprite); st.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; st.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; st.position=dp+Vector2(16,24); st.size=Vector2(sw,dh-120); st.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(st)
+ var sw=dw*.30 if sprite!="" else 0.0; var tx=dp.x+sw+36; var tw=dw-sw-64
+ if sprite!="":
+  var st=TextureRect.new(); st.texture=load(sprite); st.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; st.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; st.position=dp+Vector2(16,24); st.size=Vector2(sw,dh-120); st.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(st)
  overlay_label(title_text,Vector2(tx,dp.y+20),Vector2(tw,60),32,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_label(body,Vector2(tx,dp.y+88),Vector2(tw,dh-208),24,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_button(btn_text,Vector2(tx,dp.y+dh-104),Vector2(tw,72),fn,27)
@@ -1066,12 +1120,15 @@ func show_blacksmith():
   var b=building_button("Fabbro non disponibile",r,0,func(): pass); b.disabled=true; building_back(r); return
  var r=building_screen("Fabbro","Garron Ironhand è arrivato a Veyrath.\nDadi equipaggiati: 6 dadi a 8 facce (Cura, Difendi, Salta, 2, 3, 4, 5, 6).\nUpgrade Estus: +1 carica per 300 oro e 10 Schegge. Cariche attuali: %d · Oro %d · Schegge %d"%[state.estus_max,state.gold,state.shards],"res://assets/backgrounds/blacksmith_interior.jpg")
  garron_sprite(Vector2(r.position.x+18,r.position.y-330),Vector2(220,330))
+ npc_talk_button("garron",r,show_blacksmith)
  var b=building_button("Migliora Estus: +1 carica",r,0,upgrade_estus); b.disabled=state.gold<300 or state.shards<10; building_back(r)
 func show_merchant():
  var r=building_screen("Mercante","Pozione Grande: cura 50%%, 160 oro.\nOro %d · Grandi %d · Cure %d"%[state.gold,state.large,state.potions],"res://assets/backgrounds/merchant_interior.jpg")
+ npc_talk_button("mercante",r,show_merchant)
  var b=building_button("Compra Pozione Grande",r,0,buy_large_town); b.disabled=state.gold<160; building_back(r)
 func show_storage():
- var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione.","res://assets/backgrounds/storage_interior.jpg"); building_back(r)
+ var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione.","res://assets/backgrounds/storage_interior.jpg")
+ npc_talk_button("custode",r,show_storage); building_back(r)
 const TALENT_TREES={
  "julian":{"branches":[["Firma — Marchio",[["Marchio Inciso","firma",0],["Marchio Doppio","firma",0],["Marchio Condiviso","firma",0],["Servo che Agisce","firma",0],["Signore del Marchio","firma",0]]],["Difesa — Servo",[["Servo Legato","maxhp",0.08],["Servo Evoluto","incoming",0.08],["Assorbimento Spettrale","incoming_low",0.15],["Eredità","regen",0.01],["Servo Sovrano","incoming_party",0.08]]],["Maestria — Ombre",[["Ombre Precoci","dmg_early",0.1],["Ombre Affamate","lifesteal",0.06],["Patto Oscuro","dmg_selflow",0.15],["Legione Minore","tris",0.08],["Apoteosi Minore","dmg_die6",0.2]]]],"capstone":["Apoteosi","Marchio potenziato e Servo al limite massimo: +25% danni di Julian e -10% danni subiti.",0.25]},
  "altair":{"branches":[["Firma — Invisibilità",[["Ombra Silenziosa","dmg_die5",0.08],["Passo del Corvo","dmg",0.06],["Invisibilità Evoluta","dodge",0.08],["Estate","dmg_early",0.12],["Colpo del Corvo","dmg_die6",0.22]]],["Difesa — Ombra",[["Senso Allenato","dodge",0.06],["Riflesso","incoming",0.08],["Passo Leggero","incoming_low",0.15],["Velo del Corvo","regen",0.01],["Intoccabile","dodge",0.1]]],["Maestria — Assassinio",[["Colpo Basso","dmg_low",0.1],["Colpo Doppio","dmg_full",0.12],["Assassinio","dmg_exec",0.18],["Lama Opportunista","kill_heal",0.06],["Esecuzione Silenziosa","dmg_boss",0.15]]]],"capstone":["Colpo del Corvo Supremo","Critico da invisibile devastante: +25% danni di Altair e -10% danni subiti.",0.25]},
