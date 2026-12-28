@@ -195,7 +195,9 @@ func begin_overlay(img,shade_alpha):
  else: set_bg(img)
  for c in overlay.get_children(): c.queue_free()
 func overlay_label(text,pos,size,font=28,align=HORIZONTAL_ALIGNMENT_CENTER):
- var l=Label.new(); l.text=text; l.position=pos; l.size=size; l.horizontal_alignment=align; l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.add_theme_font_size_override("font_size",font); l.add_theme_color_override("font_shadow_color",Color.BLACK); l.add_theme_constant_override("shadow_offset_x",2); l.add_theme_constant_override("shadow_offset_y",2); overlay.add_child(l); return l
+ # Ordine importante: autowrap/font PRIMA di size, altrimenti la Label si
+ # allarga alla larghezza del testo non wrappato e esce dal pannello (portrait).
+ var l=Label.new(); l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.clip_text=true; l.horizontal_alignment=align; l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size",font); l.add_theme_color_override("font_shadow_color",Color.BLACK); l.add_theme_constant_override("shadow_offset_x",2); l.add_theme_constant_override("shadow_offset_y",2); l.text=text; l.custom_minimum_size=Vector2(size.x,0); overlay.add_child(l); l.position=pos; l.size=size; l.set_deferred("size",size); return l
 func overlay_button(text,pos,size,fn,font=27):
  var b=Button.new(); b.text=text; b.position=pos; b.size=size; b.add_theme_font_size_override("font_size",font); b.add_theme_stylebox_override("normal",panel_style(Color(.05,.05,.09,.88))); b.add_theme_stylebox_override("hover",panel_style(Color(.22,.16,.08,.95))); b.add_theme_stylebox_override("pressed",panel_style(Color(.35,.24,.08,.98))); b.add_theme_stylebox_override("disabled",panel_style(Color(.05,.05,.05,.55))); b.pressed.connect(fn); overlay.add_child(b); return b
 func set_bg(path):
@@ -1003,24 +1005,26 @@ func garron_sprite(pos,sz):
 func garron_dialog(title_text,body,btn_text,fn,sprite="res://assets/npc/garron_ironhand_front.png"):
  var vs=get_viewport_rect().size
  var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
- var dw=minf(860,vs.x-40); var dh=minf(560,vs.y-80); var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
+ var dw=minf(860,vs.x-32); var dh=minf(600,vs.y-64); var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
  var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
- var st=TextureRect.new(); st.texture=load(sprite); st.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; st.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; st.position=dp+Vector2(18,30); st.size=Vector2(dw*.34,dh-130); st.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(st)
- overlay_label(title_text,dp+Vector2(dw*.37,24),Vector2(dw*.60,64),34,HORIZONTAL_ALIGNMENT_LEFT)
- overlay_label(body,dp+Vector2(dw*.37,96),Vector2(dw*.60,dh-210),25,HORIZONTAL_ALIGNMENT_LEFT)
- overlay_button(btn_text,dp+Vector2(dw*.37,dh-104),Vector2(dw*.60,72),fn,27)
+ var sw=dw*.30; var tx=dp.x+sw+36; var tw=dw-sw-64
+ var st=TextureRect.new(); st.texture=load(sprite); st.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; st.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; st.position=dp+Vector2(16,24); st.size=Vector2(sw,dh-120); st.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(st)
+ overlay_label(title_text,Vector2(tx,dp.y+20),Vector2(tw,60),32,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label(body,Vector2(tx,dp.y+88),Vector2(tw,dh-208),24,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_button(btn_text,Vector2(tx,dp.y+dh-104),Vector2(tw,72),fn,27)
 func npc_choice_dialog(title_text,body,has_item,yes_fn,sprite="res://assets/npc/garron_ironhand_front.png"):
  var vs=get_viewport_rect().size
  var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
- var dw=minf(860,vs.x-40); var dh=minf(520,vs.y-80); var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
+ var dw=minf(860,vs.x-32); var dh=minf(560,vs.y-64); var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
  var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
- var st=TextureRect.new(); st.texture=load(sprite); st.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; st.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; st.position=dp+Vector2(18,30); st.size=Vector2(dw*.34,dh-130); st.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(st)
- overlay_label(title_text,dp+Vector2(dw*.37,24),Vector2(dw*.60,64),34,HORIZONTAL_ALIGNMENT_LEFT)
- overlay_label(body,dp+Vector2(dw*.37,96),Vector2(dw*.60,dh-210),27,HORIZONTAL_ALIGNMENT_LEFT)
- var bw=(dw*.60-16)/2
- var yes=overlay_button("Sì" if has_item else "Sì\n(oggetto non disponibile)",dp+Vector2(dw*.37,dh-104),Vector2(bw,72),yes_fn,22 if not has_item else 27)
+ var sw=dw*.30; var tx=dp.x+sw+36; var tw=dw-sw-64
+ var st=TextureRect.new(); st.texture=load(sprite); st.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; st.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; st.position=dp+Vector2(16,24); st.size=Vector2(sw,dh-120); st.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(st)
+ overlay_label(title_text,Vector2(tx,dp.y+20),Vector2(tw,60),32,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label(body,Vector2(tx,dp.y+88),Vector2(tw,dh-208),26,HORIZONTAL_ALIGNMENT_LEFT)
+ var bw=(tw-16)/2
+ var yes=overlay_button("Sì" if has_item else "Sì\n(oggetto non disponibile)",Vector2(tx,dp.y+dh-104),Vector2(bw,72),yes_fn,22 if not has_item else 27)
  yes.disabled=not has_item
- overlay_button("No",dp+Vector2(dw*.37+bw+16,dh-104),Vector2(bw,72),show_village,27)
+ overlay_button("No",Vector2(tx+bw+16,dp.y+dh-104),Vector2(bw,72),show_village,27)
 func show_garron_welcome():
  garron_dialog("Garron Ironhand","Benvenuti nel villaggio, viaggiatori. Sono Garron Ironhand, il fabbro.\n\nLordran è governata da un Papa cattivo: manda i suoi accoliti a razziare e distruggere i villaggi, come hanno fatto qui.\n\nHo perso il mio martello: si trova alla fine della Caverna. Senza, non posso aiutarvi. Ritrovatelo e portatemelo.","Ho capito",func(): state.garron_met=true; save_game(); show_village())
 func show_garron_talk():
@@ -1451,7 +1455,7 @@ func show_combat():
   if h.id in ["julian","dante","nix","malenia"] and i!=swallowed_idx: card.text+="\n"+kit_text(h)
   card.add_theme_font_size_override("font_size",19); card.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.95))); overlay.add_child(card)
  if victory_active:
-  var vp=Label.new(); vp.position=hud.position+Vector2(24,98 if land else 116); vp.size=Vector2(hud.size.x-48,150 if land else 190); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",22); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp)
+  var vp=Label.new(); vp.position=hud.position+Vector2(24,98 if land else 116); vp.size=Vector2(hud.size.x-48,150 if land else 190); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.clip_text=true; vp.custom_minimum_size=Vector2(hud.size.x-48,0); vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",22); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp); vp.size=Vector2(hud.size.x-48,150 if land else 190); vp.set_deferred("size",vp.size)
   overlay_button("Continua",Vector2(vs.x/2-170,hud.position.y+hud_h-82),Vector2(340,66),func(): victory_active=false; victory_continue.call(),30)
   play_pending_fx(); return
  overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(0,hud.position.y-62),Vector2(vs.x,28),17)
@@ -1504,7 +1508,7 @@ func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key=""):
  var bar_w=unit_size.x*.72; var bar_x=pos.x+unit_size.x/2-bar_w/2; var bar_y=pos.y+unit_size.y-68
  var bar_bg=ColorRect.new(); bar_bg.position=Vector2(bar_x,bar_y); bar_bg.size=Vector2(bar_w,10); bar_bg.color=Color(.08,.02,.02,.92); parent.add_child(bar_bg)
  var bar_fill=ColorRect.new(); bar_fill.position=Vector2(bar_x+1,bar_y+1); bar_fill.size=Vector2(maxf(0,(bar_w-2)*clampf(float(hp)/maxf(1.0,float(maxhp)),0,1)),8); bar_fill.color=Color(.92,.12,.12,1); parent.add_child(bar_fill)
- var plate=Label.new(); var pw=maxf(unit_size.x*.84,150); plate.position=Vector2(pos.x+unit_size.x/2-pw/2,pos.y+unit_size.y-58); plate.size=Vector2(pw,58); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; plate.clip_text=false; plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="%s\n%d/%d"%[unit_name,max(hp,0),maxhp]; plate.add_theme_font_size_override("font_size",16); plate.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.72))); parent.add_child(plate)
+ var plate=Label.new(); var pw=maxf(unit_size.x*.84,150); plate.position=Vector2(pos.x+unit_size.x/2-pw/2,pos.y+unit_size.y-58); plate.size=Vector2(pw,58); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; plate.clip_text=true; plate.custom_minimum_size=Vector2(pw,0); plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="%s\n%d/%d"%[unit_name,max(hp,0),maxhp]; plate.add_theme_font_size_override("font_size",16); plate.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.72))); parent.add_child(plate); plate.size=Vector2(pw,58); plate.set_deferred("size",plate.size)
 func add_sprite(parent,img,text):
  var v=VBoxContainer.new(); v.size_flags_horizontal=Control.SIZE_EXPAND_FILL; parent.add_child(v); var t=TextureRect.new(); t.custom_minimum_size=Vector2(180,230); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  if ResourceLoader.exists(img): t.texture=load(img)
