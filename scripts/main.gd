@@ -2003,10 +2003,9 @@ func show_continent_map():
   overlay_button("No",dp+Vector2(48+bw2,dh-104),Vector2(bw2,72),func(): portal_confirm=false; show_continent_map(),28)
  if palude_confirm:
   var dim2=Panel.new(); dim2.size=vs; dim2.mouse_filter=Control.MOUSE_FILTER_STOP; dim2.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim2)
-  var dw3=minf(640,vs.x-48); var dh3=380.0; var dp3=Vector2((vs.x-dw3)/2,(vs.y-dh3)/2)
+  var dw3=minf(640,vs.x-48); var dh3=270.0; var dp3=Vector2((vs.x-dw3)/2,(vs.y-dh3)/2)
   var dlg3=Panel.new(); dlg3.position=dp3; dlg3.size=Vector2(dw3,dh3); dlg3.mouse_filter=Control.MOUSE_FILTER_STOP; dlg3.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg3)
-  overlay_label("Qui è presente un potente mostro che infesta la palude, sei sicuro di voler continuare?",dp3+Vector2(24,24),Vector2(dw3-48,118),29)
-  overlay_label("Il Divoratore della Palude · Boss livello 5+\nHP 520 · ATK 34 · MAG 5 · DEF 18 · VEL 4 · Corazza -35% fisici\nDivoramento: inghiotte un eroe per 2 round (-12% HP max/round)",dp3+Vector2(24,132),Vector2(dw3-48,86),19)
+  overlay_label("Qui è presente un mostro molto potente, sei sicuro di voler continuare?",dp3+Vector2(24,24),Vector2(dw3-48,118),29)
   var bw3=(dw3-72)/2
   overlay_button("Continua",dp3+Vector2(24,dh3-104),Vector2(bw3,72),start_palude_combat,28)
   overlay_button("Indietro",dp3+Vector2(48+bw3,dh3-104),Vector2(bw3,72),func(): palude_confirm=false; show_continent_map(),28)
