@@ -286,10 +286,117 @@ func show_dice_screen():
   ui_icon("die_6",Vector2(x+cw-54,y+6),Vector2(48,48),die_rarity_color(id) if owned else Color(1,1,1,.35))
  overlay_button("← Fabbro",Vector2(vs.x/2-170,vs.y-74),Vector2(340,62),show_blacksmith,25)
 
+
+# --- Rune Party: catalogo vecchio Salvatore (60: 30 Comuni, 20 Rare, 10 Epiche),
+# adattato a effetti per tutto il party. 5 slot, equipaggiate al Portale.
+# Drop solo dal Fiume della Vita: Normale=Comune, Difficile=Rara, Mortale=Epica.
+const PARTY_RUNES=[
+["marchio_cremisi","Marchio Cremisi","comune","dmg",.05,"Party: +5% danni."],
+["zanna_predatore","Zanna del Predatore","comune","dmg_full",.08,"Party: +8% danni contro nemici sopra il 75% HP."],
+["lama_insanguinata","Lama Insanguinata","comune","dmg_low30",.08,"Party: +8% danni contro nemici sotto il 30% HP."],
+["ferocia","Ferocia","comune","first",.15,"Primo attacco del party in combattimento: +15% danni."],
+["eco_guerra","Eco di Guerra","comune","kill_stack",.02,"Ogni nemico ucciso: +2% danni del party fino a fine combattimento, max +10%."],
+["pietra_frantumante","Pietra Frantumante","comune","dmg_boss",.10,"Party: +10% danni contro elite, miniboss e boss."],
+["vendetta","Vendetta","comune","dmg",.03,"Party: +3% danni."],
+["sangue_bollente","Sangue Bollente","comune","round3",.10,"Ogni 3° round: +10% danni del party."],
+["artiglio_oscuro","Artiglio Oscuro","comune","kill_stack",.03,"Ogni nemico ucciso: +3% danni del party fino a fine combattimento, max +15%."],
+["berserker","Berserker","comune","selflow",.10,"Eroe sotto il 50% HP: +10% danni."],
+["guardiano_runa","Guardiano","comune","incoming",.05,"Party: danni subiti -5%."],
+["scudo_runico","Scudo Runico","comune","first_incoming",.20,"Primo round: danni subiti dal party -20%."],
+["pelle_ferro","Pelle di Ferro","comune","incoming_boss",.05,"Contro elite, miniboss e boss: danni subiti -5%."],
+["ultimo_respiro","Ultimo Respiro","comune","incoming_low",.15,"Eroe sotto il 25% HP: danni subiti -15%."],
+["resistenza","Resistenza","comune","late_incoming",.05,"Dal round 4: danni subiti dal party -5%."],
+["cenere_protettiva","Cenere Protettiva","comune","first_incoming",.10,"Primo round: danni subiti dal party -10%."],
+["fortezza","Fortezza","comune","maxhp",.05,"Party: +5% HP massimi."],
+["patto_sangue_runa","Patto di Sangue","comune","kill_heal",.01,"Quando un nemico muore, il party cura 1% HP max."],
+["lacrima_vita","Lacrima di Vita","comune","heal",.05,"Cure ricevute dal party +5%."],
+["benedizione_antica","Benedizione Antica","comune","start_heal",.03,"A inizio combattimento il party cura 3% HP max."],
+["essenza_vitale","Essenza Vitale","comune","heal",.10,"Cure ricevute dal party +10% (Estus inclusa)."],
+["fiore_rinascita","Fiore di Rinascita","comune","kill_heal",.02,"Quando un nemico muore, il party cura 2% HP max."],
+["condivisione","Condivisione","comune","heal",.05,"Cure ricevute dal party +5%."],
+["polvere_benedetta","Polvere Benedetta","comune","heal_low",.10,"Cure ricevute +10% quando il party è sotto il 50% HP medio."],
+["occhio_fato","Occhio del Fato","comune","reroll",1,"Una volta per combattimento: pulsante Ritira per un dado selezionato."],
+["sigillo_fortuna","Sigillo di Fortuna","comune","die6",.03,"Dado 6 assegnato: +3% danni."],
+["concordia","Concordia","comune","tris",.05,"Tris: ulteriori +5% danni del party."],
+["dado_benedetto","Dado Benedetto","comune","face2",1,"Una faccia 2 tirata diventa 3."],
+["eco_sei","Eco del Sei","comune","die6",.10,"Dado 6 assegnato: +10% danni."],
+["mano_destino","Mano del Destino","comune","skip3",1,"Una faccia Salta tirata diventa 3."],
+["cuore_drago","Cuore di Drago","rara","dmg",.12,"Party: +12% danni."],
+["condanna_eterna","Condanna Eterna","rara","dmg_low25",.20,"Party: +20% danni contro nemici sotto il 25% HP."],
+["furia_cremisi","Furia Cremisi","rara","dmg",.05,"Party: +5% danni."],
+["divoratore_anime","Divoratore di Anime","rara","kill_stack",.03,"Ogni nemico ucciso: +3% danni del party fino a fine combattimento, max +15%."],
+["carneficina","Carneficina","rara","kill_stack",.05,"Ogni nemico ucciso: +5% danni del party fino a fine combattimento, max +20%."],
+["sangue_titano","Sangue del Titano","rara","dmg_boss",.15,"Party: +15% danni contro miniboss e boss."],
+["corazza_eterno","Corazza dell'Eterno","rara","incoming",.10,"Party: danni subiti -10%."],
+["giuramento_immortale","Giuramento Immortale","rara","survive",1,"Una volta per combattimento, un eroe sopravvive a un colpo letale con 1 HP."],
+["barriera_anime","Barriera delle Anime","rara","maxhp",.05,"Party: +5% HP massimi."],
+["fortezza_sangue","Fortezza di Sangue","rara","incoming_low",.10,"Eroe sotto il 30% HP: danni subiti -10%."],
+["patto_resurrezione","Patto di Resurrezione","rara","kill_heal",.03,"Quando un nemico muore, il party cura 3% HP max."],
+["albero_vita","Albero della Vita","rara","heal",.15,"Cure ricevute dal party +15%."],
+["martire","Martire","rara","heal",.05,"Cure ricevute dal party +5%."],
+["anima_condivisa","Anima Condivisa","rara","heal",.05,"Cure ricevute dal party +5%."],
+["ultima_speranza","Ultima Speranza","rara","start_heal",.05,"A inizio combattimento il party cura 5% HP max."],
+["occhio_profeta","Occhio del Profeta","rara","reroll",2,"Due volte per combattimento: pulsante Ritira per un dado selezionato."],
+["trinita_perfetta","Trinità Perfetta","rara","tris",.15,"Tris: ulteriori +15% danni del party (Tris base +10%, Tris di 6 +15%)."],
+["sovrano_sei","Sovrano del Sei","rara","tris6",.25,"Tris di 6: ulteriori +25% danni del party."],
+["mano_arcanista","Mano dell'Arcanista","rara","reroll",1,"Una volta per combattimento: pulsante Ritira per un dado selezionato."],
+["destino_infranto","Destino Infranto","rara","skip3",1,"Una faccia Salta tirata diventa 3."],
+["apocalisse_cremisi","Apocalisse Cremisi","epica","dmg",.25,"Party: +25% danni."],
+["divoratore_dei","Divoratore di Dei","epica","kill_stack",.05,"Ogni nemico ucciso: +5% danni del party fino a fine combattimento, max +25%."],
+["esecuzione_divina","Esecuzione Divina","epica","dmg_low15",.50,"Party: +50% danni contro nemici sotto il 15% HP (boss esclusi)."],
+["patto_immortale_runa","Patto Immortale","epica","survive",1,"Una volta per combattimento, un eroe sopravvive a un colpo letale con 1 HP."],
+["fortezza_antichi","Fortezza degli Antichi","epica","maxhp",.15,"Party: +15% HP massimi."],
+["cuore_fenice_runa","Cuore di Fenice","epica","revive",.30,"Una volta per combattimento, il primo eroe che muore torna al 30% HP max."],
+["occhio_onnipotente","Occhio Onnipotente","epica","reroll",3,"Tre volte per combattimento: pulsante Ritira per un dado selezionato."],
+["trinita_dei","Trinità degli Dei","epica","tris",.25,"Tris: ulteriori +25% danni del party."],
+["dominio_sei","Dominio del Sei","epica","tris6",.50,"Tris di 6: ulteriori +50% danni del party."],
+["volonta_destino","Volontà del Destino","epica","face6",1,"Un dado numerico tirato diventa 6."]]
+const RIVER_DIFFICULTIES=[
+ {"id":"normale","name":"Normale","req":15,"enemy_level":20,"rune_rarity":"comune","rune_label":"Comune","gold":250,"shards":4,"xp":160},
+ {"id":"difficile","name":"Difficile","req":35,"enemy_level":40,"rune_rarity":"rara","rune_label":"Rara","gold":600,"shards":10,"xp":320},
+ {"id":"mortale","name":"Mortale","req":65,"enemy_level":70,"rune_rarity":"epica","rune_label":"Epica","gold":1500,"shards":25,"xp":600}]
+var rune_slot_selected=0; var rune_page=0; var rune_filter="tutte"; var draft_mode="expedition"; var river_difficulty=0; var rune_survive_used=false; var rune_revive_used=false
+func rune_by_id(id):
+ for r in PARTY_RUNES:
+  if r[0]==id: return r
+ return []
+func ensure_runes():
+ if not state.has("rune_collection") or not state.rune_collection is Array: state["rune_collection"]=[]
+ state.rune_collection=state.rune_collection.filter(func(id): return not rune_by_id(id).is_empty())
+ if not state.has("equipped_runes") or not state.equipped_runes is Array: state["equipped_runes"]=[]
+ var eq=[]; var seen={}
+ for id in state.equipped_runes:
+  if eq.size()>=5: break
+  if id!="" and state.rune_collection.has(id) and not seen.has(id): eq.append(id); seen[id]=true
+  else: eq.append("")
+ while eq.size()<5: eq.append("")
+ state["equipped_runes"]=eq
+func equipped_rune_ids():
+ ensure_runes(); return state.equipped_runes.filter(func(id): return id!="")
+func has_rune(id): return equipped_rune_ids().has(id)
+func rune_sum(code):
+ var total=0.0
+ for id in equipped_rune_ids():
+  var r=rune_by_id(id)
+  if r[3]==code: total+=float(r[4])
+ return total
+func rune_rarity_color(rarity):
+ return Color(.72,.74,.80) if rarity=="comune" else Color(.40,.72,1.1) if rarity=="rara" else Color(.78,.42,1.15)
+func rune_text():
+ var names=[]
+ for id in equipped_rune_ids(): names.append(rune_by_id(id)[1])
+ return "Rune %d/5: %s"%[names.size(),", ".join(names) if names.size()>0 else "nessuna"]
+func toggle_rune(id):
+ ensure_runes()
+ if not state.rune_collection.has(id): return
+ var eq=state.equipped_runes.duplicate()
+ if eq.has(id): eq[eq.find(id)]=""
+ else: eq[clampi(rune_slot_selected,0,4)]=id
+ state["equipped_runes"]=eq; sync_relic_maxhp(); save_game(); play_sfx("click"); show_runes()
 var selected_pact=""; var pact_offers=[]; var betrayal_active=false; var betrayal_heroes=[]
 var lodgings_filter="Tank"; var lodgings_selected="deathwing"; var lodgings_view="classes"
 var relic_choices=[]; var relic_pending_continue=Callable(); var relic_replace_id=""
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":4,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":5,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -329,6 +436,9 @@ func _on_resize():
  elif screen=="castle": show_castle()
  elif screen=="castle_event": show_castle_event()
  elif screen=="portal": show_portal()
+ elif screen=="portal_continents": show_portal_continents()
+ elif screen=="runes": show_runes()
+ elif screen=="river": show_river()
  elif screen in ["draft","draft_confirm"]: show_draft(false)
  elif screen=="pact": show_pacts()
  elif screen=="lodgings": show_heroes()
@@ -556,6 +666,7 @@ func sync_relic_maxhp(remove_all=false):
   if has_pact("immortal"): pct+=.50
   if has_pact("betrayal"): pct-=.15
   if betrayal_active: pct+=.25
+  pct+=rune_sum("maxhp")
  for h in party:
   var desired=int(round(hero_base_maxhp(h.id)*(pct+talent_sum(h.id,"maxhp")))); var applied=int(h.get("relic_maxhp_bonus",0)); var delta=desired-applied
   if delta!=0:
@@ -781,7 +892,12 @@ func heal_mult():
  if has_relic("crystal_heart"): m*=1.5
  if has_pact("carnage"): m*=.50
  if has_pact("miser"): m*=.60
- m*=1.0+party_talent_sum("heal")
+ m*=1.0+party_talent_sum("heal")+rune_sum("heal")
+ if party.size()>0:
+  var hpct=0.0; var living=0
+  for h in party:
+   if h.hp>0: hpct+=float(h.hp)/maxf(1.0,float(h.maxhp)); living+=1
+  if living>0 and hpct/living<.5: m*=1.0+rune_sum("heal_low")
  return m
 func is_boss_combat(): return boss_index>=0 or combat_context=="palude"
 func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
@@ -854,6 +970,18 @@ func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
    if target.hp<target.maxhp*.25: m+=talent_sum(tid,"dmg_exec")
    if target.hp>=target.maxhp: m+=talent_sum(tid,"dmg_full")
    if is_boss_combat() or combat_is_miniboss: m+=talent_sum(tid,"dmg_boss")
+ m+=rune_sum("dmg")
+ if combat_round%3==0: m+=rune_sum("round3")
+ if face=="6": m+=rune_sum("die6")
+ if hi>=0 and hi<party.size() and party[hi].hp<party[hi].maxhp*.5: m+=rune_sum("selflow")
+ m+=minf(.25,combat_kills*rune_sum("kill_stack"))
+ if not combat_first_attack_used: m+=rune_sum("first")
+ if is_boss_combat() or combat_is_miniboss: m+=rune_sum("dmg_boss")
+ if target!=null:
+  if target.hp>target.maxhp*.75: m+=rune_sum("dmg_full")
+  if target.hp<target.maxhp*.30: m+=rune_sum("dmg_low30")
+  if target.hp<target.maxhp*.25: m+=rune_sum("dmg_low25")
+  if target.hp<target.maxhp*.15 and not is_boss_combat(): m+=rune_sum("dmg_low15")
  if target!=null:
   if has_relic("executioners_blade") and target.hp<target.maxhp*.25: m+=.25
   if target.status.get("poison",0)>0 and has_relic("infernal_mark"): m+=.20
@@ -873,6 +1001,10 @@ func incoming_mult(hi=-1):
  if has_relic("fortress_of_the_gods"): m*=.75
  if has_relic("last_wish") and last_wish_active: m*=1.30
  m*=1.0-minf(.35,party_talent_sum("incoming_party"))
+ m*=1.0-minf(.40,rune_sum("incoming"))
+ if combat_round==1: m*=1.0-minf(.40,rune_sum("first_incoming"))
+ if combat_round>=4: m*=1.0-minf(.30,rune_sum("late_incoming"))
+ if is_boss_combat() or combat_is_miniboss: m*=1.0-minf(.30,rune_sum("incoming_boss"))
  for bhi in assigned.keys():
   if assigned_die_id(bhi)=="bell" and dice[assigned[bhi]]=="Difendi": m*=.90; break
  if hi>=0 and hi<party.size():
@@ -881,6 +1013,7 @@ func incoming_mult(hi=-1):
   if hero_level(party[hi].id)>=70: m*=.90
   if party[hi].id=="dante" and dante_style>=8: m/=1.2
   if has_relic("wall") and party[hi].hp<party[hi].maxhp*.3: m*=.75
+  if party[hi].hp<party[hi].maxhp*.3: m*=1.0-minf(.30,rune_sum("incoming_low"))
   if has_relic("balance") and assigned.has(hi) and dice[assigned[hi]] in ["2","4","6"]: m*=.90
  return m
 func enemy_damage_factor(e):
@@ -897,6 +1030,7 @@ func on_enemy_killed(e,killer=-1):
  if e.get("kill_healed",false): return
  e["kill_healed"]=true; var pct=0.0
  if has_relic("vampiric_crown"): pct+=.05
+ pct+=rune_sum("kill_heal")
  if pct>0: heal_party(pct); log_lines.append("Reliquie: uccisione cura party %d%% HP max"%int(pct*100))
  combat_kills+=1
  if mark_stacks(e)>0 and party_index("julian")>=0:
@@ -949,7 +1083,11 @@ func damage_hero(hi,dmg,attacker=null,enemy_attack=false):
   return dealt_ultima
  if assigned_die_id(hi)=="phoenix" and not phoenix_die_used and h.hp-dmg<=0:
   phoenix_die_used=true; h.hp=max(1,int(h.maxhp*.25)); queue_fx("hero_%d"%hi,"FENICE · 25% HP",Color(2,1.1,.35),"heal","",true); log_lines.append("Dado della Fenice: %s resta a 1 HP e cura 25%% HP max (una volta per combattimento)"%HEROES[h.id].name); return dmg
- if has_relic("immortal_heart") and not immortal_used.get(hi,false) and h.hp-dmg<=0:
+ if rune_sum("revive")>0 and not rune_revive_used and h.hp-dmg<=0:
+  rune_revive_used=true; h.hp=max(1,int(h.maxhp*rune_sum("revive"))); queue_fx("hero_%d"%hi,"CUORE DI FENICE",Color(2,1.1,.35),"heal","",true); log_lines.append("Runa Cuore di Fenice: %s torna al %d%% HP max (una volta per combattimento)"%[HEROES[h.id].name,int(rune_sum("revive")*100)])
+ elif rune_sum("survive")>0 and not rune_survive_used and h.hp-dmg<=0:
+  rune_survive_used=true; var dealt_rune=max(0,h.hp-1); h.hp=1; queue_fx("hero_%d"%hi,"RUNA · 1 HP",Color(1.4,1.2,2),"defend","",true); log_lines.append("Runa di sopravvivenza: %s resta a 1 HP (una volta per combattimento)"%HEROES[h.id].name); dmg=dealt_rune
+ elif has_relic("immortal_heart") and not immortal_used.get(hi,false) and h.hp-dmg<=0:
   immortal_used[hi]=true; h.hp=max(1,int(h.maxhp*.25)); queue_fx("hero_%d"%hi,"IMMORTAL · 25% HP",Color(2,1.2,.35),"heal","",true); log_lines.append("Immortal Heart: %s resta al 25%% HP max"%HEROES[h.id].name)
  elif has_relic("amulet") and not combat_amulet_used and h.hp-dmg<=0:
   combat_amulet_used=true; var dealt=max(0,h.hp-1); h.hp=1; queue_fx("hero_%d"%hi,"AMULETO · 1 HP",Color(2,1.7,.5),"defend","",true); log_lines.append("Amuleto: %s sopravvive con 1 HP"%HEROES[h.id].name); dmg=dealt
@@ -1009,7 +1147,7 @@ func apply_enemy_hit(hi,dmg,attacker,tank_absorb=false):
  return dealt
 func start_combat_relics():
  combat_first_attack_used=false; combat_frost_used=false; combat_amulet_used=false; combat_loaded_used=0; combat_phoenix_used=false; combat_kills=0; resilience_stacks=0; phoenix_tear_used={}; immortal_used={}; kings_used=false; fate_bonus=0.0; last_wish_active=false; reality_pending=has_relic("reality_fracture")
- phoenix_die_used=false; eternity_used=false; eternity_choosing=false; ensure_dice(); log_lines.append("Dadi equipaggiati: "+equipped_dice_text())
+ phoenix_die_used=false; rune_survive_used=false; rune_revive_used=false; eternity_used=false; eternity_choosing=false; ensure_dice(); log_lines.append("Dadi equipaggiati: "+equipped_dice_text()); log_lines.append(rune_text())
  dante_style=0; dante_finale_used=false; malenia_parry_count=0; malenia_next_bonus=0.0; malenia_both100=false; malenia_guardia=false; malenia_ultima_used=false; malenia_ultima_rounds=0; malenia_ultima_trigger_round=-1; malenia_guaranteed_dead=false; servo_growth_used_fight=false
  for h in party:
   if h.id in ["julian","dante","nix","malenia"]: log_lines.append("%s: %s"%[HEROES[h.id].name,kit_text(h)])
@@ -1054,6 +1192,8 @@ func start_combat_relics():
  if party_talent_sum("poison_start")>0:
   for e in enemies: e.status["poison"]=maxi(int(party_talent_sum("poison_start")),e.status.get("poison",0))
   log_lines.append("Talenti: nemici avvelenati %d round (-3%% HP max/round)"%int(party_talent_sum("poison_start")))
+ if rune_sum("start_heal")>0:
+  heal_party(rune_sum("start_heal")); log_lines.append("Rune: party cura %d%% HP max a inizio combattimento"%int(rune_sum("start_heal")*100))
  if party_talent_sum("start_heal")>0:
   heal_party(party_talent_sum("start_heal")); log_lines.append("Talenti: party cura %d%% HP max a inizio combattimento"%int(party_talent_sum("start_heal")*100))
 func relic_rarity(id): return RELICS[id].get("rarity","base")
@@ -1121,7 +1261,7 @@ func load_game():
  if FileAccess.file_exists("user://dices_save.json"):
   has_save=true
   var d=JSON.parse_string(FileAccess.get_file_as_string("user://dices_save.json"))
-  if d is Dictionary: state.merge(d,true); party=state.get("party",[]); ensure_progression(); ensure_dice(); expedition_state(); sync_relic_maxhp(); state["save_version"]=4
+  if d is Dictionary: state.merge(d,true); party=state.get("party",[]); ensure_progression(); ensure_dice(); ensure_runes(); expedition_state(); sync_relic_maxhp(); state["save_version"]=5
 func show_menu():
  screen=""; begin_overlay("",.98); play_music("veyrath")
  var vs=get_viewport_rect().size
@@ -1138,7 +1278,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":4,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":5,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1660,8 +1800,8 @@ func continent_hotspot(name,img_rect,norm,fn,locked=false):
  if locked:
   b.disabled=true; b.add_theme_color_override("font_disabled_color",Color(.75,.75,.8))
  return b
-func show_portal():
- screen="portal"; begin_overlay("",.98); play_music("portal")
+func show_portal_continents():
+ screen="portal_continents"; begin_overlay("",.98); play_music("portal")
  var vs=get_viewport_rect().size
  overlay_label("PORTALE",Vector2(0,18),Vector2(vs.x,64),44)
  overlay_label("Tocca un continente",Vector2(0,82),Vector2(vs.x,42),24)
@@ -1674,7 +1814,96 @@ func show_portal():
  continent_hotspot("III · NEW TOKYO\n🔒 Bloccata",img_rect,Rect2(.515,.47,.455,.50),func(): pass,true)
  var hemisphere=overlay_button("Spostati al secondo emisfero (coming soon)",Vector2(maxf(16,(vs.x-760)/2),vs.y-178),Vector2(minf(vs.x-32,760),82),func(): pass,30)
  hemisphere.disabled=true; hemisphere.add_theme_color_override("font_disabled_color",Color(.78,.78,.84)); hemisphere.add_theme_stylebox_override("disabled",panel_style(Color(0,0,0,.62)))
- overlay_button("Indietro",Vector2((vs.x-260)/2,vs.y-82),Vector2(260,62),show_town,25)
+ overlay_button("← Portale",Vector2((vs.x-260)/2,vs.y-82),Vector2(260,62),show_portal,25)
+
+func show_portal():
+ screen="portal"; ensure_runes(); begin_overlay("res://assets/backgrounds/portal_continents.jpg",.72); play_music("portal")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("PORTALE",Vector2(0,24),Vector2(vs.x,64),46)
+ overlay_label("Account Lv %d/70 · %s · Collezione rune %d/60"%[account_level(),rune_text(),state.rune_collection.size()],Vector2(20,92),Vector2(vs.x-40,64),20)
+ var bw=minf(680,vs.x-48); var bx=(vs.x-bw)/2; var bh=104.0 if land else 128.0; var gap=22.0; var by=maxf(170,(vs.y-(bh*3+gap*2+86))/2)
+ overlay_button("Cambia continente\nLordran e gli altri continenti",Vector2(bx,by),Vector2(bw,bh),show_portal_continents,30)
+ overlay_button("Vai al Fiume della Vita\nMiniboss: 3 eroi a caso, sprite bluastri · drop rune",Vector2(bx,by+bh+gap),Vector2(bw,bh),show_river,30)
+ overlay_button("Equipaggia rune\n5 slot party · possedute %d/60"%state.rune_collection.size(),Vector2(bx,by+2*(bh+gap)),Vector2(bw,bh),show_runes,30)
+ overlay_button("← Veyrath",Vector2((vs.x-300)/2,by+3*bh+2*gap+18),Vector2(300,62),show_town,25)
+func show_runes():
+ screen="runes"; ensure_runes(); begin_overlay("res://assets/backgrounds/portal_continents.jpg",.88); play_music("portal")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("RUNE DEL PARTY · 5 SLOT",Vector2(0,8),Vector2(vs.x,48),34 if land else 30)
+ overlay_label("Tocca uno slot, poi una runa posseduta. Le rune si ottengono solo al Fiume della Vita. Collezione %d/60 (30 Comuni · 20 Rare · 10 Epiche)"%state.rune_collection.size(),Vector2(20,56),Vector2(vs.x-40,52),18)
+ var slot_w=(vs.x-56)/5.0
+ for i in 5:
+  var id=state.equipped_runes[i]; var r=rune_by_id(id)
+  var txt="SLOT %d\n%s"%[i+1,r[1] if not r.is_empty() else "— vuoto —"]
+  var b=overlay_button(txt,Vector2(16+i*(slot_w+6),112),Vector2(slot_w,76),func(): rune_slot_selected=i; play_sfx("click"); show_runes(),17)
+  var st=gold_panel(Color(.20,.14,.04,.98) if i==rune_slot_selected else Color(.05,.05,.09,.96))
+  if not r.is_empty(): st.border_color=rune_rarity_color(r[2])
+  if i==rune_slot_selected: st.set_border_width_all(5)
+  b.add_theme_stylebox_override("normal",st); b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ var filters=[["tutte","Tutte"],["comune","Comuni"],["rara","Rare"],["epica","Epiche"]]
+ var fw=(vs.x-50)/4.0
+ for i in filters.size():
+  var fb=overlay_button(filters[i][1],Vector2(16+i*(fw+6),198),Vector2(fw,50),func(): rune_filter=filters[i][0]; rune_page=0; show_runes(),20)
+  if rune_filter==filters[i][0]: fb.add_theme_stylebox_override("normal",gold_panel(Color(.25,.17,.04,.98)))
+ var pool=[]
+ for r in PARTY_RUNES:
+  if rune_filter=="tutte" or r[2]==rune_filter: pool.append(r)
+ var per_page=12; var pages=maxi(1,int(ceil(float(pool.size())/per_page))); rune_page=clampi(rune_page,0,pages-1)
+ var cols=3 if land else 2; var rows=int(ceil(float(per_page)/cols))
+ var gy=258.0; var gh=vs.y-gy-84; var cw=(vs.x-32-(cols-1)*10)/cols; var ch=(gh-(rows-1)*10)/rows
+ for j in per_page:
+  var idx=rune_page*per_page+j
+  if idx>=pool.size(): break
+  var r=pool[idx]; var owned=state.rune_collection.has(r[0]); var equipped=state.equipped_runes.has(r[0])
+  var x=16+(j%cols)*(cw+10); var y=gy+(j/cols)*(ch+10)
+  var drop="Normale" if r[2]=="comune" else "Difficile" if r[2]=="rara" else "Mortale"
+  var btn=overlay_button("%s%s · %s\n%s%s"%["✓ " if equipped else "",r[1],r[2].to_upper(),r[5],"" if owned else "\nNon posseduta: Fiume della Vita %s"%drop],Vector2(x,y),Vector2(cw,ch),toggle_rune.bind(r[0]),16 if land else 15)
+  btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; btn.alignment=HORIZONTAL_ALIGNMENT_LEFT; btn.disabled=not owned
+  var st=gold_panel(Color(.18,.12,.04,.98) if equipped else Color(.05,.05,.09,.96) if owned else Color(.035,.035,.05,.92))
+  st.border_color=rune_rarity_color(r[2]); st.set_border_width_all(4 if equipped else 2); btn.add_theme_stylebox_override("normal",st)
+  btn.add_theme_color_override("font_color",Color(1,.95,.85) if owned else Color(.58,.60,.68))
+ var nav_y=vs.y-72; var prev=overlay_button("← Pagina",Vector2(16,nav_y),Vector2(180,58),func(): rune_page=maxi(0,rune_page-1); show_runes(),20); prev.disabled=rune_page<=0
+ overlay_label("Pagina %d/%d"%[rune_page+1,pages],Vector2(206,nav_y+8),Vector2(vs.x-412,42),20)
+ var nxt=overlay_button("Pagina →",Vector2(vs.x-196,nav_y),Vector2(180,58),func(): rune_page=mini(pages-1,rune_page+1); show_runes(),20); nxt.disabled=rune_page>=pages-1
+ overlay_button("← Portale",Vector2(vs.x/2-130,nav_y),Vector2(260,58),show_portal,22)
+func show_river():
+ screen="river"; ensure_runes(); begin_overlay("res://assets/backgrounds/portal_continents.jpg",.82); play_music("portal")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("FIUME DELLA VITA",Vector2(0,18),Vector2(vs.x,56),42 if land else 38)
+ overlay_label("Miniboss fight: 3 eroi a caso, con sprite bluastri, contro il tuo party draftato.\nA fine combattimento: 1 runa garantita della rarità della difficoltà. Account Lv %d/70 · %s"%[account_level(),rune_text()],Vector2(24,78),Vector2(vs.x-48,92),20)
+ var bw=minf(760,vs.x-48); var bx=(vs.x-bw)/2; var bh=128.0 if land else 150.0; var gap=20.0; var by=maxf(184,(vs.y-(bh*3+gap*2+86))/2)
+ for i in RIVER_DIFFICULTIES.size():
+  var d=RIVER_DIFFICULTIES[i]; var ok=account_level()>=d.req
+  var owned_rarity=state.rune_collection.filter(func(id): return rune_by_id(id)[2]==d.rune_rarity).size()
+  var total_rarity=30 if d.rune_rarity=="comune" else 20 if d.rune_rarity=="rara" else 10
+  var b=overlay_button("%s · richiede Account Lv %d · nemici Lv %d\nDrop: 1 runa %s garantita (collezione %d/%d) · %d oro · %d Schegge · %d XP account%s"%[d.name,d.req,d.enemy_level,d.rune_label,owned_rarity,total_rarity,d.gold,d.shards,d.xp,"" if ok else " · 🔒 livello insufficiente"],Vector2(bx,by+i*(bh+gap)),Vector2(bw,bh),start_river_draft.bind(i),23 if land else 21)
+  b.disabled=not ok; b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+  var st=gold_panel(Color(.04,.10,.16,.97) if ok else Color(.04,.04,.06,.94)); st.border_color=rune_rarity_color(d.rune_rarity); st.set_border_width_all(4); b.add_theme_stylebox_override("normal",st)
+ overlay_button("← Portale",Vector2((vs.x-300)/2,by+3*bh+2*gap+16),Vector2(300,62),show_portal,25)
+func start_river_draft(i):
+ var d=RIVER_DIFFICULTIES[i]
+ if account_level()<d.req: return
+ river_difficulty=i; draft_mode="river"; combat_context="river"; start_draft()
+func start_river_combat():
+ var d=RIVER_DIFFICULTIES[river_difficulty]; combat_context="river"; combat_round=1; victory_active=false; victory_loot=[]; boss_index=-1; combat_is_miniboss=true; reset_devil()
+ for h in party: h.hp=h.maxhp
+ sync_relic_maxhp()
+ var ids=HEROES.keys(); ids.shuffle(); enemies=[]
+ for id in ids.slice(0,3):
+  var base=HEROES[id]; var lvl=int(d.enemy_level)
+  var hp=int(round(base.hp*(1.0+(lvl-1)*.03)*1.55)); var atk=int(round(base.atk*(1.0+(lvl-1)*.025)*.82))
+  enemies.append({"name":"Eco di %s · Lv %d"%[base.name,lvl],"hp":hp,"maxhp":hp,"atk":atk,"img":"","hero_id":id,"river":true,"status":{},"flip":false})
+ log_lines=["Fiume della Vita · %s: nemici Lv %d, sprite bluastri. Vittoria: 1 runa %s garantita."%[d.name,d.enemy_level,d.rune_label]]
+ play_music("boss2"); start_combat_relics(); roll_dice(); show_combat()
+func roll_river_rune():
+ ensure_runes(); var d=RIVER_DIFFICULTIES[river_difficulty]; var pool=[]
+ for r in PARTY_RUNES:
+  if r[2]==d.rune_rarity and not state.rune_collection.has(r[0]): pool.append(r)
+ if pool.is_empty():
+  var extra=add_loot(400,6)
+  return "Rune %s già tutte possedute: ricompensa sostitutiva +%d oro · +%d Schegge."%[d.rune_label+"i" if d.rune_rarity=="comune" else d.rune_label+"e",extra[0],extra[1]]
+ var chosen=pool[randi()%pool.size()]; state.rune_collection.append(chosen[0])
+ return "RUNA OTTENUTA: %s (%s) — %s Equipaggiala al Portale → Equipaggia rune."%[chosen[1],chosen[2].to_upper(),chosen[5]]
 const ABILITIES={
  "julian":"Marchio +10% · Servo Ombra","altair":"Invisibilità · critico garantito","dante":"Stile · Devil Trigger","nix":"Fiale Fuoco/Veleno/Fulmine · Catalizzatore","malenia":"Parry · Ultima Lama",
  "deathwing":"Singolo bersaglio +35% · furia e lifesteal","cassia":"Rallenta i nemici · riavvolge il wipe","wraith":"Ampolla spettrale · Seconda Vita","kratos":"Resolve · Titan's Cleaver",
@@ -1695,7 +1924,7 @@ func show_draft(new_choices=true):
    if HEROES[id].role==role: pool.append(id)
   pool.shuffle(); draft_choices=pool.slice(0,3)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("DRAFT · LORDRAN",Vector2(0,10),Vector2(vs.x,52),36 if land else 34)
+ overlay_label("DRAFT · FIUME DELLA VITA · "+RIVER_DIFFICULTIES[river_difficulty].name.to_upper() if draft_mode=="river" else "DRAFT · LORDRAN",Vector2(0,10),Vector2(vs.x,52),36 if land else 34)
  overlay_label("Confermi spedizione? Ecco gli eroi" if confirming else "Scegli il tuo %s  ·  %d/3"%[role,draft_role+1],Vector2(0,62),Vector2(vs.x,58),42 if land else 36)
  var top=126.0; var bottom=118.0
  var iw=minf(vs.x-24,(vs.y-top-bottom)*16.0/9.0); var ih=iw*9.0/16.0
@@ -1792,6 +2021,7 @@ func fortune_chance():
 func reroll_limit():
  var n=0
  if has_relic("loaded_die"): n+=1
+ n+=int(rune_sum("reroll"))
  return n
 func roll_dice():
  dice=[]; dice_ids=[]; assigned={}; selected_die=-1; eternity_choosing=false; ensure_dice()
@@ -1803,9 +2033,15 @@ func roll_dice():
    if dice[i] in ["1","2","3","4","5","6"] and int(dice[i])<lowest_val: lowest_val=int(dice[i]); lowest=i
   var joker_val=3
   if lowest>=0 and lowest_val<joker_val: dice[lowest]=str(joker_val)
+ for transform in [["face2","2","3"],["skip3","Salta","3"],["face6","","6"]]:
+  if rune_sum(transform[0])>0:
+   for i in dice.size():
+    if transform[1]=="" and dice[i] in ["2","3","4","5"]: dice[i]=transform[2]; break
+    if dice[i]==transform[1]: dice[i]=transform[2]; break
  if reality_pending and combat_round==1 and dice.size()>=3:
   dice[0]="4"; dice[1]="4"; dice[2]="4"; assigned={0:0,1:1,2:2}; reality_pending=false; log_lines.append("Reality Fracture: Tris di 4 già assegnato")
 func combat_bg():
+ if combat_context=="river": return "res://assets/backgrounds/portal_continents.jpg"
  if combat_context=="palude": return "res://assets/backgrounds/palude_combat.jpg"
  if combat_context=="cave": return "res://assets/backgrounds/cave_combat.jpg"
  if combat_context=="castle": return "res://assets/backgrounds/lordran2.jpg"
@@ -1865,6 +2101,7 @@ func hero_combat_sprite(id,idx,pose="idle"):
   if ResourceLoader.exists(path): return path
  return "res://assets/heroes/%s_back.webp"%id
 func enemy_combat_sprite(e):
+ if e.get("river",false): return "res://assets/heroes/%s_front.webp"%e.hero_id
  if e.get("palude",false): return "res://assets/enemies/palude_monster_%s.png"%e.get("pose","idle")
  return "res://assets/enemies/"+e.img
 func tris_info():
@@ -1881,7 +2118,7 @@ func tris_info():
    if has_relic("primordial_die") and f=="6": bonus+=.15
    if f=="6" and has_relic("royal_die"): bonus+=.25
    if has_relic("spiral"): bonus+=expedition_state().tris_count*.10
-   bonus+=party_talent_sum("tris")
+   bonus+=party_talent_sum("tris")+rune_sum("tris")+(rune_sum("tris6") if f=="6" else 0.0)
    return [1.0+bonus,("TRIS DI 6! +%d%% danni" if f=="6" else "TRIS! +%d%% danni")%int(round(bonus*100))]
  if assigned.size()>=3 and has_relic("paradox"):
   var vals={}
@@ -1901,7 +2138,7 @@ func kings_transform():
 func show_combat():
  screen="combat"; fx_units={}; begin_overlay(combat_bg(),.28)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- var place="Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
+ var place="Fiume della Vita · "+RIVER_DIFFICULTIES[river_difficulty].name+" · nemici Lv "+str(RIVER_DIFFICULTIES[river_difficulty].enemy_level) if combat_context=="river" else "Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
  overlay_label("Vittoria!" if victory_active else "Combattimento · Turno %d · "%combat_round+place,Vector2(0,6),Vector2(vs.x,52),38 if victory_active else 34)
  var hud_h=348.0 if land else 452.0
  var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
@@ -2003,7 +2240,7 @@ func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key=""):
  for i in 24:
   var a=TAU*i/24.0; pts.append(Vector2(pos.x+unit_size.x*.5+cos(a)*unit_size.x*.38,pos.y+unit_size.y-12+sin(a)*13))
  shadow.polygon=pts; shadow.color=Color(0,0,0,.55); parent.add_child(shadow)
- var t=TextureRect.new(); t.position=pos; t.size=unit_size; t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.flip_h=flip; t.modulate=Color(1,1,1,.35) if hp<=0 else Color.WHITE
+ var t=TextureRect.new(); t.position=pos; t.size=unit_size; t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.flip_h=flip; t.modulate=Color(.55,.75,1.25,.55) if hp<=0 and unit_name.begins_with("Eco di ") else Color(.55,.78,1.30,1) if unit_name.begins_with("Eco di ") else Color(1,1,1,.35) if hp<=0 else Color.WHITE
  if ResourceLoader.exists(img): t.texture=load(img)
  parent.add_child(t)
  if key!="": t.set_meta("base_pos",pos); t.set_meta("base_modulate",t.modulate); fx_units[key]=t
@@ -2287,7 +2524,7 @@ func combat_won():
  if has_relic("phoenix_blessing"): heal_party(.20); log_lines.append("Phoenix Blessing: party cura 20% HP max")
  resolving=false; play_sfx("heavy"); var wt=create_tween(); wt.tween_interval(.18); wt.tween_callback(play_sfx.bind("win"))
  var cave_rewards={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
- var gold=CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
+ var gold=RIVER_DIFFICULTIES[river_difficulty].gold if combat_context=="river" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=RIVER_DIFFICULTIES[river_difficulty].shards if combat_context=="river" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
  var is_elite=combat_context=="castle" and castle_node=="elite"
  var got=add_loot(gold,shards,true,is_boss_combat(),is_elite); gold=got[0]; shards=got[1]
  # Progressione account: XP account (mai in calo), Stelle Gialle = nemici sconfitti,
@@ -2295,18 +2532,19 @@ func combat_won():
  ensure_progression()
  var defeated=maxi(combat_kills,enemies.filter(func(e): return e.hp<=0).size())
  var repeat=(combat_context=="cave" and state.get("cave_room%d_cleared"%cave_room,false)) or (combat_context=="castle" and state.get("castello_cleared",false) and castle_node!="boss") or (combat_context=="palude" and state.get("palude_cleared",false))
- var xp_gain=180 if is_boss_combat() else 120 if combat_is_miniboss and not is_elite else 90 if is_elite else 40+defeated*10+(cave_room*5 if combat_context=="cave" else 0)
+ var xp_gain=RIVER_DIFFICULTIES[river_difficulty].xp if combat_context=="river" else 180 if is_boss_combat() else 120 if combat_is_miniboss and not is_elite else 90 if is_elite else 40+defeated*10+(cave_room*5 if combat_context=="cave" else 0)
  if repeat: xp_gain=int(xp_gain/2)
  var black_gain=2 if is_boss_combat() else 1 if (combat_is_miniboss and not is_elite) or (combat_context=="cave" and cave_room==7) else 0 # Gargouille Custode = miniboss
  state.yellow_stars=int(state.yellow_stars)+defeated; state.black_stars=int(state.black_stars)+black_gain
  var xp_msgs=gain_account_xp(xp_gain,"combattimento"+(" ripetuto, XP dimezzata" if repeat else ""))
  victory_icons=["yellow_star"]+(["black_star"] if black_gain>0 else [])
- victory_loot=xp_msgs+["+%d Stelle Gialle (1 per nemico sconfitto, totale %d)"%[defeated,int(state.yellow_stars)]]+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),pact_text(),relic_text()]
+ victory_loot=xp_msgs+["+%d Stelle Gialle (1 per nemico sconfitto, totale %d)"%[defeated,int(state.yellow_stars)]]+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro%s"%[gold,"" if combat_context=="river" else " non assicurato"],"+%d Schegge%s"%[shards,"" if combat_context=="river" else " non assicurate"],rune_text() if combat_context=="river" else loot_text(),pact_text(),relic_text()]
+ if combat_context=="river": victory_loot.append(roll_river_rune())
  var die_drop_msg=roll_unique_die_drop()
  if die_drop_msg!="":
   victory_loot.append(die_drop_msg)
   if die_drop_msg.begins_with("DADO UNICO"): victory_icons.append("die_6")
- if boss_index==2 and not (combat_context in ["castle","palude","cave","world","world_event"]):
+ if boss_index==2 and not (combat_context in ["castle","palude","cave","world","world_event","river"]):
   # Boss finale di Lordran (Aurelian): completa il continente e lascia la Scheggia di Estus (una sola volta).
   if not state.has("continents_completed") or not (state.continents_completed is Dictionary): state["continents_completed"]={}
   if not continent_completed("lordran"): state.continents_completed["lordran"]=true; victory_loot.append("Continente completato: Lordran ✓ (restauro Veyrath grado 2 sbloccabile in Guild Hall)")
@@ -2326,16 +2564,19 @@ func combat_won():
   castle_mark_done(castle_node)
   if castle_node=="boss": state.castello_cleared=true; victory_loot.append("Campanaro Sommerso sconfitto — Castello liberato ✓")
   save_game(); victory_continue=func(): show_castle()
+ elif combat_context=="river": save_game(); victory_continue=func(): show_portal()
  elif combat_context=="world": complete_location(current_location); victory_continue=func(): show_continent_map()
  elif combat_context=="world_event": victory_continue=func(): resume_travel()
  else: victory_continue=func(): advance()
- var eligible=(combat_context=="castle" and castle_node in ["elite","boss"]) or combat_context=="palude" or boss_index>=0 or combat_is_miniboss or (combat_context=="cave" and cave_room in [4,7])
+ var eligible=combat_context!="river" and ((combat_context=="castle" and castle_node in ["elite","boss"]) or combat_context=="palude" or boss_index>=0 or combat_is_miniboss or (combat_context=="cave" and cave_room in [4,7]))
  if eligible:
   var rarity="epic" if is_elite else "legendary" if is_boss_combat() else "base"
   var next=victory_continue; victory_continue=func(): offer_relic(next,rarity)
   victory_loot.append("Continua: scelta reliquia %s 1 di 3"%("EPICA (solo elite)" if rarity=="epic" else "LEGGENDARIA (solo boss)" if rarity=="legendary" else "temporanea"))
  save_game(); victory_active=true; show_combat()
 func defeat():
+ if combat_context=="river":
+  resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose"); party=[]; save_game(); clear_screen("Sconfitta al Fiume della Vita","res://assets/backgrounds/portal_continents.jpg"); play_music("portal"); label("Gli echi bluastri ti respingono. Nessun loot perso: le rune già possedute restano tue. Riprova dal Portale."); button("Portale",show_portal); return
  resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose")
  var es=expedition_state(); var debt_paid=apply_debt(); sync_relic_maxhp(true); var kept_gold=int(es.unsecured_gold*.25); var kept_shards=max(1,int(es.unsecured_shards*.10)) if es.unsecured_shards>0 else 0; state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; es.active=false; state.expedition=false; state.floor=0; party=[]; betrayal_active=false; betrayal_heroes=[]; save_game()
  clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("Loot permanente intatto. Del loot non assicurato conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1 se ne avevi).%s Reliquie temporanee perse."%[kept_gold,kept_shards," Debito pagato: -%d oro non assicurato."%debt_paid if debt_paid>0 else ""]); button("Veyrath",show_town)
@@ -2352,6 +2593,8 @@ func choose_hero(chosen):
  party.append({"id":chosen,"hp":hero_base_maxhp(chosen),"maxhp":hero_base_maxhp(chosen)}); draft_role+=1
  fade_to(func(): show_draft())
 func confirm_expedition():
+ if draft_mode=="river":
+  fade_to(func(): draft_mode="expedition"; start_river_combat()); return
  fade_to(func():
   state.expedition=true; state.revives=0; state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0,"pact":""}; selected_pact=""; pact_offers=[]; save_game(); show_pacts())
 func show_pacts():
@@ -2442,7 +2685,7 @@ func ensure_world():
   if not state.world.has(k): state.world[k]=[]
  if not world_restored and state.world.has("current"): world_restored=true; current_location=state.world.current; selected_location=current_location; marker_pos=loc_by_id(current_location).pos
 func start_draft_world():
- combat_context="world"; start_draft()
+ draft_mode="expedition"; combat_context="world"; start_draft()
 func choose_hero_world_entry():
  pass
 func loc_by_id(id):
