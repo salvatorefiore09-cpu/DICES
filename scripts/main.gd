@@ -133,10 +133,163 @@ const PACTS={
  "betrayal":{"name":"VIII · Patto del Tradimento","buff":"Se un eroe muore, gli altri due: +75% danni e +25% HP max fino a fine combattimento.","debuff":"HP massimi -15% a inizio di ogni combattimento.","desc":"Strategia del sacrificio."},
  "eclipse":{"name":"IX · Patto dell'Eclissi","buff":"Round pari: +35% danni degli eroi.","debuff":"Round dispari: -25% danni degli eroi.","desc":"Gestione dei round."},
  "apocalypse":{"name":"X · Patto dell'Apocalisse","buff":"+75% danni di tutti gli eroi.","debuff":"Danni dei nemici +50% e HP massimi nemici +25%.","desc":"Potenza estrema, pericolo estremo."}}
+
+# --- Sistema dadi (28 dicembre 2026): Dado d'Avorio evolutivo (Comune, 5 stadi,
+# potenziabile al Fabbro) + dadi unici Raro/Epico/Leggendario/Mitico ottenuti
+# solo da boss/miniboss di dungeon, collezione permanente, 6 equipaggiati.
+# Le facce restano le 8 del sistema attuale (Cura, Difendi, Salta, 2-6):
+# ogni dado ha la sua distribuzione di 8 facce.
+const IVORY_STAGES=[
+ {"name":"Avorio grezzo","faces":["Cura","Difendi","Salta","2","3","4","5","6"],"cost_gold":0,"cost_shards":0,"tint":Color(.72,.70,.66)},
+ {"name":"Avorio levigato","faces":["Cura","Difendi","Salta","3","3","4","5","6"],"cost_gold":400,"cost_shards":6,"tint":Color(.92,.90,.84)},
+ {"name":"Avorio inciso","faces":["Cura","Difendi","Salta","3","4","4","5","6"],"cost_gold":1000,"cost_shards":14,"tint":Color(.80,.92,1.0)},
+ {"name":"Avorio dorato","faces":["Cura","Difendi","3","3","4","5","6","6"],"cost_gold":2200,"cost_shards":28,"tint":Color(1.0,.84,.42)},
+ {"name":"Avorio consacrato","faces":["Cura","Cura","Difendi","3","4","5","6","6"],"cost_gold":4500,"cost_shards":50,"tint":Color(1.15,1.05,.78)}]
+const UNIQUE_DICE={
+ "frost":{"name":"Dado del Gelo","rarity":"raro","faces":["Cura","Difendi","Salta","3","3","4","5","6"],"boss":"gargouille","boss_name":"Gargouille Custode (fine Caverna)","effect":"Con faccia 6, il primo nemico colpito viene Congelato: salta la prossima azione (boss/miniboss: -30% danni invece)."},
+ "bell":{"name":"Dado della Campana","rarity":"raro","faces":["Cura","Difendi","Difendi","2","3","4","5","6"],"boss":"campanaro","boss_name":"Campanaro Sommerso","effect":"Se assegnato con faccia Difendi, tutto il party subisce -10% danni quel round."},
+ "vampiric":{"name":"Dado Vampirico","rarity":"epico","faces":["Cura","Salta","2","3","4","5","6","6"],"boss":"palude","boss_name":"Il Divoratore della Palude","effect":"L'eroe che lo usa cura il 20% dei danni reali inflitti (max 15% HP max per colpo). Niente faccia Difendi."},
+ "tides":{"name":"Dado delle Maree","rarity":"epico","faces":["Cura","Cura","Difendi","Salta","3","4","5","6"],"boss":"sacerdotessa","boss_name":"Sacerdotessa delle Maree","effect":"Con faccia Cura, l'eroe che lo usa cura extra +10% HP max, oltre alla cura normale."},
+ "guardian":{"name":"Dado del Guardiano","rarity":"leggendario","faces":["Cura","Difendi","Difendi","3","4","5","6","6"],"boss":"guardiano","boss_name":"Guardiano di Cenere","effect":"Se assegnato con faccia Difendi, riflette il 25% dei danni subiti all'attaccante."},
+ "phoenix":{"name":"Dado della Fenice","rarity":"leggendario","faces":["Cura","Difendi","Salta","3","4","5","6","6"],"boss":"aurelian","boss_name":"Aurelian, Papa-Re","effect":"Una volta per combattimento: se l'eroe a cui è assegnato dovrebbe morire, resta a 1 HP e cura 25% HP max."},
+ "pact_die":{"name":"Dado del Patto","rarity":"mitico","faces":["Salta","Salta","2","3","5","6","6","6"],"boss":"aurelian","boss_name":"Aurelian, Papa-Re","effect":"Faccia 6: +50% danni. Faccia Salta: l'eroe perde 10% HP max (minimo 1 HP). Niente Cura né Difendi."},
+ "eternity":{"name":"Dado dell'Eternità","rarity":"mitico","faces":["Cura","Difendi","Salta","2","3","4","5","6"],"boss":"aurelian","boss_name":"Aurelian, Papa-Re","effect":"Una volta per combattimento: selezionalo e scegli liberamente la sua faccia tra le 8."}}
+const DICE_DROP_CHANCE={"gargouille":60,"campanaro":50,"palude":45,"sacerdotessa":40,"guardiano":35,"aurelian":60}
+var dice_ids=[]; var phoenix_die_used=false; var eternity_used=false; var eternity_choosing=false
+func ensure_dice():
+ if not state.has("ivory_stage"): state["ivory_stage"]=1
+ state["ivory_stage"]=clampi(int(state.ivory_stage),1,5)
+ if not state.has("dice_collection") or not state.dice_collection is Array: state["dice_collection"]=[]
+ state.dice_collection=state.dice_collection.filter(func(id): return UNIQUE_DICE.has(id))
+ if not state.has("dice_drop_pity") or not state.dice_drop_pity is Dictionary: state["dice_drop_pity"]={}
+ if not state.has("equipped_dice") or not state.equipped_dice is Array: state["equipped_dice"]=[]
+ var eq=[]; var seen={}
+ for id in state.equipped_dice:
+  if id=="ivory": eq.append("ivory")
+  elif UNIQUE_DICE.has(id) and state.dice_collection.has(id) and not seen.has(id): eq.append(id); seen[id]=true
+ while eq.size()<6: eq.append("ivory")
+ state["equipped_dice"]=eq.slice(0,6)
+func ivory_stage(): ensure_dice(); return int(state.ivory_stage)
+func die_faces(id):
+ if id=="ivory": return IVORY_STAGES[ivory_stage()-1].faces
+ return UNIQUE_DICE[id].faces if UNIQUE_DICE.has(id) else IVORY_STAGES[0].faces
+func die_name(id):
+ if id=="ivory": return "Dado d'Avorio · %s (stadio %d/5)"%[IVORY_STAGES[ivory_stage()-1].name,ivory_stage()]
+ return UNIQUE_DICE[id].name if UNIQUE_DICE.has(id) else "Dado"
+func die_rarity_label(id):
+ if id=="ivory": return "COMUNE · Dado d'Avorio"
+ return {"raro":"RARO · Dado Forgiato","epico":"EPICO · Dado Arcano","leggendario":"LEGGENDARIO · Dado Reliquia","mitico":"MITICO · Dado Ancestrale"}.get(UNIQUE_DICE[id].rarity,"") if UNIQUE_DICE.has(id) else ""
+func die_rarity_color(id):
+ if id=="ivory": return IVORY_STAGES[ivory_stage()-1].tint
+ return {"raro":Color(.45,.75,1.1),"epico":Color(.75,.45,1.15),"leggendario":Color(1.1,.82,.30),"mitico":Color(1.15,.40,.85)}.get(UNIQUE_DICE[id].rarity,Color.WHITE) if UNIQUE_DICE.has(id) else Color.WHITE
+func die_faces_text(id): return " · ".join(die_faces(id))
+func equipped_dice_text():
+ ensure_dice(); var names=[]; var ivory_count=state.equipped_dice.count("ivory")
+ if ivory_count>0: names.append("%s x%d"%[die_name("ivory"),ivory_count])
+ for id in state.equipped_dice:
+  if id!="ivory": names.append(UNIQUE_DICE[id].name)
+ return ", ".join(names)
+func assigned_die_id(hi):
+ if hi>=0 and assigned.has(hi) and assigned[hi]<dice_ids.size(): return dice_ids[assigned[hi]]
+ return ""
+func roll_one_die(id):
+ var faces=die_faces(id); var face=faces[randi()%faces.size()]
+ if randf()<fortune_chance(): face="6"
+ if has_relic("oracle_sphere") and face=="Salta": face="1"
+ return face
+func can_evolve_ivory():
+ ensure_dice()
+ if ivory_stage()>=5: return false
+ var c=IVORY_STAGES[ivory_stage()]
+ return state.gold>=c.cost_gold and state.shards>=c.cost_shards
+func evolve_ivory():
+ if not can_evolve_ivory(): return
+ var c=IVORY_STAGES[ivory_stage()]; state.gold-=c.cost_gold; state.shards-=c.cost_shards
+ state.ivory_stage=ivory_stage()+1; save_game(); play_sfx("heal"); show_dice_screen()
+func toggle_equip_die(id):
+ ensure_dice(); var eq=state.equipped_dice.duplicate()
+ if id=="ivory":
+  if eq.count("ivory")>=6: return
+  for i in range(5,-1,-1):
+   if eq[i]!="ivory": eq[i]="ivory"; break
+ elif eq.has(id):
+  eq[eq.find(id)]="ivory"
+ elif state.dice_collection.has(id):
+  var replaced=false
+  for i in 6:
+   if eq[i]=="ivory": eq[i]=id; replaced=true; break
+  if not replaced: eq[5]=id
+ else: return
+ state["equipped_dice"]=eq; save_game(); play_sfx("click"); show_dice_screen()
+func boss_drop_key():
+ if combat_context=="cave" and cave_room==7: return "gargouille"
+ if combat_context=="palude": return "palude"
+ if combat_context=="castle" and castle_node=="boss": return "campanaro"
+ if combat_context=="world" and boss_index>=0: return "guardiano"
+ if boss_index==0: return "campanaro"
+ if boss_index==1: return "sacerdotessa"
+ if boss_index==2: return "aurelian"
+ return ""
+func roll_unique_die_drop():
+ # Solo boss/miniboss di dungeon. Probabilita' + pity: +15% a ogni tentativo
+ # fallito sullo stesso boss, fino al 100%: niente frustrazione infinita.
+ var key=boss_drop_key()
+ if key=="": return ""
+ ensure_dice()
+ var pool=[]
+ for id in UNIQUE_DICE:
+  if UNIQUE_DICE[id].boss==key and not state.dice_collection.has(id): pool.append(id)
+ if pool.is_empty(): return "Dadi unici: collezione di questo boss già completa."
+ var pity=int(state.dice_drop_pity.get(key,0)); var chance=mini(100,int(DICE_DROP_CHANCE[key])+pity*15)
+ if randi()%100>=chance:
+  state.dice_drop_pity[key]=pity+1
+  return "Dado unico non ottenuto (probabilità %d%%, prossimo tentativo %d%%)." % [chance,mini(100,chance+15)]
+ var weights={"raro":50,"epico":30,"leggendario":15,"mitico":5}; var total=0
+ for id in pool: total+=weights[UNIQUE_DICE[id].rarity]
+ var roll=randi()%total; var chosen=pool[0]
+ for id in pool:
+  roll-=weights[UNIQUE_DICE[id].rarity]
+  if roll<0: chosen=id; break
+ state.dice_collection.append(chosen); state.dice_drop_pity[key]=0
+ return "DADO UNICO OTTENUTO: %s (%s) — %s Equipaggialo dal Fabbro → Dadi."%[UNIQUE_DICE[chosen].name,die_rarity_label(chosen),UNIQUE_DICE[chosen].effect]
+func show_dice_screen():
+ screen="dice"; ensure_dice(); begin_overlay("res://assets/backgrounds/blacksmith_interior.jpg",.80); play_music("veyrath")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("DADI · Collezione ed equipaggiamento (6)",Vector2(0,8),Vector2(vs.x,50),34 if land else 30)
+ overlay_label("Equipaggiati: "+equipped_dice_text(),Vector2(20,58),Vector2(vs.x-40,58),18)
+ var stage=ivory_stage(); var iv=IVORY_STAGES[stage-1]
+ var evo_text="Dado d'Avorio stadio %d/5 · %s · facce: %s"%[stage,iv.name,die_faces_text("ivory")]
+ if stage<5:
+  var nx=IVORY_STAGES[stage]
+  evo_text+="\nProssimo stadio: %s · facce: %s · costo %d oro + %d Schegge (oro %d · Schegge %d)"%[nx.name," · ".join(nx.faces),nx.cost_gold,nx.cost_shards,state.gold,state.shards]
+ else: evo_text+="\nStadio massimo raggiunto: resta utile anche in endgame."
+ overlay_label(evo_text,Vector2(20,116),Vector2(vs.x-40,76),19)
+ var evo=overlay_button("Evolvi Dado d'Avorio" if stage<5 else "Avorio consacrato (max)",Vector2(vs.x/2-260,192),Vector2(520,58),evolve_ivory,24); evo.disabled=not can_evolve_ivory()
+ var ids=["ivory"]+UNIQUE_DICE.keys()
+ var cols=3 if land else 2; var rows=int(ceil(float(ids.size())/cols))
+ var gy=262.0; var gh=vs.y-gy-86; var cw=(vs.x-32-(cols-1)*10)/cols; var ch=(gh-(rows-1)*10)/rows
+ for i in ids.size():
+  var id=ids[i]; var x=16+(i%cols)*(cw+10); var y=gy+(i/cols)*(ch+10)
+  var owned=id=="ivory" or state.dice_collection.has(id); var equipped=state.equipped_dice.has(id)
+  var count=state.equipped_dice.count(id)
+  var title=("✓ " if equipped else "")+die_name(id)+(" x%d"%count if id=="ivory" else "")
+  var body=die_rarity_label(id)+"\nFacce: "+die_faces_text(id)+"\n"
+  if id=="ivory": body+="Dado base evolutivo: tutti i Dadi d'Avorio equipaggiati condividono lo stadio. Tocca per aggiungerne uno (sostituisce un dado unico)."
+  elif owned: body+=UNIQUE_DICE[id].effect+("\nTocca per disequipaggiare." if equipped else "\nTocca per equipaggiare (sostituisce un Avorio).")
+  else: body+="Non posseduto. Solo da boss: %s (probabilità %d%%, +15%% a ogni tentativo fallito).\n%s"%[UNIQUE_DICE[id].boss_name,int(DICE_DROP_CHANCE[UNIQUE_DICE[id].boss]),UNIQUE_DICE[id].effect]
+  var btn=overlay_button(title+"\n"+body,Vector2(x,y),Vector2(cw,ch),toggle_equip_die.bind(id),16 if land else 15)
+  btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; btn.alignment=HORIZONTAL_ALIGNMENT_LEFT; btn.disabled=not owned
+  var st=gold_panel(Color(.16,.12,.04,.97) if equipped else Color(.05,.05,.09,.96) if owned else Color(.04,.04,.05,.92))
+  st.border_color=die_rarity_color(id); st.set_border_width_all(4 if equipped else 2)
+  btn.add_theme_stylebox_override("normal",st)
+  btn.add_theme_color_override("font_color",Color(1,.95,.82) if owned else Color(.62,.62,.68))
+  ui_icon("die_6",Vector2(x+cw-54,y+6),Vector2(48,48),die_rarity_color(id) if owned else Color(1,1,1,.35))
+ overlay_button("← Fabbro",Vector2(vs.x/2-170,vs.y-74),Vector2(340,62),show_blacksmith,25)
+
 var selected_pact=""; var pact_offers=[]; var betrayal_active=false; var betrayal_heroes=[]
 var lodgings_filter="Tank"; var lodgings_selected="deathwing"; var lodgings_view="classes"
 var relic_choices=[]; var relic_pending_continue=Callable(); var relic_replace_id=""
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":3,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":4,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -180,6 +333,7 @@ func _on_resize():
  elif screen=="pact": show_pacts()
  elif screen=="lodgings": show_heroes()
  elif screen=="talents": show_talent_tree()
+ elif screen=="dice": show_dice_screen()
  elif screen=="intro": layout_intro()
  elif screen=="bob_welcome": show_bob_welcome(bob_welcome_step)
  elif screen=="guild": show_guild()
@@ -520,6 +674,7 @@ func enemy_status_text(e):
  if e.status.get("poison",0)>0: parts.append("Veleno %d (-%d%% HP/round)"%[int(e.status.poison),4 if firma("nix",1) and party_index("nix")>=0 else 3])
  if e.status.get("lightning",0)>0: parts.append("Fulmine %d"%int(e.status.lightning))
  if e.status.get("toxic",0)>0: parts.append("Tossico -5%%/round")
+ if e.status.get("frozen",0)>0: parts.append("Congelato")
  return ("\n"+" · ".join(parts)) if parts.size()>0 else ""
 func talent_sum(id,code):
  var total=0.0
@@ -678,6 +833,7 @@ func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
  if has_pact("betrayal") and betrayal_active and betrayal_heroes.has(hi): m+=.75
  if has_pact("eclipse"): m+=.35 if combat_round%2==0 else -.25
  if has_pact("apocalypse"): m+=.75
+ if hi>=0 and assigned_die_id(hi)=="pact_die" and face=="6": m+=.50
  if has_relic("primordial_die") and face=="6":
   if has_relic("cursed_dice"): m+=.25
   if has_relic("crimson_eye"): m+=.15
@@ -717,6 +873,8 @@ func incoming_mult(hi=-1):
  if has_relic("fortress_of_the_gods"): m*=.75
  if has_relic("last_wish") and last_wish_active: m*=1.30
  m*=1.0-minf(.35,party_talent_sum("incoming_party"))
+ for bhi in assigned.keys():
+  if assigned_die_id(bhi)=="bell" and dice[assigned[bhi]]=="Difendi": m*=.90; break
  if hi>=0 and hi<party.size():
   m*=1.0-minf(.40,talent_sum(party[hi].id,"incoming"))
   if party[hi].hp<party[hi].maxhp*.5: m*=1.0-minf(.40,talent_sum(party[hi].id,"incoming_low"))
@@ -789,6 +947,8 @@ func damage_hero(hi,dmg,attacker=null,enemy_attack=false):
   malenia_ultima_used=true; malenia_ultima_rounds=2; malenia_ultima_trigger_round=combat_round; var dealt_ultima=max(0,h.hp-1); h.hp=1
   queue_fx("hero_%d"%hi,"ULTIMA LAMA!",Color(2,.45,.7),"heavy","",true); log_lines.append("ULTIMA LAMA! Malenia resta a 1 HP: immortale 2 turni, +50% danni, non curabile, i nemici possono bersagliare solo lei; poi morirà definitivamente")
   return dealt_ultima
+ if assigned_die_id(hi)=="phoenix" and not phoenix_die_used and h.hp-dmg<=0:
+  phoenix_die_used=true; h.hp=max(1,int(h.maxhp*.25)); queue_fx("hero_%d"%hi,"FENICE · 25% HP",Color(2,1.1,.35),"heal","",true); log_lines.append("Dado della Fenice: %s resta a 1 HP e cura 25%% HP max (una volta per combattimento)"%HEROES[h.id].name); return dmg
  if has_relic("immortal_heart") and not immortal_used.get(hi,false) and h.hp-dmg<=0:
   immortal_used[hi]=true; h.hp=max(1,int(h.maxhp*.25)); queue_fx("hero_%d"%hi,"IMMORTAL · 25% HP",Color(2,1.2,.35),"heal","",true); log_lines.append("Immortal Heart: %s resta al 25%% HP max"%HEROES[h.id].name)
  elif has_relic("amulet") and not combat_amulet_used and h.hp-dmg<=0:
@@ -843,9 +1003,13 @@ func apply_enemy_hit(hi,dmg,attacker,tank_absorb=false):
    log_lines.append("Parry di Malenia (%d/%d): contrattacco %d danni a %s; prossimo attacco +%d%%%s"%[malenia_parry_count,parry_max,counter,attacker.name,int(round(malenia_next_bonus*100)),"; entrambi i bersagli al 100%" if malenia_both100 else ""])
    if attacker.hp<=0: on_enemy_killed(attacker,hi)
   else: log_lines.append("Parry di Malenia esaurito questo round (%d/%d): niente contrattacco"%[malenia_parry_count,parry_max])
+ if assigned_die_id(hi)=="guardian" and target.get("defend",false) and attacker!=null and attacker.hp>0 and dealt>0:
+  var grefl=max(1,int(dealt*.25)); attacker.hp-=grefl; queue_fx("enemy_%d"%enemies.find(attacker),"-%d GUARDIANO"%grefl,Color(1.6,1.4,.6),"hit","hero_%d"%hi); log_lines.append("Dado del Guardiano: riflette %d danni a %s"%[grefl,attacker.name])
+  if attacker.hp<=0: on_enemy_killed(attacker,hi)
  return dealt
 func start_combat_relics():
  combat_first_attack_used=false; combat_frost_used=false; combat_amulet_used=false; combat_loaded_used=0; combat_phoenix_used=false; combat_kills=0; resilience_stacks=0; phoenix_tear_used={}; immortal_used={}; kings_used=false; fate_bonus=0.0; last_wish_active=false; reality_pending=has_relic("reality_fracture")
+ phoenix_die_used=false; eternity_used=false; eternity_choosing=false; ensure_dice(); log_lines.append("Dadi equipaggiati: "+equipped_dice_text())
  dante_style=0; dante_finale_used=false; malenia_parry_count=0; malenia_next_bonus=0.0; malenia_both100=false; malenia_guardia=false; malenia_ultima_used=false; malenia_ultima_rounds=0; malenia_ultima_trigger_round=-1; malenia_guaranteed_dead=false; servo_growth_used_fight=false
  for h in party:
   if h.id in ["julian","dante","nix","malenia"]: log_lines.append("%s: %s"%[HEROES[h.id].name,kit_text(h)])
@@ -957,7 +1121,7 @@ func load_game():
  if FileAccess.file_exists("user://dices_save.json"):
   has_save=true
   var d=JSON.parse_string(FileAccess.get_file_as_string("user://dices_save.json"))
-  if d is Dictionary: state.merge(d,true); party=state.get("party",[]); ensure_progression(); expedition_state(); sync_relic_maxhp(); state["save_version"]=3
+  if d is Dictionary: state.merge(d,true); party=state.get("party",[]); ensure_progression(); ensure_dice(); expedition_state(); sync_relic_maxhp(); state["save_version"]=4
 func show_menu():
  screen=""; begin_overlay("",.98); play_music("veyrath")
  var vs=get_viewport_rect().size
@@ -974,7 +1138,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":3,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":4,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1292,14 +1456,20 @@ func show_blacksmith():
   var r=building_screen("Fabbro","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran e ha perso il suo martello nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
   ui_icon("hammer",Vector2(r.position.x+r.size.x-96,r.position.y+14),Vector2(80,80),Color(1,1,1,.45))
   var b=building_button("Fabbro non disponibile",r,0,func(): pass); b.disabled=true; building_back(r); return
- ensure_estus(); var r=building_screen("Fabbro","Garron Ironhand è arrivato a Veyrath.\nDadi equipaggiati: 6 Dadi di Avorio a 8 facce (Cura, Difendi, Salta, 2, 3, 4, 5, 6).\nEstus: cura 75%%, ricarica solo a Veyrath. Cariche %d/%d.\nPotenziamento gratuito: +1 carica con 1 Scheggia di Estus (boss finali dei continenti), massimo 1 per continente completato.\nSchegge di Estus: %d · Upgrade fatti: %d · Continenti completati: %d"%[state.estus,state.estus_max,int(state.estus_shards),int(state.estus_upgrades),continents_completed_count()],"res://assets/backgrounds/blacksmith_interior.jpg")
+ ensure_estus(); ensure_dice(); var r=building_screen("Fabbro","Garron Ironhand è arrivato a Veyrath.\nEstus: cura 75%%, ricarica solo a Veyrath. Cariche %d/%d · Schegge di Estus %d · Upgrade %d · Continenti completati %d.\nDadi: %s.\nCollezione dadi unici: %d/%d (solo da boss)." % [state.estus,state.estus_max,int(state.estus_shards),int(state.estus_upgrades),continents_completed_count(),equipped_dice_text(),state.dice_collection.size(),UNIQUE_DICE.size()],"res://assets/backgrounds/blacksmith_interior.jpg")
  garron_sprite(Vector2(r.position.x+18,r.position.y-330),Vector2(220,330)); ui_icon("hammer",Vector2(r.position.x+r.size.x-96,r.position.y+14),Vector2(80,80))
- if r.size.y>=420:
-  var face_names=["heal","defend","skip_turn","die_2","die_3","die_4","die_5","die_6"]
-  for fi in face_names.size(): ui_icon(face_names[fi],Vector2(r.position.x+r.size.x/2-248+fi*64,r.position.y+196),Vector2(58,58))
  npc_talk_button("garron",r,show_blacksmith)
- var b=building_button("Potenzia Estus: +1 carica (gratis, 1 Scheggia di Estus)",r,0,upgrade_estus); b.disabled=not can_upgrade_estus(); building_back(r)
+ var bw2=minf(520,r.size.x-72); var bx2=r.position.x+(r.size.x-bw2)/2; var by2=r.position.y+r.size.y-292
+ var b=overlay_button("Potenzia Estus: +1 carica (gratis, 1 Scheggia di Estus)",Vector2(bx2,by2),Vector2(bw2,72),upgrade_estus,24); b.disabled=not can_upgrade_estus()
+ overlay_button("Dadi: evoluzione Avorio, collezione, equipaggia 6",Vector2(bx2,by2+84),Vector2(bw2,72),show_dice_screen,24)
+ overlay_button("Indietro",Vector2(bx2,by2+168),Vector2(bw2,72),show_town,25)
 func show_merchant():
+ # Come Garron: il Mercante non è disponibile finché non lo troviamo e lo
+ # aiutiamo a New Tokyo (regola di Salvatore, 28 dicembre 2026). Per adesso
+ # il negozio di Veyrath è chiuso e non vende nulla.
+ if not state.get("merchant_in_veyrath",false):
+  var r=building_screen("Mercante","Il Mercante non è disponibile: a Veyrath non c'è nessun mercante.\n\nLo troveremo a New Tokyo e dovremo aiutarlo, come abbiamo fatto con Garron. Solo allora si sposterà qui e aprirà il negozio.","res://assets/backgrounds/merchant_interior.jpg")
+  var b=building_button("Mercante non disponibile",r,0,func(): pass); b.disabled=true; building_back(r); return
  var r=building_screen("Mercante","Pozione Grande: cura 50%%, 160 oro.\nOro %d · Grandi %d · Cure %d"%[state.gold,state.large,state.potions],"res://assets/backgrounds/merchant_interior.jpg")
  npc_talk_button("mercante",r,show_merchant)
  var b=building_button("Compra Pozione Grande",r,0,buy_large_town); b.disabled=state.gold<160; building_back(r)
@@ -1624,12 +1794,9 @@ func reroll_limit():
  if has_relic("loaded_die"): n+=1
  return n
 func roll_dice():
- dice=[]; assigned={}; selected_die=-1; var faces=["Cura","Difendi","Salta","2","3","4","5","6"]
- for i in 6:
-  var face=faces[randi()%faces.size()]
-  if randf()<fortune_chance(): face="6"
-  if has_relic("oracle_sphere") and face=="Salta": face="1"
-  dice.append(face)
+ dice=[]; dice_ids=[]; assigned={}; selected_die=-1; eternity_choosing=false; ensure_dice()
+ for id in state.equipped_dice:
+  dice_ids.append(id); dice.append(roll_one_die(id))
  if has_relic("joker"):
   var lowest=-1; var lowest_val=99
   for i in dice.size():
@@ -1723,13 +1890,11 @@ func tris_info():
  return [1.0,""]
 func reroll_selected_die():
  if reroll_limit()<=0 or combat_loaded_used>=reroll_limit() or selected_die<0 or selected_die>=dice.size(): return
- combat_loaded_used+=1; var faces=["Cura","Difendi","Salta","2","3","4","5","6"]; var face=faces[randi()%faces.size()]
- if randf()<fortune_chance(): face="6"
- if has_relic("oracle_sphere") and face=="Salta": face="1"
+ combat_loaded_used+=1; var face=roll_one_die(dice_ids[selected_die] if selected_die<dice_ids.size() else "ivory")
  dice[selected_die]=face
  for k in assigned.keys():
   if assigned[k]==selected_die: assigned.erase(k)
- log_lines.append("Ritiro dado: → %s (%d/%d)"%[face,combat_loaded_used,reroll_limit()]); play_sfx("dice"); show_combat()
+ log_lines.append("Ritiro %s: → %s (%d/%d)"%[die_name(dice_ids[selected_die]),face,combat_loaded_used,reroll_limit()]); play_sfx("dice"); show_combat()
 func kings_transform():
  if not has_relic("kings_die") or kings_used or selected_die<0 or selected_die>=dice.size(): return
  kings_used=true; dice[selected_die]="6"; log_lines.append("The King's Die: dado trasformato in 6"); play_sfx("dice"); show_combat()
@@ -1777,7 +1942,7 @@ func show_combat():
   card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d · -12%%/round"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("Dante · Devil Trigger · +50%% danni · +30%% statistiche%s\nHP %d/%d · Dado: %s"%[(" · Immune %d turni"%dante_devil_immune) if dante_devil_immune>0 else "",max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_dante_devil(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].role,HEROES[h.id].name,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"])
   if h.id in ["julian","dante","nix","malenia"] and i!=swallowed_idx: card.text+="\n"+kit_text(h)
   card.add_theme_font_size_override("font_size",19); card.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.95))); overlay.add_child(card)
-  if assigned.has(i): ui_icon(face_icon_name(dice[assigned[i]]),card.position+Vector2(5,5),Vector2(38,38))
+  if assigned.has(i): ui_icon(face_icon_name(dice[assigned[i]]),card.position+Vector2(5,5),Vector2(38,38),die_rarity_color(dice_ids[assigned[i]]) if assigned[i]<dice_ids.size() else Color.WHITE)
  if victory_active:
   var vicons=victory_icons if not victory_icons.is_empty() else ["yellow_star"]
   var vix=vs.x/2-float(vicons.size())*30.0
@@ -1793,14 +1958,29 @@ func show_combat():
  var dice_y=hud.position.y+(98 if land else 116)
  var dw=minf(118,(inner_w-50)/6.0); var total=dw*6+50; var dx=(vs.x-total)/2
  for i in dice.size():
-  var b=overlay_button("\n"+dice[i]+(" ✓" if assigned.values().has(i) else ""),Vector2(dx+i*(dw+10),dice_y),Vector2(dw,78),func(): selected_die=i; show_combat(),22)
-  ui_icon(face_icon_name(dice[i]),Vector2(dx+i*(dw+10)+dw/2-23,dice_y+2),Vector2(46,46),Color(1,1,1,.55) if assigned.values().has(i) else Color.WHITE)
+  var b=overlay_button("\n"+dice[i]+(" ✓" if assigned.values().has(i) else ""),Vector2(dx+i*(dw+10),dice_y),Vector2(dw,78),func():
+   if selected_die==i and i<dice_ids.size() and dice_ids[i]=="eternity" and not eternity_used: eternity_choosing=true
+   selected_die=i; show_combat(),22)
+  var dtint=die_rarity_color(dice_ids[i]) if i<dice_ids.size() else Color.WHITE
+  if assigned.values().has(i): dtint.a=.55
+  ui_icon(face_icon_name(dice[i]),Vector2(dx+i*(dw+10)+dw/2-23,dice_y+2),Vector2(46,46),dtint)
+  if i<dice_ids.size() and dice_ids[i]!="ivory":
+   var bs=gold_panel(Color(.10,.08,.14,.95)); bs.border_color=die_rarity_color(dice_ids[i]); bs.set_border_width_all(3); b.add_theme_stylebox_override("normal",bs)
+   b.tooltip_text=die_name(dice_ids[i])+" — "+UNIQUE_DICE[dice_ids[i]].effect
   if dice[i]=="Cura": b.add_theme_color_override("font_color",Color(.35,1,.45))
   elif dice[i]=="Difendi": b.add_theme_color_override("font_color",Color(.65,.85,1))
   if i==selected_die: b.add_theme_stylebox_override("normal",gold_panel(Color(.42,.28,.07,.98)))
+ if selected_die>=0 and selected_die<dice_ids.size():
+  var sid=dice_ids[selected_die]
+  overlay_label(die_name(sid)+" · "+die_rarity_label(sid)+(" · "+UNIQUE_DICE[sid].effect+(" Tocca di nuovo il dado per scegliere la faccia." if sid=="eternity" and not eternity_used else "") if sid!="ivory" else " · facce: "+die_faces_text(sid)),Vector2(24,hud.position.y-92),Vector2(vs.x-48,30),17)
  var ay=dice_y+92; var aw=(inner_w-16)/3.0
- for hi in party.size():
-  var ab=overlay_button(HEROES[party[hi].id].role+" · "+HEROES[party[hi].id].name+(" 🌀" if hi==swallowed_idx else ""),Vector2(32+hi*(aw+8),ay),Vector2(aw,58),assign_die.bind(hi),22); ab.disabled=hi==swallowed_idx or party[hi].hp<=0
+ if eternity_choosing and selected_die>=0 and selected_die<dice_ids.size() and dice_ids[selected_die]=="eternity" and not eternity_used:
+  var efaces=["Cura","Difendi","Salta","2","3","4","5","6"]; var ew=(inner_w-70)/8.0
+  for fi in efaces.size():
+   overlay_button(efaces[fi],Vector2(32+fi*(ew+5),ay),Vector2(ew,58),func(): dice[selected_die]=efaces[fi]; eternity_used=true; eternity_choosing=false; log_lines.append("Dado dell'Eternità: faccia scelta %s (una volta per combattimento)"%efaces[fi]); play_sfx("dice"); show_combat(),20)
+ else:
+  for hi in party.size():
+   var ab=overlay_button(HEROES[party[hi].id].role+" · "+HEROES[party[hi].id].name+(" 🌀" if hi==swallowed_idx else ""),Vector2(32+hi*(aw+8),ay),Vector2(aw,58),assign_die.bind(hi),22); ab.disabled=hi==swallowed_idx or party[hi].hp<=0
  var cy=ay+68
  if reroll_limit()>0 or has_relic("kings_die"):
   overlay_button("Conferma round",Vector2(vs.x/2-350,cy),Vector2(280,64),resolve_round,25)
@@ -1883,6 +2063,8 @@ func resolve_round():
     if dead.size()>0 and state.revives<3: dead[0].hp=int(dead[0].maxhp*.5); state.revives+=1; log_lines.append(hero.name+" rianima un compagno")
    elif h.id=="malenia" and malenia_ultima_rounds>0: log_lines.append("Ultima Lama: Malenia non è curabile, resta a 1 HP")
    else: queue_fx("hero_%d"%hi,"+%d"%mini(h.maxhp-h.hp,int(h.maxhp*.15*heal_mult())),Color(.45,2,.45),"heal","",false,"hero_%d"%hi); h.hp=min(h.maxhp,h.hp+int(h.maxhp*.15*heal_mult()))
+   if assigned_die_id(hi)=="tides" and h.hp>0 and not (h.id=="malenia" and malenia_ultima_rounds>0):
+    h.hp=min(h.maxhp,h.hp+int(h.maxhp*.10*heal_mult())); queue_fx("hero_%d"%hi,"+10% MAREE",Color(.45,1.6,2),"heal","",false,"hero_%d"%hi); log_lines.append("Dado delle Maree: %s cura extra +10%% HP max"%hero.name)
   elif face=="Difendi":
    h["defend"]=true; queue_fx("hero_%d"%hi,"DIFESA",Color(.55,.8,2),"defend","",false,"hero_%d"%hi)
    if h.id=="dante":
@@ -1892,6 +2074,8 @@ func resolve_round():
    if h.id=="julian": log_lines.append("Julian Difendi: %s"%("il Servo Ombra assorbe il 75% dei danni diretti" if servo_pct()>0 else "Servo Ombra non ancora nato, subisce il 50% dei danni"))
    if h.id=="nix": log_lines.append("Nix Difendi: subisce il 60% dei danni; chi la attacca viene sempre avvelenato")
   elif face=="Salta":
+   if assigned_die_id(hi)=="pact_die":
+    var pcost=int(h.maxhp*.10); h.hp=max(1,h.hp-pcost); queue_fx("hero_%d"%hi,"-%d PATTO"%pcost,Color(2,.45,.85),"enemy_hit","",true,"hero_%d"%hi); log_lines.append("Dado del Patto: faccia Salta, %s perde %d HP (10%% HP max, minimo 1)"%[hero.name,pcost])
    if has_relic("cursed_dice"): h.hp=max(1,h.hp-5); queue_fx("hero_%d"%hi,"-5 maledizione",Color(1.4,.5,2),"enemy_hit","",false,"hero_%d"%hi); log_lines.append("Maledizione: %s perde 5 HP"%hero.name)
   elif face!="Salta":
    var mult=int(face)/4.0; var targets=alive_enemies()
@@ -1920,6 +2104,10 @@ func resolve_round():
      if e.get("palude",false): dmg=max(1,int(dmg*.65))
      e.hp-=dmg; distinct_hit[enemies.find(e)]=true
      if talent_sum(h.id,"lifesteal")>0 and h.hp>0 and not (h.id=="malenia" and malenia_ultima_rounds>0): h.hp=min(h.maxhp,h.hp+int(maxi(0,dmg)*talent_sum(h.id,"lifesteal")))
+     if assigned_die_id(hi)=="vampiric" and h.hp>0 and not (h.id=="malenia" and malenia_ultima_rounds>0):
+      var vamp=mini(int(maxi(0,dmg)*.20),int(h.maxhp*.15)); h.hp=min(h.maxhp,h.hp+vamp); log_lines.append("Dado Vampirico: %s cura %d HP (20%% dei danni, max 15%% HP max)"%[hero.name,vamp])
+     if assigned_die_id(hi)=="frost" and face=="6" and ti==0 and volley==0 and e.hp>0:
+      e.status["frozen"]=1; queue_fx("enemy_%d"%enemies.find(e),"CONGELATO",Color(.55,1.5,2),"defend","hero_%d"%hi,true); log_lines.append("Dado del Gelo: %s Congelato (salta la prossima azione; boss/miniboss -30%% danni)"%e.name)
      if has_relic("eternal_ember") and e.hp>0: e.status["ember"]=2
      queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) else ""," (Marchio +%d%%)"%int(round(mark_stacks(e)*mark_value()*100)) if mark_stacks(e)>0 else ""])
      if e.hp<=0: on_enemy_killed(e,hi)
@@ -1963,6 +2151,11 @@ func resolve_round():
    log_lines.append("Orologio Rotto: %s salta il primo round"%e.name); continue
   if e.get("palude",false):
    palude_enemy_turn(e); grant_devil_immune_if_alone(); continue
+  if e.status.get("frozen",0)>0:
+   e.status.frozen-=1
+   if is_boss_combat() or combat_is_miniboss or e.get("palude",false):
+    e["lightning_factor"]=.70; log_lines.append("Congelato: %s infligge -30%% danni questo turno (boss/miniboss)"%e.name)
+   else: log_lines.append(e.name+" è Congelato e salta l'azione"); continue
   if e.status.get("lightning",0)>0:
    e.status.lightning-=1
    if is_boss_combat() or combat_is_miniboss:
@@ -2021,8 +2214,10 @@ func palude_enemy_turn(e):
   var sh=party[swallowed_idx]; var sdmg=int(sh.maxhp*.12*(.8 if has_relic("talisman") else 1.0)); sh.hp=max(1,sh.hp-sdmg)
   queue_fx("hero_%d"%swallowed_idx,"-%d stomaco"%sdmg,Color(1.4,.5,2),"enemy_hit"); log_lines.append("Nello stomaco: %s subisce %d danni (12%% HP max), HP %d/%d"%[HEROES[sh.id].name,sdmg,sh.hp,sh.maxhp])
  var lightning_factor=1.0
+ if e.status.get("frozen",0)>0:
+  e.status.frozen-=1; lightning_factor*=.70; log_lines.append("Congelato: danni del Divoratore -30% questo turno (boss)")
  if e.status.get("lightning",0)>0:
-  e.status.lightning-=1; lightning_factor=.60 if firma("nix",3) and party_index("nix")>=0 else .70; log_lines.append("Fulmine sul boss: danni del Divoratore -%d%% questo turno"%(40 if firma("nix",3) and party_index("nix")>=0 else 30))
+  e.status.lightning-=1; lightning_factor*=(.60 if firma("nix",3) and party_index("nix")>=0 else .70); log_lines.append("Fulmine sul boss: danni del Divoratore -%d%% questo turno"%(40 if firma("nix",3) and party_index("nix")>=0 else 30))
  if combat_round==3:
   queue_fx("enemy_0","⚠ DIVORAMENTO!",Color(2,.7,.25),"devour","",true); log_lines.append("⚠ Il Divoratore spalanca le fauci: DIVORAMENTO al prossimo turno! Difendi non lo impedisce"); return
  if combat_round==4 and not devour_used:
@@ -2107,6 +2302,10 @@ func combat_won():
  var xp_msgs=gain_account_xp(xp_gain,"combattimento"+(" ripetuto, XP dimezzata" if repeat else ""))
  victory_icons=["yellow_star"]+(["black_star"] if black_gain>0 else [])
  victory_loot=xp_msgs+["+%d Stelle Gialle (1 per nemico sconfitto, totale %d)"%[defeated,int(state.yellow_stars)]]+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),pact_text(),relic_text()]
+ var die_drop_msg=roll_unique_die_drop()
+ if die_drop_msg!="":
+  victory_loot.append(die_drop_msg)
+  if die_drop_msg.begins_with("DADO UNICO"): victory_icons.append("die_6")
  if boss_index==2 and not (combat_context in ["castle","palude","cave","world","world_event"]):
   # Boss finale di Lordran (Aurelian): completa il continente e lascia la Scheggia di Estus (una sola volta).
   if not state.has("continents_completed") or not (state.continents_completed is Dictionary): state["continents_completed"]={}
@@ -2144,6 +2343,7 @@ func victory():
  var got=extract_loot(); state.floor=0; save_game(); clear_screen("Lordran conquistata","res://assets/backgrounds/throne.jpg"); label("Aurelian è caduto."); button("Veyrath",show_town)
 
 func buy_large_town():
+ if not state.get("merchant_in_veyrath",false): return
  if state.gold>=160: state.gold-=160; state.large+=1; save_game(); show_merchant()
 func upgrade_estus():
  if can_upgrade_estus(): state.estus_shards=int(state.estus_shards)-1; state.estus_upgrades=int(state.estus_upgrades)+1; state.estus_max=int(state.estus_max)+1; state.estus=state.estus_max; save_game(); show_blacksmith()
