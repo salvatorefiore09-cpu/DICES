@@ -183,10 +183,9 @@ func die_rarity_color(id):
  if id=="ivory": return IVORY_STAGES[ivory_stage()-1].tint
  return {"raro":Color(.45,.75,1.1),"epico":Color(.75,.45,1.15),"leggendario":Color(1.1,.82,.30),"mitico":Color(1.15,.40,.85)}.get(UNIQUE_DICE[id].rarity,Color.WHITE) if UNIQUE_DICE.has(id) else Color.WHITE
 func die_body_icon(id):
- # Sprite corpo dado (griglia Gemini fa79): 5 stadi Avorio + unici.
- # Manca il corpo del Dado dell'Eternita' (non era nella griglia): fallback dado generico.
+ # Sprite corpo dado (griglie Gemini fa79 + 887c): 5 stadi Avorio + 8 unici.
  if id=="ivory": return "die_body_ivory%d"%ivory_stage()
- return {"frost":"die_body_frost","bell":"die_body_bell","vampiric":"die_body_vampiric","tides":"die_body_tides","guardian":"die_body_guardian","phoenix":"die_body_phoenix","pact_die":"die_body_pact"}.get(id,"die")
+ return {"frost":"die_body_frost","bell":"die_body_bell","vampiric":"die_body_vampiric","tides":"die_body_tides","guardian":"die_body_guardian","phoenix":"die_body_phoenix","pact_die":"die_body_pact","eternity":"die_body_eternity"}.get(id,"die")
 func die_faces_text(id): return " · ".join(die_faces(id))
 func equipped_dice_text():
  ensure_dice(); var names=[]; var ivory_count=state.equipped_dice.count("ivory")
@@ -1841,8 +1840,9 @@ const HERO_DETAILS={
 # breve + spiegazione lunga di ogni faccia e dell'abilita' unica, cosi' chi
 # apre il gioco la prima volta capisce cosa fa ogni eroe. I numeri delle
 # facce sono calcolati in show_hero_sheet con HP/ATK attuali dell'eroe.
-# TODO sprite: manca un'icona dedicata per l'abilita' unica di ogni eroe
-# (13 icone); per ora la scheda usa lo sprite frontale dell'eroe.
+# Icone abilita' uniche: assets/icons/ability_<id>.png (griglia Gemini
+# 28 dicembre 2026, 12 eroi). Manca ancora Vesper: la scheda usa per lei
+# lo sprite frontale come fallback finche' non arriva la sua icona.
 const HERO_SHEETS={
  "julian":{"brief":"Warlock DPS da preparazione: non è il più forte al primo colpo, ma Marchia i nemici e rende tutto il party più letale, mentre il Servo Ombra cresce uccisione dopo uccisione.","ability_name":"Marchio e Servo Ombra","ability_long":"Ogni nemico colpito da Julian riceve 1 Marchio (massimo 2): ogni Marchio fa subire +10% danni da TUTTI gli eroi, non solo da Julian. Al primo Marchio nasce il Servo Ombra, una copia spettrale al 50% delle statistiche di Julian: alla prima uccisione di un nemico Marchiato in ogni combattimento il Servo cresce del +5%, fino al 75%, e la crescita resta per tutta la spedizione. Julian rende al massimo nei combattimenti lunghi e contro i boss, dove Marchio e Servo hanno tempo di salire.","tips":"Punti forti: amplifica i danni di tutto il party e scala nelle spedizioni lunghe. Punti deboli: partenza lenta, ha bisogno di colpire per Marchiare. Dagli facce numeriche nei primi round; il Difendi è forte solo quando il Servo è già nato."},
  "altair":{"brief":"Rogue DPS da esecuzione: entra ed esce dall'invisibilità e punisce i nemici già feriti con critici garantiti.","ability_name":"Invisibilità e Colpo alle Spalle","ability_long":"Con faccia 5 o 6, oppure assegnandogli Difendi, Altair diventa invisibile: il suo prossimo attacco è un critico garantito (+40% danni) e, se era diventato invisibile con Difendi, colpisce entrambi i bersagli al 100% invece di 100%/70%. Colpo alle Spalle aggiunge +20% danni contro nemici sotto il 50% HP: Altair è l'eroe che chiude i nemici quasi morti.","tips":"Punti forti: critici sicuri e ottima chiusura dei nemici feriti. Punti deboli: fragile, dipende dalle facce 5/6 o dal Difendi per attivarsi. Alterna Difendi e attacco: invisibilità, poi colpo critico."},
@@ -1994,7 +1994,9 @@ func show_lodgings_detail(rect,land):
  lodgings_ability_block("ATTACCO",detail.attack,Vector2(rect.position.x+pad,blocks_y),Vector2(col_w,row_h),Color(1,.62,.48))
  lodgings_ability_block("DIFENDI",detail.defend,Vector2(rect.position.x+pad+col_w+12,blocks_y),Vector2(col_w,row_h),Color(.55,.74,1))
  lodgings_ability_block("CURA",detail.heal,Vector2(rect.position.x+pad+(col_w+12)*2,blocks_y),Vector2(col_w,row_h),Color(.48,.95,.60))
- lodgings_ability_block("ABILITÀ",detail.ability,Vector2(rect.position.x+pad,blocks_y+row_h+12),Vector2(rect.size.x-pad*2,row_h),Color(1,.84,.42))
+ var has_ability_icon=ResourceLoader.exists("res://assets/icons/ability_%s.png"%id)
+ lodgings_ability_block("ABILITÀ",detail.ability,Vector2(rect.position.x+pad,blocks_y+row_h+12),Vector2(rect.size.x-pad*2-(84 if has_ability_icon else 0),row_h),Color(1,.84,.42))
+ if has_ability_icon: ui_icon("ability_%s"%id,Vector2(rect.position.x+rect.size.x-pad-76,blocks_y+row_h+16),Vector2(76,76))
  lodgings_talent_button(rect)
 
 func sheet_label(parent,text,font=20,color=Color(.93,.93,.96)):
@@ -2070,10 +2072,12 @@ func show_hero_sheet(vs,land):
   sheet_label(defend,"Esempio: se i nemici infliggono 100 danni al party, %s li assorbe tutti e ne subisce 75 (attenuati del 25%%); gli alleati non subiscono nulla."%hero.name,19,Color(.84,.86,.92))
  var skip=sheet_card(body,"FACCIA SALTA",Color(.80,.80,.88))
  sheet_icon_row(skip,"skip_turn","%s salta il turno: non attacca, non cura e non si difende quel round. Assegnala a chi ha meno bisogno di agire, oppure usala per completare un Tris: tre Salta assegnate danno comunque il Tris (+10%% danni del party)." % hero.name,20)
- # Abilita' unica: slot icona (per ora sprite eroe) + spiegazione lunga.
+ # Abilita' unica: icona dedicata ability_<id>.png (fallback sprite
+ # frontale per Vesper, icona non ancora fornita) + spiegazione lunga.
  var ability=sheet_card(body,"ABILITÀ UNICA — %s"%sheet.ability_name.to_upper(),Color(1,.84,.42))
  var arow=HBoxContainer.new(); arow.add_theme_constant_override("separation",14); arow.mouse_filter=Control.MOUSE_FILTER_IGNORE; ability.add_child(arow)
- var aicon=TextureRect.new(); aicon.texture=load("res://assets/heroes/%s_front.webp"%id); aicon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; aicon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ var ability_icon_path="res://assets/icons/ability_%s.png"%id
+ var aicon=TextureRect.new(); aicon.texture=load(ability_icon_path if ResourceLoader.exists(ability_icon_path) else "res://assets/heroes/%s_front.webp"%id); aicon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; aicon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  aicon.custom_minimum_size=Vector2(92,92); aicon.mouse_filter=Control.MOUSE_FILTER_IGNORE; arow.add_child(aicon)
  sheet_label(arow,sheet.ability_long,20)
  sheet_label(ability,detail.ability,19,Color(.84,.86,.92))
