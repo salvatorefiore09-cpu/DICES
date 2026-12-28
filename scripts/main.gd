@@ -20,7 +20,7 @@ var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
-var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0; var restore_dialogue_step=0; var restore_dialogue_id="lordran"; var guild_message="" # ripresa da dove la playlist hub era stata interrotta
+var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0; var vehra_portal_step=0; var restore_dialogue_step=0; var restore_dialogue_id="lordran"; var guild_message="" # ripresa da dove la playlist hub era stata interrotta
 const RELICS={
  "vampiric_crown":{"name":"Corona Vampirica","icon":"👑","desc":"Quando un nemico muore, il party cura 5% HP max."},
  "broken_hourglass":{"name":"Clessidra Rotta","icon":"⏳","desc":"Ogni 3° round: +20% danni degli eroi."},
@@ -424,7 +424,7 @@ const MERCHANT_ITEMS=[
  {"id":"protective_seal","name":"Sigillo Protettivo","category":"tattici","price":130,"desc":"L'eroe con meno HP subisce -40% danni per 3 round.","pitch":"Un sigillo, tre round di dignita'. Poi tornano i lividi."}]
 var merchant_category="pozioni"; var merchant_qty=1; var merchant_message=""; var item_panel_open=false; var item_panel_context="combat"; var map_item_message=""
 var shield_rounds={}; var antidote_rounds=0; var item_used_round=-1; var extra_rerolls=0
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -463,6 +463,7 @@ func _on_resize():
  elif screen=="cave": show_cave()
  elif screen=="castle": show_castle()
  elif screen=="castle_event": show_castle_event()
+ elif screen=="vehra_portal_dialogue": show_vehra_portal_dialogue(vehra_portal_step)
  elif screen=="portal": show_portal()
  elif screen=="portal_continents": show_portal_continents()
  elif screen=="runes": show_runes()
@@ -1309,7 +1310,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1399,8 +1400,9 @@ const VEYRATH_NPCS={
   "Il mondo è spezzato in otto continenti, ma tranquilli: per ogni continente ho preparato un modulo. Ne mancano solo sette firme.",
   "Se tornate da una spedizione con oro e Schegge, passate dal Portale e mettete tutto al sicuro. Gli eroi morti non compilano ricevute."]},
  # Vehra sta al Portale (spostata dagli Alloggi, 28 dicembre 2026) e spiega
- # rune e Fiume della Vita. Battute PROVVISORIE/teoriche: un'altra IA le
- # riscriverà in chiave demenziale; i fatti e i numeri qui sotto non cambiano.
+ # rune e Fiume della Vita. Alla prima interazione col Portale parte il suo
+ # dialogo canonico completo (VEHRA_PORTAL_FIRST_DIALOGUE, testo esatto di
+ # Salvatore); le battute qui sotto sono solo per le chiacchierate successive.
  "vehra":{"name":"Vehra, la più anziana di Veyrath","sprite":"res://assets/npc/vehra_front.png","lines":[
   "Sono Vehra, la più anziana di Veyrath e la moglie di Bob. Ora sto al Portale: da qui cambi continente, vai al Fiume della Vita oppure equipaggi le rune del party.",
   "Le rune potenziano tutto il party, non un solo eroe. Hai 5 slot: in Equipaggia rune tocchi uno slot, poi una runa posseduta. La collezione è di 60 rune: 30 Comuni, 20 Rare e 10 Epiche. Quelle equipaggiate restano attive in combattimento.",
@@ -2003,7 +2005,48 @@ func show_portal_continents():
  hemisphere.disabled=true; hemisphere.add_theme_color_override("font_disabled_color",Color(.78,.78,.84)); hemisphere.add_theme_stylebox_override("disabled",panel_style(Color(0,0,0,.62)))
  overlay_button("← Portale",Vector2((vs.x-260)/2,vs.y-82),Vector2(260,62),show_portal,25)
 
+# Dialogo canonico di Salvatore (28 dicembre 2026): Vehra alla prima
+# interazione col Portale. Testo ESATTO, didascalie incluse; le pagine
+# raggruppano didascalia + battuta seguente senza cambiare una parola.
+# La grafia "Vhera" nel testo è quella del dialogo e non va corretta.
+const VEHRA_PORTAL_FIRST_DIALOGUE=[
+ "[Veyrath, davanti al Portale. Vhera è lì, seduta su una cassa di legno, con la scopa in mano. Il Portale pulsa lentamente alle sue spalle. Fuffi, il gatto invisibile, dorme accanto a lei.]\n\nVHERA:\nAh. Sei tu. Chi sei? No, aspetta. Non importa. Siediti. No, non sederti. Anzi, siediti. Facciamo che sei seduto.",
+ "[Indica il Portale con la scopa.]\n\nQuesto è il Portale. Si chiama Portale perché... perché è un portale. Non mi pagano abbastanza per spiegare meglio. Io sono Vhera. Sono la più vecchia di Veyrath. Non chiedermi quanto vecchia, perché non lo so nemmeno io. E il mio Bob... no, non è \"il mio Bob\". È Bob. Il sindaco. Che è anche mio marito. Purtroppo.",
+ "[Pausa. Si corregge.]\n\nMi ha chiesto di sposarlo. O di pagargli da bere. Non ricordo. Forse entrambe. Comunque: è mio marito. Ecco. L'ho detto. Adesso mi sento meglio. Un po' peggio. Comunque.",
+ "[Si raddrizza, tono da \"professoressa\".]\n\nEcco come funziona, perché Bob è ubriaco. O è inutile. Spesso entrambe le cose. Il Portale ti porta negli altri continenti. Ma non tutti. Per ora c'è Lordran. Quello con le cattedrali. Quello con i cavalieri. Quello che... vabbè, ci siamo capiti. Gli altri sono bloccati. O in arrivo. \"In arrivo\" è la parola che usano quelli che non lo sanno.",
+ "[Indica il Portale.]\n\nPoi ci sono le rune. Cinque slot. Cinque. Come le dita. No, quelle sono dieci. Cinque. Come... cinque. Vabbè, cinque.\n\nLe rune le metti qui. Negli slot. E non potenziano te. Potenziano tutto il party. Tutto. Anche quello che non ti piace. Anche quello che vorresti lasciare a casa. Tutto.",
+ "Le puoi cambiare prima di partire. Le puoi togliere. Le puoi rimettere. Non si perdono. Non si perdono mai. Come mio marito. No, aspetta, quello si perde. Ogni volta. Torna sempre. Ma si perde. Vabbè, le rune non si perdono. Quelle sì.",
+ "[Si sporge in avanti, quasi cospiratoria.]\n\nPoi c'è il Fiume della Vita. Si chiama Fiume della Vita perché... boh. Non lo so. Nessuno lo sa. Ma è un posto. È un posto speciale. Lo raggiungi da qui, dal Portale. È separato dai continenti. Non è un continente. È un fiume. Della vita. O della morte. Il nome non è chiarissimo. Ma è un posto. C'è.",
+ "Al Fiume combatti contro tre eroi. A caso. Tre. Non due. Non quattro. Tre. E sono... come dire... versioni bluastre. Echi. Echi di eroi normali. Ma blu. Come i miei nipoti quando faceva freddo. Ma più organizzati.",
+ "[Pausa. Si guarda intorno.]\n\nÈ una mini-boss fight. Non so cosa voglia dire \"mini-boss\", ma lo dicono i giovani e io lo dico anche. Mini-boss. Ci sono tre difficoltà. Te le dico in ordine, perché sono una persona seria.",
+ "[Alza un dito.]\n\nNormale. Livello account quindici. Nemici livello venti. Droppa rune comuni. \"Comuni\" nel senso che le hanno tutti. Nel senso che sono come il pane. Nel senso che se ne trovano.",
+ "[Alza due dita.]\n\nDifficile. Livello account trentacinque. Nemici livello quaranta. Droppa rune rare. \"Rare\" nel senso che le hanno pochi. Nel senso che se le trovi, tienile. Nel senso che non le dire a nessuno.",
+ "[Alza tre dita, poi guarda la mano, poi la abbassa.]\n\nMortale. Livello account sessantacinque. Nemici livello settanta. Droppa rune epiche. \"Epiche\" nel senso che fanno la storia. Nel senso che se le hai, sei diventato qualcuno. Nel senso che probabilmente morirai per averle. Ma le avrai.",
+ "[Si sporge di nuovo.]\n\nSe vinci, prendi una runa. Della rarità della difficoltà. Che serve a potenziare il party. Negli slot. Quelli di prima. Cinque. Come... cinque. Sì.",
+ "[Agita la scopa.]\n\nE non entrare sotto-livello. Non è una passeggiata. Non è una passeggiata come quella volta che Bob mi ha detto \"facciamo una passeggiata\" e poi siamo finiti in un fosso. Perché era buio. E lui era ubriaco. E io... vabbè. Non è una passeggiata. Ecco. Se perdi, non perdi le rune che hai già. Quello è importante. Fattene una ragione. Le rune restano. Il resto... il resto è negoziabile.",
+ "[Si appoggia alla scopa. Sorriso sdentato.]\n\nComunque. Io sono l'unica persona seria qui. L'unica che spiega le cose. Bob beve. I cavalieri sono tanti. I francesi tagliano teste. Gli eroi blu sono tanti e blu. E io sono qui. A spiegare. A spiegare a te. Che sei... chi sei?",
+ "[Pausa. Si volta verso il Portale.]\n\nMa dai. Entra. Vai a Lordran. Fai qualcosa. Io ti aspetto qui. Con la scopa. E con Fuffi. Che dorme. Ma c'è."]
+func show_vehra_portal_dialogue(step):
+ vehra_portal_step=clampi(step,0,VEHRA_PORTAL_FIRST_DIALOGUE.size()-1); screen="vehra_portal_dialogue"; begin_overlay("res://assets/backgrounds/portal_continents.jpg",.42); play_music("portal")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ # Vehra grande davanti al Portale, pannello dialogo in basso.
+ var bh=vs.y*(.58 if land else .50); var bw2=bh*.64
+ npc_sprite("res://assets/npc/vehra_front.png",Vector2((vs.x-bw2)/2,4),Vector2(bw2,bh))
+ var pw=minf(920,vs.x-32); var ph=minf(520 if land else 600,vs.y*(.64 if land else .50)); var px=(vs.x-pw)/2; var py=vs.y-ph-18
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.96))); overlay.add_child(panel)
+ overlay_label("Vehra, la più anziana di Veyrath",Vector2(px+28,py+14),Vector2(pw-56,52),32,HORIZONTAL_ALIGNMENT_LEFT)
+ var body=overlay_label(VEHRA_PORTAL_FIRST_DIALOGUE[vehra_portal_step],Vector2(px+28,py+72),Vector2(pw-56,ph-168),23 if land else 24,HORIZONTAL_ALIGNMENT_LEFT); body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var last=vehra_portal_step>=VEHRA_PORTAL_FIRST_DIALOGUE.size()-1
+ var next_fn=func():
+  if last:
+   state["vehra_portal_dialogue_seen"]=true; save_game(); show_portal()
+  else: show_vehra_portal_dialogue(vehra_portal_step+1)
+ overlay_button("Concludi dialogo" if last else "Continua",Vector2(px+28,py+ph-88),Vector2(pw-56,68),next_fn,27)
 func show_portal():
+ # Prima interazione col Portale: dialogo completo di Vehra, una volta sola.
+ # Il flag si segna solo a dialogo concluso: se chiudi a metà, riparte.
+ if not bool(state.get("vehra_portal_dialogue_seen",false)):
+  show_vehra_portal_dialogue(0); return
  screen="portal"; ensure_runes(); begin_overlay("res://assets/backgrounds/portal_continents.jpg",.72); play_music("portal")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
  overlay_label("PORTALE",Vector2(0,24),Vector2(vs.x,64),46)
