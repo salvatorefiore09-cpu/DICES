@@ -1836,6 +1836,28 @@ const HERO_DETAILS={
  "tribilion":{"class":"Bardo","attack":"1 bersaglio al 100%, potenziato dall'Orchestra.","defend":"Mitiga il 10% dei danni del party e cura se stesso del 5%.","heal":"Cura tutto il party del 20% e può rianimare un compagno.","ability":"Orchestra Continua: parte da +5%, cresce del 3,5% a round, massimo +30% in combattimento. Bis: un alleato con faccia 6 aggiunge un round di Orchestra."},
  "tyrande":{"class":"Sacerdote","attack":"1 bersaglio al 100% con luce lunare.","defend":"Mitiga il 10% dei danni del party.","heal":"Cura tutto il party del 25% e può rianimare un compagno al 50% HP.","ability":"Mass Resurrect: solo in caso di wipe, riporta tutto il party al 100% HP una volta per spedizione."},
  "vesper":{"class":"Bloodweaver","attack":"1 bersaglio al 100%; Brand aumenta i danni subiti dal nemico del 12% per 2 round.","defend":"Mitiga il 10% dei danni del party. Chains riduce i danni nemici del 20% per 2 round.","heal":"Eccezione Supporto: cura solo se stessa del 30% degli HP massimi.","ability":"Patto della Sete Cremisi: finché Vesper vive, tutto il party ha 15% lifesteal. Communion converte il 50% dei danni reali in cura all'alleato più ferito, massimo 10% HP a round."}}
+
+# Scheda personaggio esaustiva (Alloggi, 28 dicembre 2026): presentazione
+# breve + spiegazione lunga di ogni faccia e dell'abilita' unica, cosi' chi
+# apre il gioco la prima volta capisce cosa fa ogni eroe. I numeri delle
+# facce sono calcolati in show_hero_sheet con HP/ATK attuali dell'eroe.
+# TODO sprite: manca un'icona dedicata per l'abilita' unica di ogni eroe
+# (13 icone); per ora la scheda usa lo sprite frontale dell'eroe.
+const HERO_SHEETS={
+ "julian":{"brief":"Warlock DPS da preparazione: non è il più forte al primo colpo, ma Marchia i nemici e rende tutto il party più letale, mentre il Servo Ombra cresce uccisione dopo uccisione.","ability_name":"Marchio e Servo Ombra","ability_long":"Ogni nemico colpito da Julian riceve 1 Marchio (massimo 2): ogni Marchio fa subire +10% danni da TUTTI gli eroi, non solo da Julian. Al primo Marchio nasce il Servo Ombra, una copia spettrale al 50% delle statistiche di Julian: alla prima uccisione di un nemico Marchiato in ogni combattimento il Servo cresce del +5%, fino al 75%, e la crescita resta per tutta la spedizione. Julian rende al massimo nei combattimenti lunghi e contro i boss, dove Marchio e Servo hanno tempo di salire.","tips":"Punti forti: amplifica i danni di tutto il party e scala nelle spedizioni lunghe. Punti deboli: partenza lenta, ha bisogno di colpire per Marchiare. Dagli facce numeriche nei primi round; il Difendi è forte solo quando il Servo è già nato."},
+ "altair":{"brief":"Rogue DPS da esecuzione: entra ed esce dall'invisibilità e punisce i nemici già feriti con critici garantiti.","ability_name":"Invisibilità e Colpo alle Spalle","ability_long":"Con faccia 5 o 6, oppure assegnandogli Difendi, Altair diventa invisibile: il suo prossimo attacco è un critico garantito (+40% danni) e, se era diventato invisibile con Difendi, colpisce entrambi i bersagli al 100% invece di 100%/70%. Colpo alle Spalle aggiunge +20% danni contro nemici sotto il 50% HP: Altair è l'eroe che chiude i nemici quasi morti.","tips":"Punti forti: critici sicuri e ottima chiusura dei nemici feriti. Punti deboli: fragile, dipende dalle facce 5/6 o dal Difendi per attivarsi. Alterna Difendi e attacco: invisibilità, poi colpo critico."},
+ "dante":{"brief":"Cacciatore DPS con due pistole, Corvo e Colomba: più colpisce senza essere interrotto, più il suo Stile sale e più diventa devastante. Contro i boss può trasformarsi.","ability_name":"Stile e Devil Trigger","ability_long":"Ogni colpo andato a segno dà +1 carica Stile (2 cariche se colpisce 2 nemici diversi): ogni carica vale +7% danni, massimo 8 cariche. A Stile massimo (8) Dante infligge +60% danni e subisce danni divisi per 1,2. Subire un colpo gli fa perdere 1 carica; il Difendi gliene dà +1; le cariche si azzerano a fine combattimento. Devil Trigger: solo contro miniboss e boss, se scende sotto il 10% HP si trasforma, torna a HP pieni e ottiene +50% danni e +30% statistiche fino a fine combattimento.","tips":"Punti forti: danni altissimi a Stile pieno e una seconda vita contro i boss. Punti deboli: se viene colpito perde Stile. Proteggilo col Tank e dagli facce numeriche ogni round per far salire lo Stile in fretta."},
+ "nix":{"brief":"Alchimista DPS a bersaglio singolo: ogni attacco lancia una fiala casuale e carica un Catalizzatore che esplode su tutti i nemici.","ability_name":"Fiale e Catalizzatore","ability_long":"A differenza degli altri DPS, Nix colpisce 1 solo bersaglio al 100% e in più lancia una fiala casuale (2 fiale con faccia 6): 33% Fuoco (il nemico subisce +5% danni), 33% Veleno (-3% HP massimi a round), 33% Fulmine (interrompe l'azione dei nemici normali; boss e miniboss infliggono -30% danni), 1% tutte e tre insieme. Ogni effetto dura 2 round e carica il Catalizzatore: ogni 5 effetti esplode su TUTTI i nemici per il 150% dell'ATK di Nix, +10% per ogni effetto presente su quel nemico. Le cariche restano per tutta la spedizione.","tips":"Punti forti: danni nel tempo, controllo e un'esplosione ad area che premia la costanza. Punti deboli: bersaglio singolo e fiale casuali. Dagli facce numeriche spesso: ogni fiala avvicina l'esplosione."},
+ "malenia":{"brief":"Cavaliere DPS da contrattacco: si difende con il Parry, punisce chi la attacca e protegge gli alleati. Se cade, l'Ultima Lama la rende immortale per due turni.","ability_name":"Parry, Guardia e Ultima Lama","ability_long":"Con Difendi, Malenia attiva Parry e Guardia insieme: subisce solo il 50% dei danni, contrattacca al 60% del suo ATK (massimo 2 volte per round) e gli alleati subiscono solo il 20% dei danni quel round (10% se Malenia è sotto il 50% HP). Un Parry riuscito dà +25% al suo prossimo attacco. Ultima Lama: un colpo che dovrebbe ucciderla la lascia a 1 HP, immortale per 2 turni con +50% danni; non può essere curata, i nemici possono bersagliare solo lei, poi muore definitivamente e non può essere rianimata.","tips":"Punti forti: il Difendi più forte tra i DPS, protegge il party e contrattacca. Punti deboli: Ultima Lama è un'arma a doppio taglio, dopo muore davvero. Alterna Difendi (Parry) e attacco potenziato."},
+ "deathwing":{"brief":"Barbaro Tank da singolo bersaglio: assorbe i danni del party e li ripaga con colpi pesantissimi, pagando HP a ogni attacco.","ability_name":"Rage e Sete di Sangue","ability_long":"DeathWing concentra tutta l'azione su 1 bersaglio con +35% danni, ma ogni attacco gli costa il 3% degli HP massimi (non può uccidersi da solo): è il prezzo della sua Rage. Quando uccide un nemico cura l'8% degli HP massimi e sotto il 25% HP subisce il 20% di danni in meno, diventando più duro proprio quando è quasi morto.","tips":"Punti forti: HP altissimi, colpi singoli enormi e auto-cura sulle uccisioni. Punti deboli: si ferisce attaccando e non colpisce ad area. Fagli chiudere i nemici quasi morti per curarsi con le uccisioni."},
+ "cassia":{"brief":"Cronomante Tank del tempo: rallenta chi la attacca, blocca i nemici in Stasi e può riavvolgere un intero wipe.","ability_name":"Tempo Denso, Stasi e Riavvolgimento","ability_long":"Chi attacca Cassia, o viene attaccato da lei, viene Rallentato e infligge -15% danni. Stasi blocca un nemico, con ricarica di 3 round. Riavvolgimento: una volta per spedizione, se tutto il party muore, Cassia annulla il wipe e riporta il party in combattimento senza curare i nemici: è un'assicurazione contro la sconfitta totale.","tips":"Punti forti: riduce i danni nemici e salva la spedizione dal wipe. Punti deboli: ATK basso, danni quasi nulli. Il suo valore è restare viva: Difendi e Cura su di lei valgono più dei suoi attacchi."},
+ "wraith":{"brief":"Entità Spettrale Tank che si carica con i danni del party: più il combattimento va avanti, più l'Ampolla lo rende potente. Anche caduto, può tornare.","ability_name":"Ampolla e Seconda Vita","ability_long":"L'Ampolla si riempie con i danni subiti dal party e persiste per tutta la spedizione, con soglie al 25%, 50%, 75% e 95%: a ogni soglia Wraith diventa più forte e potenzia il party. Seconda Vita: se l'Ampolla è almeno al 15% quando Wraith cade, torna in combattimento al 40% HP, una volta per combattimento.","tips":"Punti forti: scala nei combattimenti lunghi e ha una seconda vita. Punti deboli: all'inizio è il Tank più debole. Dagli tempo: più danni assorbe il party, più l'Ampolla sale."},
+ "kratos":{"brief":"Godbreaker Tank ibrido: protegge il party come un Tank ma colpisce quasi come un DPS, accumulando Resolve a ogni scambio.","ability_name":"Resolve, Guard e Judgment","ability_long":"Resolve: massimo 5 stack, ognuno dà +6% danni inflitti e -2% danni subiti (a 5 stack: +30% danni, -10% subiti). Titan's Cleaver colpisce 2 nemici al 150%, ricarica 2 round. Earthshaker infligge 65% danni ad area. Judgment è il colpo finale: 220% danni più bonus Resolve. Con Difendi usa Guard: Kratos subisce -40% danni, gli alleati -10%, e intercetta il danno diretto a un alleato dividendolo 70/30.","tips":"Punti forti: il Tank che fa più danni, ottimo contro boss ed elite. Punti deboli: protezione del party meno totale degli altri Tank. Fagli accumulare Resolve e conserva Judgment per il bersaglio grosso."},
+ "pharos":{"brief":"Druido Supporto che cura il party da elfo e a metà combattimento si trasforma in un Orso devastante, ma indifeso.","ability_name":"Forma Orso ed Esausto","ability_long":"Nei round 1-3 Pharos è un elfo: cura tutto il party del 25% con la faccia Cura e può rianimare un compagno. Nei round 4-7 si trasforma automaticamente in Orso: +50% danni, ma le facce Cura e Difendi su di lui sono inefficaci, quindi in forma Orso dagli solo facce numeriche. Dopo la trasformazione è Esausto: -10% danni, -5% cure, +3% danni subiti.","tips":"Punti forti: cura di gruppo e una finestra di danni enormi da Orso. Punti deboli: da Orso non si cura e non si difende. Pianifica: cure nei primi 3 round, poi dadi numerici dal round 4."},
+ "tribilion":{"brief":"Bardo Supporto da combattimenti lunghi: la sua Orchestra cresce ogni round e potenzia tutto il party, mentre lui cura.","ability_name":"Orchestra Continua e Bis","ability_long":"Orchestra Continua parte da +5% danni per il party e cresce del 3,5% a ogni round, fino a un massimo di +30% in combattimento: più il combattimento dura, più il party colpisce forte. Bis: quando un alleato ottiene faccia 6, l'Orchestra guadagna un round extra di crescita. Tribilion cura tutto il party del 20% con la faccia Cura e può rianimare un compagno.","tips":"Punti forti: il miglior potenziamento di gruppo nei combattimenti lunghi e contro i boss. Punti deboli: danni personali bassissimi e Orchestra lenta a partire. Tienilo vivo: se cade, l'Orchestra si spegne."},
+ "tyrande":{"brief":"Sacerdote Supporto, la curatrice più affidabile: cure di gruppo, rianimazioni e un Mass Resurrect che ribalta i wipe.","ability_name":"Mass Resurrect","ability_long":"Con la faccia Cura, Tyrande cura tutto il party del 25% e può rianimare un compagno caduto al 50% HP. Mass Resurrect: solo se tutto il party muore, Tyrande lo riporta in vita al 100% HP, una volta per spedizione, anche se lei era già caduta. Se muore solo lei, il Mass Resurrect non viene consumato.","tips":"Punti forti: cure costanti e l'unica vera assicurazione contro il wipe insieme a Cassia. Punti deboli: danni bassi. Dagli la faccia Cura quando il party è ferito; non sprecarla a HP pieni."},
+ "vesper":{"brief":"Bloodweaver Supporto aggressiva: non cura il party con la faccia Cura, ma trasforma i danni del party in cure e lifesteal per tutti.","ability_name":"Patto della Sete Cremisi, Brand e Chains","ability_long":"Finché Vesper è viva in party, TUTTI gli eroi hanno 15% lifesteal: curano il 15% dei danni reali che infliggono. Communion converte il 50% dei danni reali in cura all'alleato più ferito, massimo 10% HP a round. Brand fa subire al nemico +12% danni per 2 round; Chains riduce i danni dei nemici del 20% per 2 round. Eccezione: la sua faccia Cura cura solo se stessa del 30%, non il party.","tips":"Punti forti: il party si cura attaccando, perfetta con DPS forti. Punti deboli: nessuna cura di gruppo diretta e se cade il lifesteal sparisce. Proteggila e lascia che i DPS facciano il lavoro."}}
+
 func lodgings_role_color(role):
  return Color(.35,.62,1) if role=="Tank" else Color(1,.42,.30) if role=="DPS" else Color(.38,.92,.55)
 func lodgings_panel(pos,size,border):
@@ -1869,6 +1891,7 @@ func show_heroes():
  screen="lodgings"; begin_overlay("res://assets/backgrounds/alloggi_interior.jpg",.66); play_music("veyrath")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
  if lodgings_view=="classes": show_lodgings_classes(vs,land)
+ elif lodgings_view=="sheet": show_hero_sheet(vs,land)
  else: show_lodgings_heroes(vs,land)
 func show_lodgings_classes(vs,land):
  lodgings_header(vs,land,"Scegli chi potenziare","← Veyrath",show_town)
@@ -1944,7 +1967,7 @@ func show_lodgings_heroes(vs,land):
   lodgings_label(foot,Vector2(tx,pos.y+ch-32),Vector2(tw2,28),15,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color(1,.82,.38))
   var hit=Button.new(); hit.position=pos; hit.size=Vector2(cw,ch); hit.focus_mode=Control.FOCUS_ALL; hit.tooltip_text=hero.name
   hit.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); hit.add_theme_stylebox_override("hover",panel_style(Color(1,.78,.28,.14))); hit.add_theme_stylebox_override("pressed",panel_style(Color(1,.78,.28,.26))); hit.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.18)))
-  var hero_id=id; hit.pressed.connect(func(): lodgings_selected=hero_id; play_sfx("click"); show_heroes()); overlay.add_child(hit)
+  var hero_id=id; hit.pressed.connect(func(): lodgings_selected=hero_id; lodgings_view="sheet"; play_sfx("click"); show_heroes()); overlay.add_child(hit)
 func lodgings_ability_block(title,text,pos,size,color):
  lodgings_label(title,pos,Vector2(size.x,26),16,HORIZONTAL_ALIGNMENT_LEFT,color)
  lodgings_label(text,pos+Vector2(0,26),Vector2(size.x,size.y-26),15,HORIZONTAL_ALIGNMENT_LEFT,Color(.93,.93,.96))
@@ -1957,7 +1980,8 @@ func show_lodgings_detail(rect,land):
  var head_h=158.0
  sprite.position=rect.position+Vector2(pad,10); sprite.size=Vector2(150,head_h-16); overlay.add_child(sprite)
  var x=rect.position.x+pad+162; var w=rect.size.x-pad*2-162
- lodgings_label(hero.name,Vector2(x,rect.position.y+12),Vector2(w,42),32,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
+ lodgings_label(hero.name,Vector2(x,rect.position.y+12),Vector2(w-132,42),32,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
+ overlay_button("Scheda ›",Vector2(rect.position.x+rect.size.x-140,rect.position.y+12),Vector2(122,48),func(): lodgings_view="sheet"; play_sfx("click"); show_heroes(),21)
  lodgings_label("%s · %s"%[hero.role,detail.class],Vector2(x,rect.position.y+54),Vector2(w,30),20,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero_base_maxhp(id)
  lodgings_label("%s    ATK %d%s"%[hp_text,int(round(hero_atk(id))),"    IN PARTY" if not member.is_empty() else ""],Vector2(x,rect.position.y+86),Vector2(w,30),20,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
@@ -1972,6 +1996,106 @@ func show_lodgings_detail(rect,land):
  lodgings_ability_block("CURA",detail.heal,Vector2(rect.position.x+pad+(col_w+12)*2,blocks_y),Vector2(col_w,row_h),Color(.48,.95,.60))
  lodgings_ability_block("ABILITÀ",detail.ability,Vector2(rect.position.x+pad,blocks_y+row_h+12),Vector2(rect.size.x-pad*2,row_h),Color(1,.84,.42))
  lodgings_talent_button(rect)
+
+func sheet_label(parent,text,font=20,color=Color(.93,.93,.96)):
+ var l=Label.new(); l.text=text; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal=Control.SIZE_EXPAND_FILL; l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ l.add_theme_font_size_override("font_size",font); l.add_theme_color_override("font_color",color)
+ l.add_theme_color_override("font_shadow_color",Color.BLACK); l.add_theme_constant_override("shadow_offset_x",1); l.add_theme_constant_override("shadow_offset_y",1)
+ parent.add_child(l); return l
+func sheet_card(parent,title,color):
+ var panel=PanelContainer.new(); panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL; panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var style=gold_panel(Color(.025,.025,.045,.94)); style.border_color=color; style.set_border_width_all(3)
+ style.content_margin_left=18; style.content_margin_right=18; style.content_margin_top=14; style.content_margin_bottom=14
+ panel.add_theme_stylebox_override("panel",style); parent.add_child(panel)
+ var box=VBoxContainer.new(); box.add_theme_constant_override("separation",8); box.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_child(box)
+ sheet_label(box,title,24,color)
+ return box
+func sheet_icon_row(parent,icon,text,font=20):
+ var row=HBoxContainer.new(); row.add_theme_constant_override("separation",14); row.mouse_filter=Control.MOUSE_FILTER_IGNORE; parent.add_child(row)
+ var path="res://assets/icons/%s.png"%icon
+ if ResourceLoader.exists(path):
+  var t=TextureRect.new(); t.texture=load(path); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+  t.custom_minimum_size=Vector2(56,56); t.mouse_filter=Control.MOUSE_FILTER_IGNORE; row.add_child(t)
+ sheet_label(row,text,font)
+ return row
+func show_hero_sheet(vs,land):
+ screen="lodgings"; begin_overlay("res://assets/backgrounds/alloggi_interior.jpg",.72); play_music("veyrath")
+ ensure_progression()
+ var id=lodgings_selected; var hero=HEROES[id]; var detail=HERO_DETAILS[id]; var sheet=HERO_SHEETS[id]
+ var member=lodgings_party_member(id); var pr=hero_progress(id); var role_col=lodgings_role_color(hero.role)
+ # Intestazione fissa: sprite, nome, ruolo, livello, HP/ATK attuali.
+ lodgings_panel(Vector2(14,12),Vector2(vs.x-28,150),role_col)
+ var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%id); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ sprite.position=Vector2(26,18); sprite.size=Vector2(120,138); overlay.add_child(sprite)
+ var hx=160.0; var hw=vs.x-hx-196
+ lodgings_label(hero.name,Vector2(hx,20),Vector2(hw,44),34,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
+ lodgings_label("Scheda personaggio · %s · %s"%[hero.role,detail.class],Vector2(hx,66),Vector2(hw,32),20,HORIZONTAL_ALIGNMENT_LEFT,role_col)
+ var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP massimi %d"%hero_base_maxhp(id)
+ lodgings_label("%s · ATK %d · Lv %d/%d (account %d/70)%s"%[hp_text,int(round(hero_atk(id))),pr.level,account_level(),account_level()," · IN PARTY" if not member.is_empty() else ""],Vector2(hx,102),Vector2(hw,32),19,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
+ overlay_button("← Eroi",Vector2(vs.x-178,28),Vector2(164,60),func(): lodgings_view="heroes"; play_sfx("click"); show_heroes(),22)
+ overlay_button("← Classi",Vector2(vs.x-178,96),Vector2(164,54),func(): lodgings_view="classes"; play_sfx("click"); show_heroes(),20)
+ # Corpo scorrevole: presentazione breve, poi spiegazione lunga.
+ var scroll=ScrollContainer.new(); scroll.position=Vector2(14,174); scroll.size=Vector2(vs.x-28,vs.y-174-100)
+ scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; scroll.mouse_filter=Control.MOUSE_FILTER_STOP
+ overlay.add_child(scroll)
+ var body=VBoxContainer.new(); body.add_theme_constant_override("separation",12); body.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ body.custom_minimum_size=Vector2(vs.x-52,0); body.size_flags_horizontal=Control.SIZE_EXPAND_FILL; scroll.add_child(body)
+ var brief=sheet_card(body,"IN BREVE",Color(1,.88,.58))
+ sheet_label(brief,sheet.brief,21)
+ sheet_label(brief,"Ruolo %s: %s"%( [hero.role,lodgings_class_desc(hero.role)]),19,Color(.84,.86,.92))
+ var how=sheet_card(body,"COME SI GIOCA UN EROE",Color(.85,.85,.95))
+ sheet_label(how,"Ogni round tiri i 6 dadi equipaggiati e ne assegni 1 a ciascuno dei 3 eroi del party (Tank, DPS, Supporto); gli altri 3 vengono scartati. La faccia assegnata decide cosa fa %s quel round: faccia numerica = attacco, Cura = cura, Difendi = difesa, Salta = nessuna azione. Se tutti e tre gli eroi ricevono la stessa faccia è un Tris: +10%% danni del party quel round (+15%% con Tris di 6)."%hero.name,20)
+ # Facce numeriche con numeri reali calcolati sull'ATK attuale.
+ var atk=hero_atk(id); var two=hero.role=="DPS" and id!="nix"
+ var faces=sheet_card(body,"FACCE NUMERICHE — ATTACCO",Color(1,.62,.48))
+ sheet_label(faces,detail.attack,20)
+ sheet_label(faces,"Formula: danni = ATK × faccia / 4 (ATK attuale %d), prima di Tris, reliquie, rune, patti e potenziamenti. L'ATK cresce del 2,5%% a ogni livello dell'eroe."%int(round(atk)),19,Color(.84,.86,.92))
+ for face in [2,3,4,5,6]:
+  var dmg=int(atk*face/4.0)
+  var txt="Faccia %d: circa %d danni"%[face,dmg]
+  if two: txt+=" al primo bersaglio e %d al secondo (70%%); contro un nemico solo, %d danni pieni"%[int(atk*face/4.0*.7),dmg]
+  else: txt+=" al bersaglio"
+  if face==6: txt+=". È la faccia più forte: cercala per i colpi decisivi e per il Tris di 6 (+15%% danni del party)"
+  sheet_icon_row(faces,"die_%d"%face,txt+".",20)
+ # Cura / Difendi / Salta.
+ var heal=sheet_card(body,"FACCIA CURA",Color(.48,.95,.60))
+ sheet_icon_row(heal,"heal",detail.heal,20)
+ var heal_pct=30 if id=="vesper" else 25 if hero.role=="Supporto" else 15
+ sheet_label(heal,"Con gli HP massimi attuali (%d) sono circa %d HP%s. Le cure non superano mai gli HP massimi e sono modificate da reliquie, rune e patti."%[hero_base_maxhp(id),int(hero_base_maxhp(id)*heal_pct/100.0)," a ogni eroe del party" if hero.role=="Supporto" and id!="vesper" else ""],19,Color(.84,.86,.92))
+ if hero.role=="Supporto" and id!="vesper":
+  sheet_label(heal,"Se un compagno è caduto, la Cura di un Supporto lo rianima al 50% HP (massimo 3 rianimazioni per combattimento).",19,Color(.84,.86,.92))
+ var defend=sheet_card(body,"FACCIA DIFENDI",Color(.55,.74,1))
+ sheet_icon_row(defend,"defend",detail.defend,20)
+ if hero.role=="Tank":
+  sheet_label(defend,"Esempio: se i nemici infliggono 100 danni al party, %s li assorbe tutti e ne subisce 75 (attenuati del 25%%); gli alleati non subiscono nulla."%hero.name,19,Color(.84,.86,.92))
+ var skip=sheet_card(body,"FACCIA SALTA",Color(.80,.80,.88))
+ sheet_icon_row(skip,"skip_turn","%s salta il turno: non attacca, non cura e non si difende quel round. Assegnala a chi ha meno bisogno di agire, oppure usala per completare un Tris: tre Salta assegnate danno comunque il Tris (+10%% danni del party)." % hero.name,20)
+ # Abilita' unica: slot icona (per ora sprite eroe) + spiegazione lunga.
+ var ability=sheet_card(body,"ABILITÀ UNICA — %s"%sheet.ability_name.to_upper(),Color(1,.84,.42))
+ var arow=HBoxContainer.new(); arow.add_theme_constant_override("separation",14); arow.mouse_filter=Control.MOUSE_FILTER_IGNORE; ability.add_child(arow)
+ var aicon=TextureRect.new(); aicon.texture=load("res://assets/heroes/%s_front.webp"%id); aicon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; aicon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ aicon.custom_minimum_size=Vector2(92,92); aicon.mouse_filter=Control.MOUSE_FILTER_IGNORE; arow.add_child(aicon)
+ sheet_label(arow,sheet.ability_long,20)
+ sheet_label(ability,detail.ability,19,Color(.84,.86,.92))
+ var tips=sheet_card(body,"CONSIGLI",Color(.85,.85,.95))
+ sheet_label(tips,sheet.tips,20)
+ # Potenziamenti abilita' (5) con requisiti e stato.
+ var ups=sheet_card(body,"POTENZIAMENTI ABILITÀ %d/5"%alfa_owned_count(id),Color(1,.82,.38))
+ sheet_label(ups,"Cinque potenziamenti permanenti che modificano le abilità di %s. Ognuno costa 1 Stella Nera (miniboss +1, boss +2) e richiede il livello account indicato, in ordine."%hero.name,19,Color(.84,.86,.92))
+ var nodes=TALENT_TREES[id].branches[0][1]
+ for tier in 5:
+  var owned=has_talent_node(id,0,tier)
+  sheet_icon_row(ups,"black_star","%s %d. %s · Account Lv %d · 1 Stella Nera — %s"%["✓" if owned else "🔒",tier+1,nodes[tier][0],ALFA_ACCOUNT_LEVELS[tier],talent_desc(id,0,tier)],19)
+ var prog=sheet_card(body,"PROGRESSIONE",Color(.85,.85,.95))
+ sheet_label(prog,"Livello eroe %d: sale con le Stelle Gialle (1 Stella Gialla = +1 livello, ottenute a fine combattimento: 1 per nemico sconfitto) e non può superare il livello account (%d/70). Ogni livello: +3%% HP massimi e +2,5%% ATK. Stelle possedute: Gialle %d · Nere %d."%[pr.level,account_level(),int(state.yellow_stars),int(state.black_stars)],20)
+ # Footer fisso: livello + potenziamenti, come nella scheda Alloggi.
+ var bw=(vs.x-48)/2.0
+ var lvl_text="Livello +1 · 1 Gialla (hai %d)"%int(state.yellow_stars) if hero_level(id)<account_level() else "Lv %d = limite account"%hero_level(id)
+ var lvl=overlay_button(lvl_text,Vector2(18,vs.y-86),Vector2(bw,64),func(): level_up_hero(id),20); lvl.disabled=not can_level_hero(id); lvl.alignment=HORIZONTAL_ALIGNMENT_RIGHT
+ ui_icon("yellow_star",Vector2(26,vs.y-80),Vector2(52,52),Color.WHITE if can_level_hero(id) else Color(1,1,1,.4))
+ var up=overlay_button("Potenziamenti abilità %d/5 · Nere %d"%[alfa_owned_count(id),int(state.black_stars)],Vector2(30+bw,vs.y-86),Vector2(bw,64),func(): talent_selected_branch=0; talent_selected_tier=mini(alfa_owned_count(id),4); show_talent_tree(),20)
+ up.alignment=HORIZONTAL_ALIGNMENT_RIGHT; ui_icon("black_star",Vector2(38+bw,vs.y-80),Vector2(52,52))
+
 func lodgings_talent_button(rect):
  var id=lodgings_selected; ensure_progression()
  var bw=(rect.size.x-48)/2.0
