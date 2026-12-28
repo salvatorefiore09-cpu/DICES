@@ -1360,7 +1360,7 @@ func city_hotspot(name,img_rect,norm,fn):
 func show_town():
  if state.get("expedition",false) and party.size()==3 and expedition_state().get("pact","")=="": show_pacts(); return
  screen=""; begin_overlay(city_bg(),.72); play_music("veyrath"); state.estus=state.estus_max
- preload_bgs(["res://assets/backgrounds/blacksmith_interior.jpg","res://assets/backgrounds/alloggi_interior.jpg","res://assets/backgrounds/guild_hall_interior.jpg","res://assets/backgrounds/storage_interior.jpg","res://assets/backgrounds/merchant_interior.jpg","res://assets/backgrounds/portal_continents.jpg","res://assets/backgrounds/draft_portal.jpg","res://assets/backgrounds/river_of_life.jpg"])
+ preload_bgs(["res://assets/backgrounds/blacksmith_interior.jpg","res://assets/backgrounds/alloggi_interior.jpg","res://assets/backgrounds/guild_hall_interior.jpg","res://assets/backgrounds/storage_interior.jpg","res://assets/backgrounds/merchant_interior.jpg","res://assets/backgrounds/portal_continents.jpg","res://assets/backgrounds/draft_portal.jpg","res://assets/backgrounds/river_of_life.jpg","res://assets/backgrounds/river_of_life_combat.jpg"])
  var vs=get_viewport_rect().size
  var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
  overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-370,54),36,HORIZONTAL_ALIGNMENT_LEFT)
@@ -2279,7 +2279,7 @@ func roll_dice():
  if reality_pending and combat_round==1 and dice.size()>=3:
   dice[0]="4"; dice[1]="4"; dice[2]="4"; assigned={0:0,1:1,2:2}; reality_pending=false; log_lines.append("Reality Fracture: Tris di 4 già assegnato")
 func combat_bg():
- if combat_context=="river": return "res://assets/backgrounds/river_of_life.jpg"
+ if combat_context=="river": return "res://assets/backgrounds/river_of_life_combat.jpg"
  if combat_context=="palude": return "res://assets/backgrounds/palude_combat.jpg"
  if combat_context=="cave": return "res://assets/backgrounds/cave_combat.jpg"
  if combat_context=="castle": return "res://assets/backgrounds/lordran2.jpg"
