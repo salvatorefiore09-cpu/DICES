@@ -599,6 +599,12 @@ func _set_hero_pose(idx,pose):
  var path=hero_combat_sprite(party[idx].id,idx,pose)
  if ResourceLoader.exists(path): unit.texture=load(path)
  unit.flip_h=hero_combat_flip(party[idx].id,idx,pose)
+func _set_enemy_pose(idx,pose):
+ var unit=fx_units.get("enemy_%d"%idx)
+ if unit==null or not is_instance_valid(unit) or not unit is TextureRect: return
+ if idx<0 or idx>=enemies.size() or not enemies[idx].get("palude2",false): return
+ var path="res://assets/enemies/palude2_monster_%s.png"%pose
+ if ResourceLoader.exists(path): unit.texture=load(path)
 func _flash_unit(unit,color):
  if is_instance_valid(unit): unit.modulate=color
 func play_pending_fx():
@@ -620,6 +626,18 @@ func play_pending_fx():
     var pt=create_tween(); pt.tween_interval(delay)
     pt.tween_callback(_set_hero_pose.bind(aidx,resolution_poses[aidx]))
     pt.tween_interval(.62); pt.tween_callback(_set_hero_pose.bind(aidx,"idle"))
+  if fx.attacker.begins_with("enemy_"):
+   var eidx=int(fx.attacker.trim_prefix("enemy_"))
+   if eidx>=0 and eidx<enemies.size() and enemies[eidx].get("palude2",false):
+    var et=create_tween(); et.tween_interval(delay)
+    et.tween_callback(_set_enemy_pose.bind(eidx,"attack"))
+    et.tween_interval(.62); et.tween_callback(_set_enemy_pose.bind(eidx,"idle"))
+  if fx.target.begins_with("enemy_") and fx.text.begins_with("-"):
+   var tidx=int(fx.target.trim_prefix("enemy_"))
+   if tidx>=0 and tidx<enemies.size() and enemies[tidx].get("palude2",false):
+    var ht=create_tween(); ht.tween_interval(delay)
+    ht.tween_callback(_set_enemy_pose.bind(tidx,"hurt"))
+    ht.tween_interval(.5); ht.tween_callback(_set_enemy_pose.bind(tidx,"idle"))
   var unit=fx_units.get(fx.target)
   if unit==null or not is_instance_valid(unit): continue
   var base_pos=unit.get_meta("base_pos"); var base_mod=unit.get_meta("base_modulate")
@@ -2473,6 +2491,7 @@ func hero_combat_sprite(id,idx,pose="idle"):
 func enemy_combat_sprite(e):
  if e.get("river",false): return "res://assets/heroes/%s_front.webp"%e.hero_id
  if e.get("palude",false): return "res://assets/enemies/palude_monster_%s.png"%e.get("pose","idle")
+ if e.get("palude2",false): return "res://assets/enemies/palude2_monster_%s.png"%e.get("pose","idle")
  return "res://assets/enemies/"+e.img
 func tris_info():
  var counts={}
@@ -2532,7 +2551,9 @@ func show_combat():
   var es=[Vector2(.03,.02),Vector2(.20,.30),Vector2(.03,.55)]
   for i in enemies.size():
    var pos=field.position+Vector2(es[i].x*field.size.x,es[i].y*(field.size.y-uh))
-   add_combat_unit(overlay,enemy_combat_sprite(enemies[i]),pos,Vector2(uw,uh),enemies[i].name+enemy_status_text(enemies[i]),enemies[i].hp,enemies[i].maxhp,enemies[i].get("flip",false),"enemy_%d"%i)
+   var usize=Vector2(uw,uh)
+   if enemies[i].get("palude2",false): pos.x=field.position.x+field.size.x*.005; usize=Vector2(uw*1.55,uw*1.42)
+   add_combat_unit(overlay,enemy_combat_sprite(enemies[i]),pos,usize,enemies[i].name+enemy_status_text(enemies[i]),enemies[i].hp,enemies[i].maxhp,enemies[i].get("flip",false),"enemy_%d"%i)
  # Ordine fisso dall'alto: Tank (davanti, verso i nemici) -> DPS -> Supporto (dietro)
  var hs=[Vector2(.58,0),Vector2(.70,.28),Vector2(.82,.56)] if land else [Vector2(.56,0),Vector2(.66,.28),Vector2(.76,.56)]
  for i in party.size():
@@ -3269,7 +3290,7 @@ func start_macro2_combat():
   var picks=[2,5,0] if macro2_node=="palude_verde" else [7,6,5]
   for idx in picks:
    var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*1.30); e.atk+=4
-   if macro2_node=="palude_verde" and idx==2: e.name="Mostro della Palude"; e.hp=300; e.atk=27
+   if macro2_node=="palude_verde" and idx==2: e.name="Mostro della Palude"; e.hp=300; e.atk=27; e["palude2"]=true; e["pose"]="idle"; e.img="palude2_monster_idle.png"
    if macro2_node=="citta": e.name="Elite "+e.name; e.hp=int(e.hp*1.20); e.atk+=2
    e.maxhp=e.hp; e.status={}; enemies.append(e)
   log_lines=[MACRO2_POIS.filter(func(x): return x.id==macro2_node)[0].desc]
