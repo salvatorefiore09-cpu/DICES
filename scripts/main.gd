@@ -1365,12 +1365,24 @@ func save_game():
  state["party"]=party
  if state.has("world") and state.world is Dictionary: state.world["current"]=current_location
  var f=FileAccess.open("user://dices_save.json",FileAccess.WRITE); f.store_string(JSON.stringify(state)); has_save=true
+func normalize_numbers(v):
+ # JSON carica TUTTI i numeri come float: senza questa conversione, dopo un
+ # reload operazioni come state.fight_alt%2 esplodono (float % int) e i
+ # combattimenti non partono. I float non integrali (es. servo_pct) restano.
+ if v is Dictionary:
+  for k in v: v[k]=normalize_numbers(v[k])
+  return v
+ if v is Array:
+  for i in v.size(): v[i]=normalize_numbers(v[i])
+  return v
+ if v is float and v==floor(v) and absf(v)<9007199254740992.0: return int(v)
+ return v
 func load_game():
  if FileAccess.file_exists("user://dices_save.json"):
   has_save=true
   var d=JSON.parse_string(FileAccess.get_file_as_string("user://dices_save.json"))
   if d is Dictionary:
-   state.merge(d,true); party=state.get("party",[]); ensure_progression()
+   state.merge(normalize_numbers(d),true); party=state.get("party",[]); ensure_progression()
    # Kratos rimosso dal roster (28 dicembre 2026, "per adesso"): se un vecchio
    # salvataggio lo ha in party, viene sostituito dal primo Tank libero,
    # mantenendo la frazione di HP. Progresso in heroes_progress conservato.
