@@ -13,9 +13,9 @@ const ENEMIES=[
  {"name":"Inquisitore","hp":132,"atk":22,"img":"enemy_lordran_inquisitor_front.webp"},
  {"name":"Guardiano della Cattedrale","hp":160,"atk":24,"img":"enemy_lordran_guardian_cathedral_front.webp"}]
 const BOSSES=[
- {"name":"Campanaro Sommerso","hp":650,"atk":30,"img":"boss_lordran_bell_ringer_submerged_front.webp","music":"boss1"},
- {"name":"Sacerdotessa delle Maree","hp":760,"atk":32,"img":"boss_lordran_baroness_tides_front.webp","music":"boss2"},
- {"name":"Aurelian, Papa-Re","hp":1150,"atk":36,"img":"boss_lordran_aurelian_pope_king_front.webp","music":"boss3"}]
+ {"name":"Cavaliere Campanaro","hp":650,"atk":30,"img":"boss_lordran_bell_ringer_submerged_front.webp","music":"boss1"},
+ {"name":"Sacerdotessa","hp":760,"atk":32,"img":"boss_lordran_baroness_tides_front.webp","music":"boss2"},
+ {"name":"Aurelian, il Papa","hp":1150,"atk":36,"img":"boss_lordran_aurelian_pope_king_front.webp","music":"boss3"}]
 var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var desired_music="veyrath"; var audio_unlocked=false; var has_save=false; var bg_cache={}; var bg_pending=[]
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
@@ -146,15 +146,15 @@ const IVORY_STAGES=[
  {"name":"Avorio dorato","faces":["Cura","Difendi","3","3","4","5","6","6"],"cost_gold":2200,"cost_shards":28,"tint":Color(1.0,.84,.42)},
  {"name":"Avorio consacrato","faces":["Cura","Cura","Difendi","3","4","5","6","6"],"cost_gold":4500,"cost_shards":50,"tint":Color(1.15,1.05,.78)}]
 const UNIQUE_DICE={
- "frost":{"name":"Dado del Gelo","rarity":"raro","faces":["Cura","Difendi","Salta","3","3","4","5","6"],"boss":"gargouille","boss_name":"Gargouille Custode (fine Caverna)","effect":"Con faccia 6, il primo nemico colpito viene Congelato: salta la prossima azione (boss/miniboss: -30% danni invece)."},
- "bell":{"name":"Dado della Campana","rarity":"raro","faces":["Cura","Difendi","Difendi","2","3","4","5","6"],"boss":"campanaro","boss_name":"Campanaro Sommerso","effect":"Se assegnato con faccia Difendi, tutto il party subisce -10% danni quel round."},
- "vampiric":{"name":"Dado Vampirico","rarity":"epico","faces":["Cura","Salta","2","3","4","5","6","6"],"boss":"palude","boss_name":"Il Divoratore della Palude","effect":"L'eroe che lo usa cura il 20% dei danni reali inflitti (max 15% HP max per colpo). Niente faccia Difendi."},
- "tides":{"name":"Dado delle Maree","rarity":"epico","faces":["Cura","Cura","Difendi","Salta","3","4","5","6"],"boss":"sacerdotessa","boss_name":"Sacerdotessa delle Maree","effect":"Con faccia Cura, l'eroe che lo usa cura extra +10% HP max, oltre alla cura normale."},
- "guardian":{"name":"Dado del Guardiano","rarity":"leggendario","faces":["Cura","Difendi","Difendi","3","4","5","6","6"],"boss":"guardiano","boss_name":"Guardiano di Cenere","effect":"Se assegnato con faccia Difendi, riflette il 25% dei danni subiti all'attaccante."},
- "phoenix":{"name":"Dado della Fenice","rarity":"leggendario","faces":["Cura","Difendi","Salta","3","4","5","6","6"],"boss":"aurelian","boss_name":"Aurelian, Papa-Re","effect":"Una volta per combattimento: se l'eroe a cui è assegnato dovrebbe morire, resta a 1 HP e cura 25% HP max."},
- "pact_die":{"name":"Dado del Patto","rarity":"mitico","faces":["Salta","Salta","2","3","5","6","6","6"],"boss":"aurelian","boss_name":"Aurelian, Papa-Re","effect":"Faccia 6: +50% danni. Faccia Salta: l'eroe perde 10% HP max (minimo 1 HP). Niente Cura né Difendi."},
- "eternity":{"name":"Dado dell'Eternità","rarity":"mitico","faces":["Cura","Difendi","Salta","2","3","4","5","6"],"boss":"aurelian","boss_name":"Aurelian, Papa-Re","effect":"Una volta per combattimento: selezionalo e scegli liberamente la sua faccia tra le 8."}}
-const DICE_DROP_CHANCE={"gargouille":60,"campanaro":50,"palude":45,"sacerdotessa":40,"guardiano":35,"aurelian":60}
+ "frost":{"name":"Dado del Gelo","rarity":"raro","faces":["Cura","Difendi","Salta","3","3","4","5","6"],"boss":"campanaro","boss_name":"Cavaliere Campanaro (boss finale Macroarea 1)","effect":"Con faccia 6, il primo nemico colpito viene Congelato: salta la prossima azione (boss/miniboss: -30% danni invece)."},
+ "bell":{"name":"Dado della Campana","rarity":"raro","faces":["Cura","Difendi","Difendi","2","3","4","5","6"],"boss":"campanaro","boss_name":"Cavaliere Campanaro (boss finale Macroarea 1)","effect":"Se assegnato con faccia Difendi, tutto il party subisce -10% danni quel round."},
+ "vampiric":{"name":"Dado Vampirico","rarity":"epico","faces":["Cura","Salta","2","3","4","5","6","6"],"boss":"sacerdotessa","boss_name":"Sacerdotessa (boss finale Macroarea 2)","effect":"L'eroe che lo usa cura il 20% dei danni reali inflitti (max 15% HP max per colpo). Niente faccia Difendi."},
+ "tides":{"name":"Dado delle Maree","rarity":"epico","faces":["Cura","Cura","Difendi","Salta","3","4","5","6"],"boss":"sacerdotessa","boss_name":"Sacerdotessa (boss finale Macroarea 2)","effect":"Con faccia Cura, l'eroe che lo usa cura extra +10% HP max, oltre alla cura normale."},
+ "guardian":{"name":"Dado del Guardiano","rarity":"leggendario","faces":["Cura","Difendi","Difendi","3","4","5","6","6"],"boss":"sacerdotessa","boss_name":"Sacerdotessa (boss finale Macroarea 2)","effect":"Se assegnato con faccia Difendi, riflette il 25% dei danni subiti all'attaccante."},
+ "phoenix":{"name":"Dado della Fenice","rarity":"leggendario","faces":["Cura","Difendi","Salta","3","4","5","6","6"],"boss":"aurelian","boss_name":"Aurelian, il Papa (boss finale Macroarea 3)","effect":"Una volta per combattimento: se l'eroe a cui è assegnato dovrebbe morire, resta a 1 HP e cura 25% HP max."},
+ "pact_die":{"name":"Dado del Patto","rarity":"mitico","faces":["Salta","Salta","2","3","5","6","6","6"],"boss":"aurelian","boss_name":"Aurelian, il Papa (boss finale Macroarea 3)","effect":"Faccia 6: +50% danni. Faccia Salta: l'eroe perde 10% HP max (minimo 1 HP). Niente Cura né Difendi."},
+ "eternity":{"name":"Dado dell'Eternità","rarity":"mitico","faces":["Cura","Difendi","Salta","2","3","4","5","6"],"boss":"aurelian","boss_name":"Aurelian, il Papa (boss finale Macroarea 3)","effect":"Una volta per combattimento: selezionalo e scegli liberamente la sua faccia tra le 8."}}
+const DICE_DROP_CHANCE={"campanaro":50,"sacerdotessa":45,"aurelian":60}
 var dice_ids=[]; var phoenix_die_used=false; var eternity_used=false; var eternity_choosing=false; var last_die_drop_id=""
 func ensure_dice():
  if not state.has("ivory_stage"): state["ivory_stage"]=1
@@ -226,16 +226,16 @@ func toggle_equip_die(id):
  else: return
  state["equipped_dice"]=eq; save_game(); play_sfx("click"); show_dice_screen()
 func boss_drop_key():
- if combat_context=="cave" and cave_room==7: return "gargouille"
- if combat_context=="palude": return "palude"
+ # Dadi unici SOLO dai boss finali delle macroaree di Lordran:
+ # Cavaliere Campanaro (Macroarea 1), Sacerdotessa (Macroarea 2),
+ # Aurelian, il Papa (Macroarea 3). Nessun altro boss/miniboss/elite droppa dadi.
  if combat_context=="castle" and castle_node=="boss": return "campanaro"
- if combat_context=="world" and boss_index>=0: return "guardiano"
- if boss_index==0: return "campanaro"
- if boss_index==1: return "sacerdotessa"
- if boss_index==2: return "aurelian"
+ if boss_index==0 and not (combat_context in ["cave","palude","world","world_event","river"]): return "campanaro"
+ if boss_index==1 and not (combat_context in ["cave","palude","world","world_event","river"]): return "sacerdotessa"
+ if boss_index==2 and not (combat_context in ["cave","palude","world","world_event","river"]): return "aurelian"
  return ""
 func roll_unique_die_drop():
- # Solo boss/miniboss di dungeon. Probabilita' + pity: +15% a ogni tentativo
+ # Solo boss finali di macroarea. Probabilita' + pity: +15% a ogni tentativo
  # fallito sullo stesso boss, fino al 100%: niente frustrazione infinita.
  last_die_drop_id=""
  var key=boss_drop_key()
@@ -285,7 +285,7 @@ func show_dice_screen():
   var body=die_rarity_label(id)+"\nFacce: "+die_faces_text(id)+"\n"
   if id=="ivory": body+="Dado base evolutivo: tutti i Dadi d'Avorio equipaggiati condividono lo stadio. Tocca per aggiungerne uno (sostituisce un dado unico)."
   elif owned: body+=UNIQUE_DICE[id].effect+("\nTocca per disequipaggiare." if equipped else "\nTocca per equipaggiare (sostituisce un Avorio).")
-  else: body+="Non posseduto. Solo da boss: %s (probabilità %d%%, +15%% a ogni tentativo fallito).\n%s"%[UNIQUE_DICE[id].boss_name,int(DICE_DROP_CHANCE[UNIQUE_DICE[id].boss]),UNIQUE_DICE[id].effect]
+  else: body+="Non posseduto. Solo dal boss finale di macroarea: %s (probabilità %d%%, +15%% a ogni tentativo fallito).\n%s"%[UNIQUE_DICE[id].boss_name,int(DICE_DROP_CHANCE[UNIQUE_DICE[id].boss]),UNIQUE_DICE[id].effect]
   var btn=overlay_button(title+"\n"+body,Vector2(x,y),Vector2(cw,ch),toggle_equip_die.bind(id),16 if land else 15)
   btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; btn.alignment=HORIZONTAL_ALIGNMENT_LEFT; btn.disabled=not owned
   var st=gold_panel(Color(.16,.12,.04,.97) if equipped else Color(.05,.05,.09,.96) if owned else Color(.04,.04,.05,.92))
@@ -423,7 +423,7 @@ const MERCHANT_ITEMS=[
  {"id":"protective_seal","name":"Sigillo Protettivo","category":"tattici","price":130,"desc":"L'eroe con meno HP subisce -40% danni per 3 round.","pitch":"Un sigillo, tre round di dignita'. Poi tornano i lividi."}]
 var merchant_category="pozioni"; var merchant_qty=1; var merchant_message=""; var item_panel_open=false; var item_panel_context="combat"; var map_item_message=""
 var shield_rounds={}; var antidote_rounds=0; var item_used_round=-1; var extra_rerolls=0
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"macro2_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -457,6 +457,7 @@ func _ready():
 func _on_resize():
  if screen=="combat": show_combat()
  elif screen=="map": show_continent_map()
+ elif screen=="map2": show_macro2_map()
  elif screen=="village": show_village()
  elif screen=="village_interior": show_village_interior()
  elif screen=="cave": show_cave()
@@ -1309,7 +1310,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"macro2_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1756,8 +1757,9 @@ func use_item(id,context="combat"):
   if ok:
    consume_item(id); item_panel_open=false; var got=extract_loot(); state.floor=0; save_game(); show_town(); return true
  elif id=="fractured_compass":
-  ok=context=="map"
+  ok=context in ["map","map2"]
   if ok:
+   if context=="map2": selected_macro2_poi="citta" if not state.get("macro2_citta_cleared",false) else "cattedrale"
    selected_poi="caverna" if not state.get("cave_room7_cleared",false) else "palude" if not state.get("palude_cleared",false) else "castello" if not state.get("castello_cleared",false) else "villaggio"
    map_item_message="Bussola Fratturata: prossima destinazione indicata sulla mappa."
  elif id=="lockpick_kit":
@@ -1774,7 +1776,7 @@ func use_item(id,context="combat"):
   if ok: shield_rounds[hi]=3; msg="Sigillo Protettivo: %s subisce -40%% danni per 3 round."%HEROES[party[hi].id].name
  if not ok:
   if context=="combat": log_lines.append(msg if msg!="" else "%s non utilizzabile ora."%item.name)
-  elif context=="map": map_item_message=msg if msg!="" else "%s non utilizzabile qui."%item.name
+  elif context in ["map","map2"]: map_item_message=msg if msg!="" else "%s non utilizzabile qui."%item.name
   return false
  consume_item(id); save_game(); play_sfx("click")
  if context=="combat":
@@ -1782,6 +1784,7 @@ func use_item(id,context="combat"):
   if alive_enemies().is_empty() and enemies.size()>0: item_panel_open=false; combat_won(); return true
   show_combat()
  elif context=="map": item_panel_open=false; show_continent_map()
+ elif context=="map2": item_panel_open=false; show_macro2_map()
  elif context=="castle": item_panel_open=false; show_castle()
  else: show_dungeon()
  return true
@@ -1802,6 +1805,7 @@ func close_item_panel(context):
  item_panel_open=false
  if context=="combat": show_combat()
  elif context=="map": show_continent_map()
+ elif context=="map2": show_macro2_map()
  else: show_castle()
 func show_storage():
  var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione.\n\nInventario consumabili (max 99 per oggetto):\n"+inventory_text(),"res://assets/backgrounds/storage_interior.jpg")
@@ -2410,7 +2414,7 @@ func combat_bg():
  if combat_context=="river": return "res://assets/backgrounds/river_of_life_combat.jpg"
  if combat_context=="palude": return "res://assets/backgrounds/palude_combat.jpg"
  if combat_context=="cave": return "res://assets/backgrounds/cave_combat.jpg"
- if combat_context=="castle": return "res://assets/backgrounds/lordran2.jpg"
+ if combat_context in ["castle","macro2"]: return "res://assets/backgrounds/lordran2.jpg"
  if boss_index>=0: return "res://assets/backgrounds/throne.jpg" if boss_index==2 else "res://assets/backgrounds/lordran2.jpg"
  return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
 func is_pharos_bear(id):
@@ -2504,7 +2508,7 @@ func kings_transform():
 func show_combat():
  screen="combat"; fx_units={}; begin_overlay(combat_bg(),.28)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- var place="Fiume della Vita · "+RIVER_DIFFICULTIES[river_difficulty].name+" · nemici Lv "+str(RIVER_DIFFICULTIES[river_difficulty].enemy_level) if combat_context=="river" else "Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
+ var place="Fiume della Vita · "+RIVER_DIFFICULTIES[river_difficulty].name+" · nemici Lv "+str(RIVER_DIFFICULTIES[river_difficulty].enemy_level) if combat_context=="river" else "Lordran Macroarea 2 · "+MACRO2_POIS.filter(func(x): return x.id==macro2_node)[0].name if combat_context=="macro2" else "Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
  overlay_label("Vittoria!" if victory_active else "Combattimento · Turno %d · "%combat_round+place,Vector2(0,6),Vector2(vs.x,52),38 if victory_active else 34)
  var hud_h=348.0 if land else 452.0
  var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
@@ -2910,14 +2914,15 @@ func combat_won():
  if has_relic("phoenix_blessing"): heal_party(.20); log_lines.append("Phoenix Blessing: party cura 20% HP max")
  resolving=false; play_sfx("heavy"); var wt=create_tween(); wt.tween_interval(.18); wt.tween_callback(play_sfx.bind("win"))
  var cave_rewards={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
- var gold=RIVER_DIFFICULTIES[river_difficulty].gold if combat_context=="river" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=RIVER_DIFFICULTIES[river_difficulty].shards if combat_context=="river" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
- var is_elite=combat_context=="castle" and castle_node=="elite"
+ var gold=RIVER_DIFFICULTIES[river_difficulty].gold if combat_context=="river" else MACRO2_REWARDS.get(macro2_node,[120,3])[0] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=RIVER_DIFFICULTIES[river_difficulty].shards if combat_context=="river" else MACRO2_REWARDS.get(macro2_node,[120,3])[1] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
+ var is_elite=(combat_context=="castle" and castle_node=="elite") or (combat_context=="macro2" and macro2_node=="citta")
  var got=add_loot(gold,shards,true,is_boss_combat(),is_elite); gold=got[0]; shards=got[1]
  # Progressione account: XP account (mai in calo), Stelle Gialle = nemici sconfitti,
  # Stelle Nere: elite 0, miniboss 1, boss 2. Ripetizioni gia' completate: XP dimezzata.
  ensure_progression()
  var defeated=maxi(combat_kills,enemies.filter(func(e): return e.hp<=0).size())
- var repeat=(combat_context=="cave" and state.get("cave_room%d_cleared"%cave_room,false)) or (combat_context=="castle" and state.get("castello_cleared",false) and castle_node!="boss") or (combat_context=="palude" and state.get("palude_cleared",false))
+ var repeat=(combat_context=="cave" and state.get("cave_room%d_cleared"%cave_room,false)) or (combat_context=="castle" and state.get("castello_cleared",false) and castle_node!="boss") or (combat_context=="palude" and state.get("palude_cleared",false)) or (combat_context=="macro2" and (state.get("macro2_palude_cleared",false) if macro2_node=="palude_verde" else state.get("macro2_citta_cleared",false) if macro2_node=="citta" else false)) or (combat_context=="macro2" and macro2_node=="cattedrale" and state.get("macro2_cleared",false))
+ if repeat and combat_context=="macro2": gold=int(gold/2); shards=int(shards/2)
  var xp_gain=RIVER_DIFFICULTIES[river_difficulty].xp if combat_context=="river" else 180 if is_boss_combat() else 120 if combat_is_miniboss and not is_elite else 90 if is_elite else 40+defeated*10+(cave_room*5 if combat_context=="cave" else 0)
  if repeat: xp_gain=int(xp_gain/2)
  var black_gain=2 if is_boss_combat() else 1 if (combat_is_miniboss and not is_elite) or (combat_context=="cave" and cave_room==7) else 0 # Gargouille Custode = miniboss
@@ -2930,7 +2935,7 @@ func combat_won():
  if die_drop_msg!="":
   victory_loot.append(die_drop_msg)
   if die_drop_msg.begins_with("DADO UNICO"): victory_icons.append(die_body_icon(last_die_drop_id))
- if boss_index==2 and not (combat_context in ["castle","palude","cave","world","world_event","river"]):
+ if boss_index==2 and not (combat_context in ["castle","palude","cave","world","world_event","river","macro2"]):
   # Boss finale di Lordran (Aurelian): completa il continente e lascia la Scheggia di Estus (una sola volta).
   if not state.has("continents_completed") or not (state.continents_completed is Dictionary): state["continents_completed"]={}
   if not continent_completed("lordran"): state.continents_completed["lordran"]=true; victory_loot.append("Continente completato: Lordran ✓ (restauro Veyrath grado 2 sbloccabile in Guild Hall)")
@@ -2948,13 +2953,18 @@ func combat_won():
   state.palude_cleared=true; selected_poi="palude"; save_game(); victory_continue=func(): show_continent_map()
  elif combat_context=="castle":
   castle_mark_done(castle_node)
-  if castle_node=="boss": state.castello_cleared=true; victory_loot.append("Campanaro Sommerso sconfitto — Castello liberato ✓")
+  if castle_node=="boss": state.castello_cleared=true; victory_loot.append("Cavaliere Campanaro sconfitto — Castello liberato ✓")
   save_game(); victory_continue=func(): show_castle()
+ elif combat_context=="macro2":
+  if macro2_node=="palude_verde": state.macro2_palude_cleared=true
+  elif macro2_node=="citta": state.macro2_citta_cleared=true
+  elif macro2_node=="cattedrale": state.macro2_cleared=true; victory_loot.append("Sacerdotessa sconfitta — Macroarea 2 liberata ✓ · Macroarea 3 in arrivo")
+  save_game(); victory_continue=func(): show_macro2_map()
  elif combat_context=="river": save_game(); victory_continue=func(): show_portal()
  elif combat_context=="world": complete_location(current_location); victory_continue=func(): show_continent_map()
  elif combat_context=="world_event": victory_continue=func(): resume_travel()
  else: victory_continue=func(): advance()
- var eligible=combat_context!="river" and ((combat_context=="castle" and castle_node in ["elite","boss"]) or combat_context=="palude" or boss_index>=0 or combat_is_miniboss or (combat_context=="cave" and cave_room in [4,7]))
+ var eligible=combat_context!="river" and ((combat_context=="macro2" and macro2_node in ["palude_verde","citta","cattedrale"]) or (combat_context=="castle" and castle_node in ["elite","boss"]) or combat_context=="palude" or boss_index>=0 or combat_is_miniboss or (combat_context=="cave" and cave_room in [4,7]))
  if eligible:
   var rarity="epic" if is_elite else "legendary" if is_boss_combat() else "base"
   var next=victory_continue; victory_continue=func(): offer_relic(next,rarity)
@@ -3131,7 +3141,7 @@ const POIS=[
  {"id":"portale","dy":-82,"name":"Portale","icon":"◉","pos":Vector2(.625,.605),"desc":"Arrivo a Lordran. Estrazione e ritorno a Veyrath."},
  {"id":"villaggio","dy":34,"name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
  {"id":"caverna","dy":34,"name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura."},
- {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, mercante, stanza maledetta, elite e Boss 1 Campanaro Sommerso in cima."},
+ {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, mercante, stanza maledetta, elite e Boss 1 Cavaliere Campanaro in cima."},
  {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Un potente mostro infesta la palude."}]
 func show_continent_map():
  screen="map"; begin_overlay("",0); play_music("lordran")
@@ -3158,6 +3168,8 @@ func show_continent_map():
   if poi.id==selected_poi: sel=poi
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
  overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(152,54),func(): item_panel_open=true; show_continent_map(),23)
+ var m2b=overlay_button("Macroarea 2 →" if state.get("castello_cleared",false) else "🔒 Macroarea 2 · sconfiggi il Cavaliere Campanaro",Vector2(16,100),Vector2(minf(430,vs.x*.52),54),func(): selected_macro2_poi="palude_verde"; show_macro2_map(),20)
+ m2b.disabled=not state.get("castello_cleared",false)
  overlay_label(sel.name+"\n"+(map_item_message if map_item_message!="" else "Il Divoratore della Palude è stato sconfitto." if sel.id=="palude" and state.get("palude_cleared",false) else sel.desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
  if sel.id=="portale": overlay_button("Torna a Veyrath",Vector2(bx,vs.y-72),Vector2(bw,58),func(): portal_confirm=true; show_continent_map(),21)
@@ -3185,6 +3197,84 @@ func show_continent_map():
   overlay_button("Continua",dp3+Vector2(24,dh3-104),Vector2(bw3,72),start_palude_combat,28)
   overlay_button("Indietro",dp3+Vector2(48+bw3,dh3-104),Vector2(bw3,72),func(): palude_confirm=false; show_continent_map(),28)
  if item_panel_open and not portal_confirm and not palude_confirm: show_item_panel("map")
+
+# --- Lordran Macroarea 2 (mappa di Salvatore, 28 dicembre 2026) ---
+# Sbloccata sconfiggendo il Cavaliere Campanaro (Macroarea 1).
+# Boss finale: Sacerdotessa (dadi unici solo da lei, come da canon).
+var selected_macro2_poi="palude_verde"; var macro2_node=""; var macro2_confirm=false
+const MACRO2_POIS=[
+ {"id":"palude_verde","name":"Mostro della Palude","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: il mostro della palude e i suoi accoliti. Ricompensa 260 oro · 7 Schegge · reliquia. Ripetibile a ricompensa dimezzata."},
+ {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Elite: Guardiano, Inquisitore e Corista potenziati. Ricompensa 320 oro · 9 Schegge · reliquia EPICA. Sblocca la Chiesa Grande."},
+ {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Boss finale Macroarea 2: Sacerdotessa · HP 760 · ATK 32. Ricompensa 600 oro · 16 Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."}]
+const MACRO2_REWARDS={"palude_verde":[260,7],"citta":[320,9],"cattedrale":[600,16]}
+func macro2_poi_done(id):
+ if id=="palude_verde": return state.get("macro2_palude_cleared",false)
+ if id=="citta": return state.get("macro2_citta_cleared",false)
+ if id=="cattedrale": return state.get("macro2_cleared",false)
+ return false
+func show_macro2_map():
+ screen="map2"; begin_overlay("",0); play_music("lordran")
+ var vs=get_viewport_rect().size
+ var bg=TextureRect.new(); bg.texture=load("res://assets/backgrounds/lordran_macro2.jpg"); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.modulate=Color(.22,.22,.26); overlay.add_child(bg)
+ var avail=Rect2(Vector2(0,92),Vector2(vs.x,vs.y-242)); var aspect=2560.0/1111.0
+ var iw=minf(avail.size.x,avail.size.y*aspect); var ih=iw/aspect
+ var origin=Vector2((vs.x-iw)/2,avail.position.y+(avail.size.y-ih)/2)
+ var frame=Panel.new(); frame.position=origin-Vector2(4,4); frame.size=Vector2(iw,ih)+Vector2(8,8); frame.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.9))); overlay.add_child(frame)
+ var img=TextureRect.new(); img.texture=load("res://assets/backgrounds/lordran_macro2.jpg"); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_SCALE; img.position=origin; img.size=Vector2(iw,ih); overlay.add_child(img)
+ var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.58))); overlay.add_child(top)
+ overlay_label("Lordran — Macroarea 2",Vector2(0,2),Vector2(vs.x,52),36)
+ overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
+ for poi in MACRO2_POIS:
+  var c=origin+poi.pos*Vector2(iw,ih); var id=poi.id; var bw2=minf(230.0,vs.x*.32)
+  var label=("✓ " if macro2_poi_done(id) else "")+poi.icon+" "+poi.name
+  var b=overlay_button(label,Vector2(clampf(c.x-bw2/2,6,vs.x-bw2-6),clampf(c.y-26,96,vs.y-206)),Vector2(bw2,52),func(): selected_macro2_poi=id; macro2_confirm=false; show_macro2_map(),17 if bw2<200 else 20)
+  if id==selected_macro2_poi: b.add_theme_stylebox_override("normal",panel_style(Color(.35,.24,.08,.96)))
+ var sel=MACRO2_POIS[0]
+ for poi in MACRO2_POIS:
+  if poi.id==selected_macro2_poi: sel=poi
+ var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
+ overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(152,54),func(): item_panel_open=true; show_macro2_map(),23)
+ overlay_button("← Macroarea 1",Vector2(16,100),Vector2(220,54),show_continent_map,21)
+ var desc=sel.desc
+ if sel.id=="cattedrale" and not state.get("macro2_citta_cleared",false): desc="🔒 Prima libera il Castello Piccolo: la sua guarnigione chiude la strada per la Chiesa Grande.\n"+desc
+ if macro2_poi_done(sel.id): desc="✓ Completato. "+desc
+ overlay_label(sel.name+"\n"+(map_item_message if map_item_message!="" else desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),20)
+ var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
+ if sel.id=="cattedrale":
+  var cb=overlay_button("Affronta la Sacerdotessa" if not macro2_poi_done("cattedrale") else "Sacerdotessa sconfitta ✓ — riaffronta",Vector2(bx,vs.y-72),Vector2(bw,58),func(): macro2_node="cattedrale"; macro2_confirm=true; show_macro2_map(),20)
+  cb.disabled=not state.get("macro2_citta_cleared",false)
+ else: overlay_button("Combatti",Vector2(bx,vs.y-72),Vector2(bw,58),func(): macro2_node=sel.id; macro2_confirm=true; show_macro2_map(),21)
+ overlay_button("Portale / Veyrath",Vector2(bx+bw+12,vs.y-72),Vector2(bw,58),func(): selected_macro2_poi="palude_verde"; macro2_node="portale"; macro2_confirm=true; show_macro2_map(),21)
+ if macro2_confirm:
+  var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
+  var dw=minf(640,vs.x-48); var dh=280.0; var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
+  var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
+  var txt="Sei sicuro di voler tornare a Veyrath?\nEstrazione: assicuri %d oro · %d Schegge. Reliquie temporanee rimosse."%[expedition_state().unsecured_gold,expedition_state().unsecured_shards] if macro2_node=="portale" else "Qui è presente un nemico molto potente, sei sicuro di voler continuare?" if macro2_node=="cattedrale" else "Vuoi combattere qui? Ricompensa %d oro · %d Schegge non assicurati."%[MACRO2_REWARDS[macro2_node][0],MACRO2_REWARDS[macro2_node][1]]
+  overlay_label(txt,dp+Vector2(24,24),Vector2(dw-48,118),26)
+  var bw3=(dw-72)/2
+  overlay_button("Sì" if macro2_node=="portale" else "Continua",dp+Vector2(24,dh-104),Vector2(bw3,72),func():
+   macro2_confirm=false
+   if macro2_node=="portale": confirm_return_veyrath()
+   else: start_macro2_combat(),28)
+  overlay_button("No" if macro2_node=="portale" else "Indietro",dp+Vector2(48+bw3,dh-104),Vector2(bw3,72),func(): macro2_confirm=false; show_macro2_map(),28)
+ if item_panel_open and not macro2_confirm: show_item_panel("map2")
+func start_macro2_combat():
+ combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
+ if macro2_node=="cattedrale":
+  boss_index=1; combat_is_miniboss=true; var b=BOSSES[1].duplicate(); b.maxhp=b.hp; b.status={}; enemies=[b]; play_music("boss2")
+  log_lines=["Sacerdotessa · HP 760 · ATK 32 · ricompensa 600 oro · 16 Schegge · dadi unici solo da lei"]
+ else:
+  boss_index=-1; combat_is_miniboss=macro2_node=="palude_verde"
+  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
+  var picks=[2,5,0] if macro2_node=="palude_verde" else [7,6,5]
+  for idx in picks:
+   var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*1.30); e.atk+=4
+   if macro2_node=="palude_verde" and idx==2: e.name="Mostro della Palude"; e.hp=300; e.atk=27
+   if macro2_node=="citta": e.name="Elite "+e.name; e.hp=int(e.hp*1.20); e.atk+=2
+   e.maxhp=e.hp; e.status={}; enemies.append(e)
+  log_lines=[MACRO2_POIS.filter(func(x): return x.id==macro2_node)[0].desc]
+ start_combat_relics(); roll_dice(); show_combat()
+
 var village_building=""
 const VILLAGE_BUILDINGS=[
  {"id":"fabbro","name":"Fabbro","rect":Rect2(.11,.27,.32,.36),"img":"res://assets/backgrounds/village_blacksmith_interior.jpg","desc":"La forgia del villaggio. Dettagli in definizione."},
@@ -3304,7 +3394,7 @@ const CASTLE_NODES={
  "elite":{"name":"Elite","type":"elite","icon":"☠","pos":Vector2(.24,.34),"next":["combat3"],"desc":"Guardiano + Inquisitore potenziati · 220 oro · 6 Schegge · reliquia"},
  "cursed1":{"name":"Stanza Maledetta","type":"cursed","icon":"","pos":Vector2(.79,.29),"next":["combat3"],"desc":"Potere in cambio di sangue."},
  "combat3":{"name":"Anticamera","type":"combat","icon":"⚔","pos":Vector2(.50,.20),"next":["boss"],"desc":"3 nemici · ricompensa 170 oro · 4 Schegge"},
- "boss":{"name":"Campanaro Sommerso","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss 1 · HP 650 · ATK 30 · ricompensa 400 oro · 10 Schegge · reliquia"}}
+ "boss":{"name":"Cavaliere Campanaro","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss 1 · HP 650 · ATK 30 · ricompensa 400 oro · 10 Schegge · reliquia"}}
 const CASTLE_REWARDS={"combat1":[90,2],"combat2":[130,3],"elite":[220,6],"combat3":[170,4],"boss":[400,10]}
 func castle_state():
  var es=expedition_state()
@@ -3396,7 +3486,7 @@ func start_castle_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="castle"; reset_devil(); enemies=[]
  if castle_node=="boss":
   boss_index=0; combat_is_miniboss=true; var b=BOSSES[0].duplicate(); b.maxhp=b.hp; b.status={}; enemies=[b]; play_music("boss1")
-  log_lines=["Campanaro Sommerso · HP 650 · ATK 30 · ricompensa 400 oro · 10 Schegge"]
+  log_lines=["Cavaliere Campanaro · HP 650 · ATK 30 · ricompensa 400 oro · 10 Schegge"]
  else:
   boss_index=-1; combat_is_miniboss=castle_node=="elite"
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
