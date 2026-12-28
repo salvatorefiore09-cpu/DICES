@@ -153,7 +153,7 @@ const PATHS=[
  ["ruins","fortress","open"],["hollowwood","fortress","open"],["ruins","mine","open"],["hollowwood","temple","open"],
  ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
 var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(520,1085); var travel_route=[]; var travel_index=0; var travel_event_done=false
-var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var intro_player:VideoStreamPlayer; var intro_skip:Button; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var devour_used=false; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_continue=Callable(); var combat_first_attack_used=false; var combat_frost_used=false; var combat_amulet_used=false; var combat_loaded_used=0; var combat_phoenix_used=false; var last_debt_paid=0; var combat_kills=0; var resilience_stacks=0; var phoenix_tear_used={}; var immortal_used={}; var kings_used=false; var fate_bonus=0.0; var last_wish_active=false; var reality_pending=false
+var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var intro_player:VideoStreamPlayer; var intro_skip:Button; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var devour_used=false; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_icons=[]; var victory_continue=Callable(); var combat_first_attack_used=false; var combat_frost_used=false; var combat_amulet_used=false; var combat_loaded_used=0; var combat_phoenix_used=false; var last_debt_paid=0; var combat_kills=0; var resilience_stacks=0; var phoenix_tear_used={}; var immortal_used={}; var kings_used=false; var fate_bonus=0.0; var last_wish_active=false; var reality_pending=false
 # Kit reali DPS (Firma veri): stato combattimento
 var dante_style=0; var dante_finale_used=false; var malenia_parry_count=0; var malenia_next_bonus=0.0; var malenia_both100=false; var malenia_guardia=false; var malenia_ultima_used=false; var malenia_ultima_rounds=0; var malenia_ultima_trigger_round=-1; var malenia_guaranteed_dead=false; var servo_growth_used_fight=false
 func _ready():
@@ -205,6 +205,12 @@ func overlay_label(text,pos,size,font=28,align=HORIZONTAL_ALIGNMENT_CENTER):
  var l=Label.new(); l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.clip_text=true; l.horizontal_alignment=align; l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size",font); l.add_theme_color_override("font_shadow_color",Color.BLACK); l.add_theme_constant_override("shadow_offset_x",2); l.add_theme_constant_override("shadow_offset_y",2); l.text=text; l.custom_minimum_size=Vector2(size.x,0); overlay.add_child(l); l.position=pos; l.size=size; l.set_deferred("size",size); return l
 func overlay_button(text,pos,size,fn,font=27):
  var b=Button.new(); b.text=text; b.position=pos; b.size=size; b.add_theme_font_size_override("font_size",font); b.add_theme_stylebox_override("normal",panel_style(Color(.05,.05,.09,.88))); b.add_theme_stylebox_override("hover",panel_style(Color(.22,.16,.08,.95))); b.add_theme_stylebox_override("pressed",panel_style(Color(.35,.24,.08,.98))); b.add_theme_stylebox_override("disabled",panel_style(Color(.05,.05,.05,.55))); b.pressed.connect(fn); overlay.add_child(b); return b
+func ui_icon(name,pos,size,modulate=Color.WHITE):
+ var path="res://assets/icons/%s.png"%name
+ if not ResourceLoader.exists(path): return null
+ var t=TextureRect.new(); t.texture=load(path); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.position=pos; t.size=size; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; t.modulate=modulate; overlay.add_child(t); return t
+func face_icon_name(face):
+ return "heal" if face=="Cura" else "defend" if face=="Difendi" else "skip_turn" if face=="Salta" else "die"
 func set_bg(path):
  if bg_cache.has(path): bg.texture=bg_cache[path]
  elif ResourceLoader.exists(path): bg.texture=load(path); bg_cache[path]=bg.texture
@@ -585,7 +591,8 @@ func show_talent_tree():
  var role_col=lodgings_role_color(hero.role)
  lodgings_panel(Vector2(12,10),Vector2(vs.x-24,104),role_col)
  lodgings_label("%s · POTENZIAMENTI ABILITÀ"%hero.name.to_upper(),Vector2(28,16),Vector2(vs.x-220,40),29,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.88,.58))
- lodgings_label("Eroe Lv %d/%d · Account Lv %d/70 · ★ Nere %d · ★ Gialle %d · Potenziamenti %d/5"%[hero_level(id),account_level(),account_level(),int(state.black_stars),int(state.yellow_stars),alfa_owned_count(id)],Vector2(30,60),Vector2(vs.x-220,42),18)
+ ui_icon("yellow_star",Vector2(28,58),Vector2(38,38)); ui_icon("black_star",Vector2(70,58),Vector2(38,38))
+ lodgings_label("Gialle %d · Nere %d · Eroe Lv %d/%d · Account Lv %d/70 · Potenziamenti %d/5"%[int(state.yellow_stars),int(state.black_stars),hero_level(id),account_level(),account_level(),alfa_owned_count(id)],Vector2(114,60),Vector2(vs.x-300,42),18)
  overlay_button("← Alloggi",Vector2(vs.x-178,28),Vector2(152,56),show_heroes,23)
  var detail_h=210.0 if not land else 180.0
  var list_y=126.0; var list_h=vs.y-list_y-detail_h-24; var gap=10.0; var card_h=(list_h-gap*4)/5.0
@@ -600,6 +607,7 @@ func show_talent_tree():
   if tier==talent_selected_tier: st.set_border_width_all(5)
   btn.add_theme_stylebox_override("normal",st)
   btn.add_theme_color_override("font_color",Color(1,.92,.65) if owned else Color(.80,1,.95) if can else Color(.78,.80,.88))
+  ui_icon("black_star",Vector2(vs.x-82,y+card_h/2-23),Vector2(46,46),Color.WHITE if can or owned else Color(1,1,1,.45))
  var t=clampi(talent_selected_tier,0,4); var owned=has_talent_node(id,0,t); var can=can_buy_alfa(id,t); var py=vs.y-detail_h-8
  lodgings_panel(Vector2(12,py),Vector2(vs.x-24,detail_h),Color(1,.78,.28) if owned else role_col)
  lodgings_label("%d. %s · richiede Account Lv %d · costo 1 Stella Nera%s"%[t+1,nodes[t][0],ALFA_ACCOUNT_LEVELS[t]," · SBLOCCATO ✓" if owned else ""],Vector2(28,py+10),Vector2(vs.x-56,36),22,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
@@ -608,7 +616,7 @@ func show_talent_tree():
  elif not owned and account_level()<ALFA_ACCOUNT_LEVELS[t]: why=" Livello account insufficiente (%d/%d)." % [account_level(),ALFA_ACCOUNT_LEVELS[t]]
  elif not owned and int(state.black_stars)<1: why=" Serve 1 Stella Nera (miniboss +1, boss +2)."
  lodgings_label(talent_desc(id,0,t)+why,Vector2(28,py+50),Vector2(vs.x-56,64),19)
- var buy=overlay_button("Sblocca · 1 Stella Nera" if can else "Non disponibile",Vector2(24,vs.y-68),Vector2(vs.x-48,54),func(): buy_alfa(id,t),23); buy.disabled=not can
+ var buy=overlay_button("Sblocca · 1 Stella Nera" if can else "Non disponibile",Vector2(24,vs.y-68),Vector2(vs.x-48,54),func(): buy_alfa(id,t),23); buy.disabled=not can; ui_icon("black_star",Vector2(36,vs.y-64),Vector2(46,46),Color.WHITE if can else Color(1,1,1,.4))
 func heal_mult():
  var m=1.0
  if has_relic("greedy_goblet"): m*=.8
@@ -1019,8 +1027,10 @@ func show_town():
  preload_bgs(["res://assets/backgrounds/blacksmith_interior.jpg","res://assets/backgrounds/alloggi_interior.jpg","res://assets/backgrounds/guild_hall_interior.jpg","res://assets/backgrounds/storage_interior.jpg","res://assets/backgrounds/merchant_interior.jpg","res://assets/backgrounds/portal_continents.jpg","res://assets/backgrounds/draft_portal.jpg"])
  var vs=get_viewport_rect().size
  var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
- overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-190,54),36,HORIZONTAL_ALIGNMENT_LEFT)
- ensure_progression(); overlay_label("Account Lv %d/70 · ★ Nere %d · ★ Gialle %d · Oro %d · Schegge %d · Estus %d/%d\n%s · %s · %s"%[account_level(),int(state.black_stars),int(state.yellow_stars),state.gold,state.shards,state.estus,state.estus_max,pact_name(),relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-370,54),36,HORIZONTAL_ALIGNMENT_LEFT)
+ ensure_progression(); overlay_label("Account Lv %d/70 · Oro %d · Schegge %d · Estus %d/%d\n%s · %s · %s"%[account_level(),state.gold,state.shards,state.estus,state.estus_max,pact_name(),relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
+ ui_icon("yellow_star",Vector2(vs.x-342,10),Vector2(44,44)); overlay_label("%d"%int(state.yellow_stars),Vector2(vs.x-296,14),Vector2(52,38),24,HORIZONTAL_ALIGNMENT_LEFT)
+ ui_icon("black_star",Vector2(vs.x-242,10),Vector2(44,44)); overlay_label("%d"%int(state.black_stars),Vector2(vs.x-196,14),Vector2(44,38),24,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_button("Menu",Vector2(vs.x-150,24),Vector2(126,70),show_menu,24)
  if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2((vs.x-480)/2,128),Vector2(480,64),show_dungeon,24)
  var iw=minf(vs.x,(vs.y-250)*16.0/9.0); var ih=iw*9.0/16.0; var img_rect=Rect2(Vector2((vs.x-iw)/2,118+maxf(0,(vs.y-210-ih)/2)),Vector2(iw,ih))
@@ -1215,7 +1225,7 @@ func show_guild():
  overlay_button("Indietro",Vector2(px+28,py+ph-92),Vector2(pw-56,68),func(): guild_message=""; show_town(),25)
 func garron_sprite(pos,sz):
  var t=TextureRect.new(); t.texture=load("res://assets/npc/garron_ironhand_front.png"); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.position=pos; t.size=sz; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(t); return t
-func garron_dialog(title_text,body,btn_text,fn,sprite="res://assets/npc/garron_ironhand_front.png"):
+func garron_dialog(title_text,body,btn_text,fn,sprite="res://assets/npc/garron_ironhand_front.png",item_icon=""):
  var vs=get_viewport_rect().size
  var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
  var dw=minf(860,vs.x-32); var dh=minf(600,vs.y-64); var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
@@ -1223,41 +1233,47 @@ func garron_dialog(title_text,body,btn_text,fn,sprite="res://assets/npc/garron_i
  var sw=dw*.30 if sprite!="" else 0.0; var tx=dp.x+sw+36; var tw=dw-sw-64
  if sprite!="":
   var st=TextureRect.new(); st.texture=load(sprite); st.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; st.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; st.position=dp+Vector2(16,24); st.size=Vector2(sw,dh-120); st.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(st)
- overlay_label(title_text,Vector2(tx,dp.y+20),Vector2(tw,60),32,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label(title_text,Vector2(tx,dp.y+20),Vector2(tw-84,60),32,HORIZONTAL_ALIGNMENT_LEFT)
+ if item_icon!="": ui_icon(item_icon,dp+Vector2(dw-96,14),Vector2(80,80))
  overlay_label(body,Vector2(tx,dp.y+88),Vector2(tw,dh-208),24,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_button(btn_text,Vector2(tx,dp.y+dh-104),Vector2(tw,72),fn,27)
-func npc_choice_dialog(title_text,body,has_item,yes_fn,sprite="res://assets/npc/garron_ironhand_front.png"):
+func npc_choice_dialog(title_text,body,has_item,yes_fn,sprite="res://assets/npc/garron_ironhand_front.png",item_icon=""):
  var vs=get_viewport_rect().size
  var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
  var dw=minf(860,vs.x-32); var dh=minf(560,vs.y-64); var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
  var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
  var sw=dw*.30; var tx=dp.x+sw+36; var tw=dw-sw-64
  var st=TextureRect.new(); st.texture=load(sprite); st.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; st.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; st.position=dp+Vector2(16,24); st.size=Vector2(sw,dh-120); st.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(st)
- overlay_label(title_text,Vector2(tx,dp.y+20),Vector2(tw,60),32,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label(title_text,Vector2(tx,dp.y+20),Vector2(tw-84,60),32,HORIZONTAL_ALIGNMENT_LEFT)
+ if item_icon!="": ui_icon(item_icon,dp+Vector2(dw-96,14),Vector2(80,80),Color.WHITE if has_item else Color(1,1,1,.4))
  overlay_label(body,Vector2(tx,dp.y+88),Vector2(tw,dh-208),26,HORIZONTAL_ALIGNMENT_LEFT)
  var bw=(tw-16)/2
  var yes=overlay_button("Sì" if has_item else "Sì\n(oggetto non disponibile)",Vector2(tx,dp.y+dh-104),Vector2(bw,72),yes_fn,22 if not has_item else 27)
  yes.disabled=not has_item
  overlay_button("No",Vector2(tx+bw+16,dp.y+dh-104),Vector2(bw,72),show_village,27)
 func show_garron_welcome():
- garron_dialog("Garron Ironhand","Benvenuti nel villaggio, viaggiatori. Sono Garron Ironhand, il fabbro.\n\nLordran è governata da un Papa cattivo: manda i suoi accoliti a razziare e distruggere i villaggi, come hanno fatto qui.\n\nHo perso il mio martello: si trova alla fine della Caverna. Senza, non posso aiutarvi. Ritrovatelo e portatemelo.","Ho capito",func(): state.garron_met=true; save_game(); show_village())
+ garron_dialog("Garron Ironhand","Benvenuti nel villaggio, viaggiatori. Sono Garron Ironhand, il fabbro.\n\nLordran è governata da un Papa cattivo: manda i suoi accoliti a razziare e distruggere i villaggi, come hanno fatto qui.\n\nHo perso il mio martello: si trova alla fine della Caverna. Senza, non posso aiutarvi. Ritrovatelo e portatemelo.","Ho capito",func(): state.garron_met=true; save_game(); show_village(),"res://assets/npc/garron_ironhand_front.png","hammer")
 func show_garron_talk():
- npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro.\n\nRicompensa: il Fabbro di Veyrath sarà disponibile.\n\n+150 XP account (quest completata).","Consegna il martello",func(): state.garron_in_veyrath=true; gain_account_xp(150,"quest: martello di Garron"); save_game(); show_village()))
+ npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro.\n\nRicompensa: il Fabbro di Veyrath sarà disponibile.\n\n+150 XP account (quest completata).","Consegna il martello",func(): state.garron_in_veyrath=true; gain_account_xp(150,"quest: martello di Garron"); save_game(); show_village(),"res://assets/npc/garron_ironhand_front.png","hammer"),"res://assets/npc/garron_ironhand_front.png","hammer")
 func show_family_welcome():
  garron_dialog("La famiglia povera","Benvenuti... perdonate la casa, non ci è rimasto quasi nulla.\n\nMio marito è stato ucciso da poco dai cavalieri del Papa. Da allora siamo rimasti solo noi tre.\n\nMio figlio non parla più: da quel giorno è rimasto muto.","Continua",func(): state.family_met=true; save_game(); show_village_interior(),"res://assets/npc/poor_family.png")
 func show_girl_teddy():
- garron_dialog("La bambina","I cavalieri sono passati da poco. Hanno ucciso papà... e mi hanno rubato il mio orso di pezza.\n\nSe lo trovate, per favore, riportatemelo. Era l'unica cosa che mi faceva dormire tranquilla.","Ho capito",func(): state.teddy_asked=true; village_prompt_suppress="casa"; save_game(); show_village_interior(),"res://assets/npc/poor_girl.png")
+ garron_dialog("La bambina","I cavalieri sono passati da poco. Hanno ucciso papà... e mi hanno rubato il mio orso di pezza.\n\nSe lo trovate, per favore, riportatemelo. Era l'unica cosa che mi faceva dormire tranquilla.","Ho capito",func(): state.teddy_asked=true; village_prompt_suppress="casa"; save_game(); show_village_interior(),"res://assets/npc/poor_girl.png","teddy_bear")
 func show_family_talk():
  if state.get("teddy_returned",false):
-  garron_dialog("La bambina","Grazie ancora per avermi riportato il mio orsetto.","Indietro",show_village_interior,"res://assets/npc/poor_girl.png")
+  garron_dialog("La bambina","Grazie ancora per avermi riportato il mio orsetto.","Indietro",show_village_interior,"res://assets/npc/poor_girl.png","teddy_bear")
  else:
-  npc_choice_dialog("La bambina","Allora? Hai trovato il mio orsacchiotto?",state.get("teddy_found",false),func(): garron_dialog("La bambina","Il mio orsetto... grazie. Grazie davvero.\n\nUno dei cavalieri me lo aveva preso dopo avermi fatto del male, in un modo che non riesco a dire. Da allora non riesco a dimenticare la sua faccia.\n\nOra, almeno, potrò stringere di nuovo il mio orso.\n\n+60 XP account (miniquest completata).","Dalle l'orsetto",func(): state.teddy_returned=true; gain_account_xp(60,"miniquest: orsetto di pezza"); save_game(); show_village(),"res://assets/npc/poor_girl.png"),"res://assets/npc/poor_girl.png")
+  npc_choice_dialog("La bambina","Allora? Hai trovato il mio orsacchiotto?",state.get("teddy_found",false),func(): garron_dialog("La bambina","Il mio orsetto... grazie. Grazie davvero.\n\nUno dei cavalieri me lo aveva preso dopo avermi fatto del male, in un modo che non riesco a dire. Da allora non riesco a dimenticare la sua faccia.\n\nOra, almeno, potrò stringere di nuovo il mio orso.\n\n+60 XP account (miniquest completata).","Dalle l'orsetto",func(): state.teddy_returned=true; gain_account_xp(60,"miniquest: orsetto di pezza"); save_game(); show_village(),"res://assets/npc/poor_girl.png","teddy_bear"),"res://assets/npc/poor_girl.png","teddy_bear")
 func show_blacksmith():
  if not state.get("garron_in_veyrath",false):
   var r=building_screen("Fabbro","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran e ha perso il suo martello nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
+  ui_icon("hammer",Vector2(r.position.x+r.size.x-96,r.position.y+14),Vector2(80,80),Color(1,1,1,.45))
   var b=building_button("Fabbro non disponibile",r,0,func(): pass); b.disabled=true; building_back(r); return
  var r=building_screen("Fabbro","Garron Ironhand è arrivato a Veyrath.\nDadi equipaggiati: 6 dadi a 8 facce (Cura, Difendi, Salta, 2, 3, 4, 5, 6).\nUpgrade Estus: +1 carica per 300 oro e 10 Schegge. Cariche attuali: %d · Oro %d · Schegge %d"%[state.estus_max,state.gold,state.shards],"res://assets/backgrounds/blacksmith_interior.jpg")
- garron_sprite(Vector2(r.position.x+18,r.position.y-330),Vector2(220,330))
+ garron_sprite(Vector2(r.position.x+18,r.position.y-330),Vector2(220,330)); ui_icon("hammer",Vector2(r.position.x+r.size.x-96,r.position.y+14),Vector2(80,80))
+ if r.size.y>=420:
+  var face_names=["heal","defend","skip_turn","die"]
+  for fi in face_names.size(): ui_icon(face_names[fi],Vector2(r.position.x+r.size.x/2-136+fi*70,r.position.y+196),Vector2(62,62))
  npc_talk_button("garron",r,show_blacksmith)
  var b=building_button("Migliora Estus: +1 carica",r,0,upgrade_estus); b.disabled=state.gold<300 or state.shards<10; building_back(r)
 func show_merchant():
@@ -1349,8 +1365,9 @@ func show_lodgings_classes(vs,land):
   lodgings_label("%d eroi · %s"%[ids.size(),lodgings_class_desc(role)],pos+Vector2(pad,66),Vector2(inner_w,58),19,HORIZONTAL_ALIGNMENT_LEFT,Color(.90,.90,.94))
   ensure_progression(); var names=[]
   for id in ids: names.append("%s Lv %d"%[HEROES[id].name,hero_level(id)])
-  var badge="Account Lv %d/70 · ★ Gialle %d · ★ Nere %d"%[account_level(),int(state.yellow_stars),int(state.black_stars)]
-  lodgings_label(badge,pos+Vector2(pad,124),Vector2(inner_w,34),19,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.82,.38))
+  var badge="Account Lv %d/70 · Gialle %d · Nere %d"%[account_level(),int(state.yellow_stars),int(state.black_stars)]
+  ui_icon("yellow_star",pos+Vector2(pad,118),Vector2(34,34)); ui_icon("black_star",pos+Vector2(pad+38,118),Vector2(34,34))
+  lodgings_label(badge,pos+Vector2(pad+78,124),Vector2(inner_w-78,34),19,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.82,.38))
   lodgings_label(" · ".join(names),pos+Vector2(pad,158),Vector2(inner_w,58),18,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
   # Ritagli degli eroi della classe lungo il fondo della scheda.
   var strip_h=minf(240.0,maxf(104.0,ch-250.0)); var strip_y=pos.y+ch-strip_h-14.0; var sw=inner_w/float(ids.size())
@@ -1423,7 +1440,8 @@ func show_lodgings_detail(rect,land):
  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero_base_maxhp(id)
  lodgings_label("%s    ATK %d%s"%[hp_text,int(round(hero_atk(id))),"    IN PARTY" if not member.is_empty() else ""],Vector2(x,rect.position.y+86),Vector2(w,30),20,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
  ensure_progression()
- lodgings_label("Lv %d/%d (account %d/70) · ★ Gialle %d · ★ Nere %d"%[pr.level,account_level(),account_level(),int(state.yellow_stars),int(state.black_stars)],Vector2(x,rect.position.y+116),Vector2(w,30),17,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
+ ui_icon("yellow_star",Vector2(x,rect.position.y+112),Vector2(32,32)); ui_icon("black_star",Vector2(x+36,rect.position.y+112),Vector2(32,32))
+ lodgings_label("Lv %d/%d (account %d/70) · Gialle %d · Nere %d"%[pr.level,account_level(),account_level(),int(state.yellow_stars),int(state.black_stars)],Vector2(x+72,rect.position.y+116),Vector2(w-72,30),17,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
  # Quattro blocchi separati e leggibili invece di un unico muro di testo.
  var blocks_y=rect.position.y+head_h+8; var blocks_h=rect.size.y-head_h-150
  var col_w=(rect.size.x-pad*2-24)/3.0; var row_h=(blocks_h-12)/2.0
@@ -1435,9 +1453,11 @@ func show_lodgings_detail(rect,land):
 func lodgings_talent_button(rect):
  var id=lodgings_selected; ensure_progression()
  var bw=(rect.size.x-48)/2.0
- var lvl_text="Livello +1 · 1 ★ Gialla (hai %d)"%int(state.yellow_stars) if hero_level(id)<account_level() else "Lv %d = limite account"%hero_level(id)
- var lvl=overlay_button(lvl_text,Vector2(rect.position.x+18,rect.position.y+rect.size.y-126),Vector2(bw,52),func(): level_up_hero(id),19); lvl.disabled=not can_level_hero(id)
- var b=overlay_button("Potenziamenti abilità %d/5 · ★ Nere %d"%[alfa_owned_count(id),int(state.black_stars)],Vector2(rect.position.x+30+bw,rect.position.y+rect.size.y-126),Vector2(bw,52),func(): talent_selected_branch=0; talent_selected_tier=mini(alfa_owned_count(id),4); show_talent_tree(),19)
+ var lvl_text="Livello +1 · 1 Gialla (hai %d)"%int(state.yellow_stars) if hero_level(id)<account_level() else "Lv %d = limite account"%hero_level(id)
+ var lvl=overlay_button(lvl_text,Vector2(rect.position.x+18,rect.position.y+rect.size.y-126),Vector2(bw,52),func(): level_up_hero(id),19); lvl.disabled=not can_level_hero(id); lvl.alignment=HORIZONTAL_ALIGNMENT_RIGHT
+ ui_icon("yellow_star",Vector2(rect.position.x+24,rect.position.y+rect.size.y-122),Vector2(44,44),Color.WHITE if can_level_hero(id) else Color(1,1,1,.4))
+ var b=overlay_button("Potenziamenti abilità %d/5 · Nere %d"%[alfa_owned_count(id),int(state.black_stars)],Vector2(rect.position.x+30+bw,rect.position.y+rect.size.y-126),Vector2(bw,52),func(): talent_selected_branch=0; talent_selected_tier=mini(alfa_owned_count(id),4); show_talent_tree(),19)
+ b.alignment=HORIZONTAL_ALIGNMENT_RIGHT; ui_icon("black_star",Vector2(rect.position.x+36+bw,rect.position.y+rect.size.y-122),Vector2(44,44))
  lodgings_label("1 Stella Gialla = +1 livello eroe (max livello account) · 1 Stella Nera = 1 potenziamento (account 10/20/30/40/50)",Vector2(rect.position.x+18,rect.position.y+rect.size.y-66),Vector2(rect.size.x-36,52),16,HORIZONTAL_ALIGNMENT_CENTER,Color(.84,.86,.92))
  return b
 func continent_hotspot(name,img_rect,norm,fn,locked=false):
@@ -1657,11 +1677,6 @@ func hero_combat_sprite(id,idx,pose="idle"):
 func enemy_combat_sprite(e):
  if e.get("palude",false): return "res://assets/enemies/palude_monster_%s.png"%e.get("pose","idle")
  return "res://assets/enemies/"+e.img
-func face_icon(face):
- if face=="Difendi": return "🛡️"
- if face=="Cura": return "✚"
- if face=="Salta": return "⏭️"
- return "🎲"
 func tris_info():
  var counts={}
  for hi in assigned.keys():
@@ -1736,20 +1751,27 @@ func show_combat():
  var inner_w=hud.size.x-32; var card_w=(inner_w-16)/3.0
  for i in party.size():
   var h=party[i]; var card=Label.new(); card.position=hud.position+Vector2(16+i*(card_w+8),12); card.size=Vector2(card_w,74 if land else 92); card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d · -12%%/round"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,(face_icon(dice[assigned[i]])+" "+dice[assigned[i]]) if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("Dante · Devil Trigger · +50%% danni · +30%% statistiche%s\nHP %d/%d · Dado: %s"%[(" · Immune %d turni"%dante_devil_immune) if dante_devil_immune>0 else "",max(h.hp,0),h.maxhp,(face_icon(dice[assigned[i]])+" "+dice[assigned[i]]) if assigned.has(i) else "—"]) if is_dante_devil(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].role,HEROES[h.id].name,max(h.hp,0),h.maxhp,(face_icon(dice[assigned[i]])+" "+dice[assigned[i]]) if assigned.has(i) else "—"])
+  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d · -12%%/round"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("Dante · Devil Trigger · +50%% danni · +30%% statistiche%s\nHP %d/%d · Dado: %s"%[(" · Immune %d turni"%dante_devil_immune) if dante_devil_immune>0 else "",max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_dante_devil(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].role,HEROES[h.id].name,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"])
   if h.id in ["julian","dante","nix","malenia"] and i!=swallowed_idx: card.text+="\n"+kit_text(h)
   card.add_theme_font_size_override("font_size",19); card.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.95))); overlay.add_child(card)
+  if assigned.has(i): ui_icon(face_icon_name(dice[assigned[i]]),card.position+Vector2(5,5),Vector2(38,38))
  if victory_active:
-  var vp=Label.new(); vp.position=hud.position+Vector2(24,98 if land else 116); vp.size=Vector2(hud.size.x-48,150 if land else 190); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.clip_text=true; vp.custom_minimum_size=Vector2(hud.size.x-48,0); vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",22); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp); vp.size=Vector2(hud.size.x-48,150 if land else 190); vp.set_deferred("size",vp.size)
+  var vicons=victory_icons if not victory_icons.is_empty() else ["yellow_star"]
+  var vix=vs.x/2-float(vicons.size())*30.0
+  for vi in vicons.size(): ui_icon(vicons[vi],Vector2(vix+vi*60,hud.position.y+(92 if land else 110)),Vector2(56,56))
+  var vp=Label.new(); vp.position=hud.position+Vector2(24,150 if land else 168); vp.size=Vector2(hud.size.x-48,98 if land else 138); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.clip_text=true; vp.custom_minimum_size=Vector2(hud.size.x-48,0); vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",22); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp); vp.size=Vector2(hud.size.x-48,98 if land else 138); vp.set_deferred("size",vp.size)
   overlay_button("Continua",Vector2(vs.x/2-170,hud.position.y+hud_h-82),Vector2(340,66),func(): victory_active=false; victory_continue.call(),30)
   play_pending_fx(); return
  overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(0,hud.position.y-62),Vector2(vs.x,28),17)
  var tris=tris_info()
- if tris[1]!="": overlay_label("✨ "+tris[1],Vector2(0,hud.position.y-36),Vector2(vs.x,30),22)
+ if tris[1]!="":
+  overlay_label(tris[1],Vector2(0,hud.position.y-36),Vector2(vs.x,30),22)
+  ui_icon("dice_trio",Vector2(vs.x/2-190,hud.position.y-44),Vector2(46,46))
  var dice_y=hud.position.y+(98 if land else 116)
  var dw=minf(118,(inner_w-50)/6.0); var total=dw*6+50; var dx=(vs.x-total)/2
  for i in dice.size():
-  var b=overlay_button(face_icon(dice[i])+" "+dice[i]+(" ✓" if assigned.values().has(i) else ""),Vector2(dx+i*(dw+10),dice_y),Vector2(dw,78),func(): selected_die=i; show_combat(),24)
+  var b=overlay_button("\n"+dice[i]+(" ✓" if assigned.values().has(i) else ""),Vector2(dx+i*(dw+10),dice_y),Vector2(dw,78),func(): selected_die=i; show_combat(),22)
+  ui_icon(face_icon_name(dice[i]),Vector2(dx+i*(dw+10)+dw/2-23,dice_y+2),Vector2(46,46),Color(1,1,1,.55) if assigned.values().has(i) else Color.WHITE)
   if dice[i]=="Cura": b.add_theme_color_override("font_color",Color(.35,1,.45))
   elif dice[i]=="Difendi": b.add_theme_color_override("font_color",Color(.65,.85,1))
   if i==selected_die: b.add_theme_stylebox_override("normal",gold_panel(Color(.42,.28,.07,.98)))
@@ -1764,7 +1786,8 @@ func show_combat():
   else:
    var rb=overlay_button("Ritira %d/%d"%[combat_loaded_used,reroll_limit()],Vector2(vs.x/2-58,cy),Vector2(180,64),reroll_selected_die,22); rb.disabled=combat_loaded_used>=reroll_limit() or selected_die<0
  else: overlay_button("Conferma round",Vector2(vs.x/2-230,cy),Vector2(340,64),resolve_round,27)
- overlay_button("Estus %d"%state.estus,Vector2(vs.x/2+134,cy),Vector2(150,64),func(): use_heal_combat("estus"),24)
+ var eb=overlay_button("Estus %d"%state.estus,Vector2(vs.x/2+134,cy),Vector2(150,64),func(): use_heal_combat("estus"),24); eb.alignment=HORIZONTAL_ALIGNMENT_RIGHT
+ ui_icon("heal",Vector2(vs.x/2+140,cy+7),Vector2(50,50))
  play_pending_fx()
  if log_lines.size()>0: overlay_label(" · ".join(log_lines.slice(-2)),Vector2(32,cy+66),Vector2(vs.x-64,34),17)
 
@@ -2059,13 +2082,14 @@ func combat_won():
  var black_gain=2 if is_boss_combat() else 1 if (combat_is_miniboss and not is_elite) or (combat_context=="cave" and cave_room==7) else 0 # Gargouille Custode = miniboss
  state.yellow_stars=int(state.yellow_stars)+defeated; state.black_stars=int(state.black_stars)+black_gain
  var xp_msgs=gain_account_xp(xp_gain,"combattimento"+(" ripetuto, XP dimezzata" if repeat else ""))
+ victory_icons=["yellow_star"]+(["black_star"] if black_gain>0 else [])
  victory_loot=xp_msgs+["+%d Stelle Gialle (1 per nemico sconfitto, totale %d)"%[defeated,int(state.yellow_stars)]]+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),pact_text(),relic_text()]
  if has_relic("amphora") and randf()<.20:
   var extra=add_loot(30,2,true,is_boss_combat(),is_elite); victory_loot.append("Anfora: ricompensa extra +%d oro · +%d Schegge"%extra)
  # Resta sulla scena del fight: nemici a 0 HP, eroi e musica del combattimento invariati.
  if combat_context=="cave":
   state["cave_room%d_cleared"%cave_room]=true
-  if cave_room==7: state.hammer_found=true; state.teddy_found=true; victory_loot.append("Martello di Garron"); victory_loot.append("Orsetto di pezza")
+  if cave_room==7: state.hammer_found=true; state.teddy_found=true; victory_loot.append("Martello di Garron"); victory_loot.append("Orsetto di pezza"); victory_icons.append("hammer"); victory_icons.append("teddy_bear")
   save_game(); victory_continue=func(): show_cave()
  elif combat_context=="palude":
   if swallowed_idx>=0: victory_loot.append("%s liberato dallo stomaco"%HEROES[party[swallowed_idx].id].name); swallowed_idx=-1; swallowed_until_round=-1
@@ -2321,6 +2345,9 @@ func show_village():
   var id=bld.id
   city_hotspot(bld.name,rect,bld.rect,func(): village_building=id; show_village_interior())
  overlay_button("← Indietro alla mappa",Vector2((vs.x-360)/2,vs.y-78),Vector2(360,62),show_continent_map,23)
+ var qx=vs.x-84
+ if state.get("hammer_found",false) and not state.get("garron_in_veyrath",false): ui_icon("hammer",Vector2(qx,92),Vector2(68,68)); qx-=76
+ if state.get("teddy_found",false) and not state.get("teddy_returned",false): ui_icon("teddy_bear",Vector2(qx,92),Vector2(68,68))
  if not state.get("garron_met",false): show_garron_welcome()
 func show_village_interior():
  screen="village_interior"
@@ -2337,6 +2364,8 @@ func show_village_interior():
  if bld.id=="casa": desc="La famiglia povera vive qui. La madre ha perso il marito, ucciso dai cavalieri del Papa; il bambino è muto."
  if bld.id=="fabbro": desc="Garron Ironhand è qui. Senza il suo martello, perso alla fine della Caverna, non può aiutarvi." if not state.get("garron_in_veyrath",false) else "Garron si è spostato a Veyrath: lo trovi al Fabbro."
  overlay_label(desc,Vector2(px+34,py+66),Vector2(pw-68,64),22)
+ if bld.id=="fabbro" and state.get("hammer_found",false) and not state.get("garron_in_veyrath",false): ui_icon("hammer",Vector2(px+pw-92,py+12),Vector2(76,76))
+ if bld.id=="casa" and state.get("teddy_found",false) and not state.get("teddy_returned",false): ui_icon("teddy_bear",Vector2(px+pw-92,py+12),Vector2(76,76))
  if bld.id=="casa":
   var ft=TextureRect.new(); ft.texture=load("res://assets/npc/poor_family.png"); ft.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; ft.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; ft.position=Vector2(px+24,py-390); ft.size=Vector2(260,390); ft.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(ft)
   overlay_button("Parla con la famiglia",Vector2(px+(pw-440)/2,py+ph-164),Vector2(440,64),show_family_talk,24)
