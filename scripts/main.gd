@@ -453,12 +453,28 @@ var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_s
 var estus_users={}; var estus_pick_user=false; var estus_pick_target=-1; var dice_panel_open=false; var boss_heals_used=0
 # Kit reali DPS (Firma veri): stato combattimento
 var dante_style=0; var dante_finale_used=false; var malenia_parry_count=0; var malenia_next_bonus=0.0; var malenia_both100=false; var malenia_guardia=false; var malenia_ultima_used=false; var malenia_ultima_rounds=0; var malenia_ultima_trigger_round=-1; var malenia_guaranteed_dead=false; var servo_growth_used_fight=false
+func apply_ui_theme():
+ # Tema globale DICES: nero/blu notte + oro, coerente su ogni schermata.
+ var th=Theme.new(); th.default_font_size=24
+ var btn_n=panel_style(Color(.055,.055,.10,.94)); btn_n.border_color=Color(.55,.42,.20,.95); btn_n.set_border_width_all(2)
+ var btn_h=panel_style(Color(.22,.16,.07,.98)); btn_h.border_color=Color(.95,.72,.30,1); btn_h.set_border_width_all(3)
+ var btn_p=panel_style(Color(.38,.26,.08,.99)); btn_p.border_color=Color(1,.85,.40,1); btn_p.set_border_width_all(3); btn_p.shadow_offset=Vector2(0,1)
+ var btn_d=panel_style(Color(.05,.05,.07,.60)); btn_d.border_color=Color(.30,.30,.36,.70); btn_d.set_border_width_all(1)
+ th.set_stylebox("normal","Button",btn_n); th.set_stylebox("hover","Button",btn_h); th.set_stylebox("focus","Button",btn_h); th.set_stylebox("pressed","Button",btn_p); th.set_stylebox("disabled","Button",btn_d)
+ th.set_color("font_color","Button",Color(.97,.94,.88)); th.set_color("font_hover_color","Button",Color(1,.90,.60)); th.set_color("font_pressed_color","Button",Color(1,.85,.45)); th.set_color("font_disabled_color","Button",Color(.55,.56,.62)); th.set_color("font_outline_color","Button",Color(0,0,0,.85)); th.set_constant("outline_size","Button",4)
+ th.set_color("font_color","Label",Color(.95,.93,.89)); th.set_color("font_shadow_color","Label",Color.BLACK); th.set_constant("shadow_offset_x","Label",2); th.set_constant("shadow_offset_y","Label",2); th.set_color("font_outline_color","Label",Color(0,0,0,.65)); th.set_constant("outline_size","Label",3)
+ th.set_stylebox("panel","Panel",gold_panel(Color(.03,.03,.06,.94)))
+ var sb=panel_style(Color(.16,.12,.05,.95)); sb.border_color=Color(.78,.58,.22,.95); sb.set_border_width_all(1); sb.set_corner_radius_all(8)
+ var sb_bg=panel_style(Color(.02,.02,.04,.70)); sb_bg.set_corner_radius_all(8); sb_bg.shadow_size=0
+ th.set_stylebox("grabber","VScrollBar",sb); th.set_stylebox("grabber_highlight","VScrollBar",btn_h); th.set_stylebox("grabber_pressed","VScrollBar",btn_p); th.set_stylebox("scroll","VScrollBar",sb_bg)
+ th.set_stylebox("grabber","HScrollBar",sb); th.set_stylebox("grabber_highlight","HScrollBar",btn_h); th.set_stylebox("grabber_pressed","HScrollBar",btn_p); th.set_stylebox("scroll","HScrollBar",sb_bg)
+ theme=th
 func _ready():
- randomize(); bg=TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(bg)
+ apply_ui_theme(); randomize(); bg=TextureRect.new(); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; add_child(bg)
  shade=ColorRect.new(); shade.color=Color(0,0,0,.45); shade.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shade)
  margin=MarginContainer.new(); margin.set_anchors_preset(Control.PRESET_FULL_RECT); margin.add_theme_constant_override("margin_left",24); margin.add_theme_constant_override("margin_right",24); margin.add_theme_constant_override("margin_top",24); margin.add_theme_constant_override("margin_bottom",24); add_child(margin)
  var root=VBoxContainer.new(); root.add_theme_constant_override("separation",14); margin.add_child(root)
- title=Label.new(); title.add_theme_font_size_override("font_size",42); title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; root.add_child(title)
+ title=Label.new(); title.add_theme_font_size_override("font_size",42); title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; title.add_theme_color_override("font_color",Color(1,.86,.52)); title.add_theme_color_override("font_outline_color",Color(0,0,0,.9)); title.add_theme_constant_override("outline_size",8); root.add_child(title)
  var scroll=ScrollContainer.new(); scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; root.add_child(scroll)
  content=VBoxContainer.new(); content.size_flags_horizontal=Control.SIZE_EXPAND_FILL; content.add_theme_constant_override("separation",12); scroll.add_child(content)
  overlay=Control.new(); overlay.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(overlay)
@@ -511,9 +527,9 @@ func begin_overlay(img,shade_alpha):
 func overlay_label(text,pos,size,font=28,align=HORIZONTAL_ALIGNMENT_CENTER):
  # Ordine importante: autowrap/font PRIMA di size, altrimenti la Label si
  # allarga alla larghezza del testo non wrappato e esce dal pannello (portrait).
- var l=Label.new(); l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.clip_text=true; l.horizontal_alignment=align; l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size",font); l.add_theme_color_override("font_shadow_color",Color.BLACK); l.add_theme_constant_override("shadow_offset_x",2); l.add_theme_constant_override("shadow_offset_y",2); l.text=text; l.custom_minimum_size=Vector2(size.x,0); overlay.add_child(l); l.position=pos; l.size=size; l.set_deferred("size",size); return l
+ var l=Label.new(); l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.clip_text=true; l.horizontal_alignment=align; l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size",font); l.add_theme_color_override("font_color",Color(.96,.94,.90)); l.add_theme_color_override("font_shadow_color",Color.BLACK); l.add_theme_constant_override("shadow_offset_x",2); l.add_theme_constant_override("shadow_offset_y",2); l.add_theme_color_override("font_outline_color",Color(0,0,0,.70)); l.add_theme_constant_override("outline_size",3); l.text=text; l.custom_minimum_size=Vector2(size.x,0); overlay.add_child(l); l.position=pos; l.size=size; l.set_deferred("size",size); return l
 func overlay_button(text,pos,size,fn,font=27):
- var b=Button.new(); b.text=text; b.position=pos; b.size=size; b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; b.clip_text=true; b.add_theme_font_size_override("font_size",font); b.add_theme_color_override("font_color",Color(.96,.94,.90)); b.add_theme_color_override("font_hover_color",Color(1,.90,.62)); b.add_theme_color_override("font_pressed_color",Color(1,.85,.45)); b.add_theme_color_override("font_disabled_color",Color(.55,.55,.60)); var normal=panel_style(Color(.055,.055,.095,.92)); normal.border_color=Color(.45,.36,.18,.85); normal.set_border_width_all(1); b.add_theme_stylebox_override("normal",normal); var hover=panel_style(Color(.20,.15,.07,.97)); hover.border_color=Color(.85,.65,.28,1); hover.set_border_width_all(2); b.add_theme_stylebox_override("hover",hover); b.add_theme_stylebox_override("focus",hover); b.add_theme_stylebox_override("pressed",panel_style(Color(.34,.23,.07,.98))); b.add_theme_stylebox_override("disabled",panel_style(Color(.05,.05,.05,.55))); b.pressed.connect(fn); overlay.add_child(b); return b
+ var b=Button.new(); b.text=text; b.position=pos; b.size=size; b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; b.clip_text=true; b.add_theme_font_size_override("font_size",font); b.add_theme_color_override("font_color",Color(.97,.94,.88)); b.add_theme_color_override("font_hover_color",Color(1,.90,.60)); b.add_theme_color_override("font_pressed_color",Color(1,.85,.45)); b.add_theme_color_override("font_disabled_color",Color(.55,.56,.62)); b.add_theme_color_override("font_outline_color",Color(0,0,0,.85)); b.add_theme_constant_override("outline_size",4); var normal=panel_style(Color(.055,.055,.10,.94)); normal.border_color=Color(.55,.42,.20,.95); normal.set_border_width_all(2); b.add_theme_stylebox_override("normal",normal); var hover=panel_style(Color(.22,.16,.07,.98)); hover.border_color=Color(.95,.72,.30,1); hover.set_border_width_all(3); b.add_theme_stylebox_override("hover",hover); b.add_theme_stylebox_override("focus",hover); var pressed=panel_style(Color(.38,.26,.08,.99)); pressed.border_color=Color(1,.85,.40,1); pressed.set_border_width_all(3); pressed.shadow_offset=Vector2(0,1); b.add_theme_stylebox_override("pressed",pressed); var dis=panel_style(Color(.05,.05,.07,.60)); dis.border_color=Color(.30,.30,.36,.70); dis.set_border_width_all(1); b.add_theme_stylebox_override("disabled",dis); b.pressed.connect(fn); overlay.add_child(b); return b
 func ui_icon(name,pos,size,modulate=Color.WHITE):
  var path="res://assets/icons/%s.png"%name
  if not ResourceLoader.exists(path): return null
@@ -538,9 +554,9 @@ func _process(_delta):
   elif status!=ResourceLoader.THREAD_LOAD_IN_PROGRESS:
    bg_pending.erase(path)
 func label(text,size=24):
- var l=Label.new(); l.text=text; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.add_theme_font_size_override("font_size",size); content.add_child(l); return l
+ var l=Label.new(); l.text=text; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.add_theme_font_size_override("font_size",size); l.add_theme_color_override("font_color",Color(.95,.93,.89)); content.add_child(l); return l
 func button(text,fn):
- var b=Button.new(); b.text=text; b.custom_minimum_size.y=64; b.add_theme_font_size_override("font_size",26); b.pressed.connect(fn); content.add_child(b); return b
+ var b=Button.new(); b.text=text; b.custom_minimum_size.y=68; b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; b.clip_text=true; b.add_theme_font_size_override("font_size",26); b.pressed.connect(fn); content.add_child(b); return b
 func unlock_audio():
  AudioServer.set_bus_mute(0,false); AudioServer.set_bus_volume_db(0,0)
  if audio_unlocked and music.playing: return
@@ -1373,6 +1389,7 @@ func show_menu():
  var subtitle=overlay_label("A serious world.. full of unserious people..",Vector2(16,48+lh),Vector2(vs.x-32,44),25)
  subtitle.add_theme_color_override("font_color",Color(1,.86,.55))
  var bw=minf(420,vs.x*.72); var bx=(vs.x-bw)/2; var by=104+lh
+ var menu_frame=Panel.new(); menu_frame.position=Vector2(bx-28,by-26); menu_frame.size=Vector2(bw+56,minf(548,maxf(120,vs.y-by+14))); menu_frame.mouse_filter=Control.MOUSE_FILTER_IGNORE; menu_frame.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.05,.72))); overlay.add_child(menu_frame)
  overlay_button("Nuova partita",Vector2(bx,by),Vector2(bw,86),new_game,32)
  var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
  overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
@@ -1426,7 +1443,7 @@ func city_hotspot(name,img_rect,norm,fn):
  var b=Button.new(); b.text=name; b.position=img_rect.position+Vector2(norm.position.x*img_rect.size.x,norm.position.y*img_rect.size.y); b.size=Vector2(norm.size.x*img_rect.size.x,norm.size.y*img_rect.size.y)
  b.alignment=HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_font_size_override("font_size",19)
  b.add_theme_color_override("font_color",Color(1,.92,.72)); b.add_theme_color_override("font_hover_color",Color.WHITE)
- b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.18))); b.add_theme_stylebox_override("hover",panel_style(Color(1,.75,.25,.28))); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.75,.25,.45))); b.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.35)))
+ var hn=panel_style(Color(0,0,0,.34)); hn.border_color=Color(.78,.58,.22,.55); hn.set_border_width_all(1); b.add_theme_stylebox_override("normal",hn); var hh=panel_style(Color(1,.75,.25,.30)); hh.border_color=Color(1,.85,.40,.95); hh.set_border_width_all(2); b.add_theme_stylebox_override("hover",hh); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.75,.25,.45))); b.add_theme_stylebox_override("focus",hh); b.add_theme_color_override("font_outline_color",Color(0,0,0,.9)); b.add_theme_constant_override("outline_size",5)
  b.tooltip_text=name; b.pressed.connect(fn); overlay.add_child(b); return b
 func show_town():
  if state.get("expedition",false) and party.size()==3 and expedition_state().get("pact","")=="": show_pacts(); return
@@ -2769,9 +2786,9 @@ func show_combat_dice_panel():
  overlay_button("Chiudi",Vector2(px+pw/2-150,py+ph-72),Vector2(300,58),func(): dice_panel_open=false; show_combat(),25)
 
 func panel_style(c):
- var s=StyleBoxFlat.new(); s.bg_color=c; s.set_corner_radius_all(12); s.anti_aliasing=true; s.shadow_color=Color(0,0,0,.55); s.shadow_size=6; s.shadow_offset=Vector2(0,3); s.content_margin_left=8; s.content_margin_right=8; s.content_margin_top=6; s.content_margin_bottom=6; return s
+ var s=StyleBoxFlat.new(); s.bg_color=c; s.set_corner_radius_all(14); s.corner_detail=8; s.anti_aliasing=true; s.shadow_color=Color(0,0,0,.65); s.shadow_size=9; s.shadow_offset=Vector2(0,4); s.content_margin_left=12; s.content_margin_right=12; s.content_margin_top=8; s.content_margin_bottom=8; return s
 func gold_panel(c):
- var st=panel_style(c); st.border_color=Color(.78,.58,.22,.95); st.set_border_width_all(2); st.set_corner_radius_all(14); return st
+ var st=panel_style(c); st.border_color=Color(.82,.62,.25,.98); st.set_border_width_all(2); st.set_corner_radius_all(16); st.shadow_color=Color(0,0,0,.75); st.shadow_size=12; return st
 func add_arsene_unit(parent,hero_pos,hero_size):
  # Arsené, il servo di Julian: sta davanti a lui, verso i nemici (sinistra).
  var usize=Vector2(hero_size.x*1.02,hero_size.y*.96)
@@ -2788,7 +2805,7 @@ func add_arsene_unit(parent,hero_pos,hero_size):
  var bt=create_tween(); bt.bind_node(t); bt.set_loops()
  bt.tween_property(t,"scale",Vector2(1.008,1.026),1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  bt.tween_property(t,"scale",Vector2.ONE,1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
- var plate=Label.new(); var pw=maxf(usize.x*.84,140); plate.position=Vector2(pos.x+usize.x/2-pw/2,pos.y+usize.y-58); plate.size=Vector2(pw,58); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="Arsené\n%d%% statistiche"%int(round(servo_pct()*100)); plate.add_theme_font_size_override("font_size",16); plate.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.72))); parent.add_child(plate)
+ var plate=Label.new(); var pw=maxf(usize.x*.84,140); plate.position=Vector2(pos.x+usize.x/2-pw/2,pos.y+usize.y-58); plate.size=Vector2(pw,58); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="Arsené\n%d%% statistiche"%int(round(servo_pct()*100)); plate.add_theme_font_size_override("font_size",16); plate.add_theme_color_override("font_color",Color(.97,.94,.88)); var aps=gold_panel(Color(0,0,0,.72)); aps.set_corner_radius_all(10); plate.add_theme_stylebox_override("normal",aps); parent.add_child(plate)
 func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key=""):
  var shadow=Polygon2D.new(); var pts=PackedVector2Array()
  for i in 24:
@@ -2808,9 +2825,9 @@ func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key=""):
   bt.tween_property(t,"scale",Vector2(1.008,1.026),bd).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
   bt.tween_property(t,"scale",Vector2.ONE,bd).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  var bar_w=unit_size.x*.72; var bar_x=pos.x+unit_size.x/2-bar_w/2; var bar_y=pos.y+unit_size.y-68
- var bar_bg=ColorRect.new(); bar_bg.position=Vector2(bar_x,bar_y); bar_bg.size=Vector2(bar_w,10); bar_bg.color=Color(.08,.02,.02,.92); parent.add_child(bar_bg)
- var bar_fill=ColorRect.new(); bar_fill.position=Vector2(bar_x+1,bar_y+1); bar_fill.size=Vector2(maxf(0,(bar_w-2)*clampf(float(hp)/maxf(1.0,float(maxhp)),0,1)),8); bar_fill.color=Color(.92,.12,.12,1); parent.add_child(bar_fill)
- var plate=Label.new(); var pw=maxf(unit_size.x*.84,150); plate.position=Vector2(pos.x+unit_size.x/2-pw/2,pos.y+unit_size.y-58); plate.size=Vector2(pw,50); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; plate.clip_text=true; plate.custom_minimum_size=Vector2(pw,0); plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="%s\n%d/%d"%[unit_name,max(hp,0),maxhp]; plate.add_theme_font_size_override("font_size",15); plate.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.62))); parent.add_child(plate); plate.size=Vector2(pw,50); plate.set_deferred("size",plate.size)
+ var bar_bg=Panel.new(); bar_bg.position=Vector2(bar_x,bar_y); bar_bg.size=Vector2(bar_w,12); var bbs=panel_style(Color(.08,.02,.02,.94)); bbs.set_corner_radius_all(6); bbs.border_color=Color(.55,.42,.20,.90); bbs.set_border_width_all(1); bbs.shadow_size=3; bar_bg.add_theme_stylebox_override("panel",bbs); parent.add_child(bar_bg)
+ var bar_fill=Panel.new(); bar_fill.position=Vector2(bar_x+1,bar_y+1); bar_fill.size=Vector2(maxf(0,(bar_w-2)*clampf(float(hp)/maxf(1.0,float(maxhp)),0,1)),10); var bfs=panel_style(Color(.92,.14,.14,1)); bfs.set_corner_radius_all(5); bfs.shadow_size=0; bar_fill.add_theme_stylebox_override("panel",bfs); parent.add_child(bar_fill)
+ var plate=Label.new(); var pw=maxf(unit_size.x*.84,150); plate.position=Vector2(pos.x+unit_size.x/2-pw/2,pos.y+unit_size.y-58); plate.size=Vector2(pw,50); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; plate.clip_text=true; plate.custom_minimum_size=Vector2(pw,0); plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="%s\n%d/%d"%[unit_name,max(hp,0),maxhp]; plate.add_theme_font_size_override("font_size",15); plate.add_theme_color_override("font_color",Color(.97,.94,.88)); var pls=gold_panel(Color(0,0,0,.68)); pls.set_corner_radius_all(10); plate.add_theme_stylebox_override("normal",pls); parent.add_child(plate); plate.size=Vector2(pw,50); plate.set_deferred("size",plate.size)
 func add_sprite(parent,img,text):
  var v=VBoxContainer.new(); v.size_flags_horizontal=Control.SIZE_EXPAND_FILL; parent.add_child(v); var t=TextureRect.new(); t.custom_minimum_size=Vector2(180,230); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  if ResourceLoader.exists(img): t.texture=load(img)
