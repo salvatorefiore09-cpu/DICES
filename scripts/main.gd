@@ -1440,14 +1440,20 @@ func city_stage():
  return clampi(v,1,7)
 func city_bg(): return "res://assets/backgrounds/veyrath_stage%d.jpg"%city_stage()
 func city_hotspot(name,img_rect,norm,fn):
- var b=Button.new(); b.text=name; b.position=img_rect.position+Vector2(norm.position.x*img_rect.size.x,norm.position.y*img_rect.size.y); b.size=Vector2(norm.size.x*img_rect.size.x,norm.size.y*img_rect.size.y)
- b.alignment=HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_font_size_override("font_size",19)
- b.add_theme_color_override("font_color",Color(1,.92,.72)); b.add_theme_color_override("font_hover_color",Color.WHITE)
- var hn=panel_style(Color(0,0,0,.34)); hn.border_color=Color(.78,.58,.22,.55); hn.set_border_width_all(1); b.add_theme_stylebox_override("normal",hn); var hh=panel_style(Color(1,.75,.25,.30)); hh.border_color=Color(1,.85,.40,.95); hh.set_border_width_all(2); b.add_theme_stylebox_override("hover",hh); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.75,.25,.45))); b.add_theme_stylebox_override("focus",hh); b.add_theme_color_override("font_outline_color",Color(0,0,0,.9)); b.add_theme_constant_override("outline_size",5)
- b.tooltip_text=name; b.pressed.connect(fn); overlay.add_child(b); return b
+ # Area cliccabile grande quanto l'edificio, ma INVISIBILE: si vede solo una
+ # piccola etichetta sul palazzo, niente scatoloni scuri sopra la città.
+ var rect=Rect2(img_rect.position+Vector2(norm.position.x*img_rect.size.x,norm.position.y*img_rect.size.y),Vector2(norm.size.x*img_rect.size.x,norm.size.y*img_rect.size.y))
+ var b=Button.new(); b.text=""; b.position=rect.position; b.size=rect.size
+ var hn=panel_style(Color(0,0,0,0)); hn.shadow_size=0; hn.set_border_width_all(0); b.add_theme_stylebox_override("normal",hn)
+ var hh=panel_style(Color(1,.75,.25,.16)); hh.shadow_size=0; hh.border_color=Color(1,.85,.40,.80); hh.set_border_width_all(2); b.add_theme_stylebox_override("hover",hh); b.add_theme_stylebox_override("focus",hh)
+ var hp=panel_style(Color(1,.75,.25,.30)); hp.shadow_size=0; hp.border_color=Color(1,.85,.40,.95); hp.set_border_width_all(2); b.add_theme_stylebox_override("pressed",hp)
+ b.tooltip_text=name; b.pressed.connect(fn); overlay.add_child(b)
+ var pw=clampf(name.length()*11.0+30,96,158); var pill=Label.new(); pill.text=name; pill.position=Vector2(rect.position.x+rect.size.x/2-pw/2,rect.position.y+rect.size.y/2-19); pill.size=Vector2(pw,38); pill.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; pill.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; pill.clip_text=true; pill.mouse_filter=Control.MOUSE_FILTER_IGNORE; pill.add_theme_font_size_override("font_size",18); pill.add_theme_color_override("font_color",Color(1,.92,.72)); pill.add_theme_color_override("font_outline_color",Color(0,0,0,.9)); pill.add_theme_constant_override("outline_size",4)
+ var ps=panel_style(Color(0,0,0,.72)); ps.set_corner_radius_all(19); ps.shadow_size=4; ps.border_color=Color(.78,.58,.22,.85); ps.set_border_width_all(1); pill.add_theme_stylebox_override("normal",ps); overlay.add_child(pill)
+ return b
 func show_town():
  if state.get("expedition",false) and party.size()==3 and expedition_state().get("pact","")=="": show_pacts(); return
- screen=""; begin_overlay(city_bg(),.72); play_music("veyrath"); ensure_estus()
+ screen=""; begin_overlay("",1.0); play_music("veyrath"); ensure_estus() # sfondo nero: la città è solo la banda centrale, niente doppia immagine scura sopra/sotto
  if state.get("estus_unlocked",false): state.estus=state.estus_max
  preload_bgs(["res://assets/backgrounds/blacksmith_interior.jpg","res://assets/backgrounds/alloggi_interior.jpg","res://assets/backgrounds/guild_hall_interior.jpg","res://assets/backgrounds/storage_interior.jpg","res://assets/backgrounds/merchant_interior.jpg","res://assets/backgrounds/portal_continents.jpg","res://assets/backgrounds/draft_portal.jpg","res://assets/backgrounds/river_of_life.jpg","res://assets/backgrounds/river_of_life_combat.jpg","res://assets/backgrounds/cave_combat_topdown.jpg","res://assets/backgrounds/castle_combat_topdown.jpg","res://assets/backgrounds/palude_combat_topdown.jpg","res://assets/backgrounds/bridge_combat_topdown.jpg","res://assets/backgrounds/lordran_macro3.jpg"])
  var vs=get_viewport_rect().size
@@ -3093,7 +3099,7 @@ func palude_enemy_turn(e):
   queue_fx("hero_%d"%swallowed_idx,"INGHIOTTITO!",Color(2,.6,.25),"devour","enemy_0",true); log_lines.append("DIVORAMENTO! %s viene inghiottito per 2 round (-12%% HP max/round, minimo 1 HP)"%HEROES[party[swallowed_idx].id].name); return
  var cycle=(combat_round-1)%3 if combat_round<3 else (combat_round-5)%3
  var atk_name=["Morso Devastante","Colpo di Zampa","Carica Brutale"][cycle]
- var dmg=int([26,23,31][cycle]*lightning_factor*enemy_damage_factor(e))
+ var dmg=int([34,30,40][cycle]*lightning_factor*enemy_damage_factor(e))
  var living=[]
  for i in party.size(): if party[i].hp>0 and i!=swallowed_idx: living.append(i)
  if living.is_empty():
@@ -3435,7 +3441,7 @@ const POIS=[
  {"id":"villaggio","dy":34,"name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
  {"id":"caverna","dy":34,"name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura. Consigliato Account Lv 1-3."},
  {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, mercante, stanza maledetta, elite e Cavaliere Campanaro in cima. Consigliato Account Lv 3-4, boss al Lv 4."},
- {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Un potente mostro infesta la palude. Boss consigliato Account Lv 3."}]
+ {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Il Divoratore della Palude · HP 380 · attacchi 34/30/40 · Corazza -35% danni fisici · si cura 3 volte (+10% HP max a 75/50/25% HP). 🔒 Richiede Account Lv 3: prima fai Caverna e quest del Villaggio."}]
 func show_continent_map():
  if state.get("palude_cleared",false) and not state.get("teddy_found",false) and not state.get("teddy_returned",false): state.palude_cleared=false # save buggato v72: Palude segnata liberata senza averla combattuta (niente orsetto)
  screen="map"; begin_overlay("",0); play_music("lordran")
@@ -3470,8 +3476,8 @@ func show_continent_map():
  elif sel.id=="villaggio": overlay_button("Entra nel Villaggio",Vector2(bx,vs.y-72),Vector2(bw,58),show_village,21)
  elif sel.id=="caverna": overlay_button("Entra nella Caverna",Vector2(bx,vs.y-72),Vector2(bw,58),func(): cave_room=1; cave_continue_note=false; show_cave(),21)
  elif sel.id=="palude":
-  var pb=overlay_button("Palude liberata ✓" if state.get("palude_cleared",false) else "Entra nella Palude",Vector2(bx,vs.y-72),Vector2(bw,58),func(): palude_confirm=true; show_continent_map(),21)
-  pb.disabled=state.get("palude_cleared",false)
+  var pb=overlay_button("Palude liberata ✓" if state.get("palude_cleared",false) else "Entra nella Palude" if account_level()>=3 else "🔒 Palude · Account Lv 3 (sei Lv %d)"%account_level(),Vector2(bx,vs.y-72),Vector2(bw,58),func(): palude_confirm=true; show_continent_map(),21)
+  pb.disabled=state.get("palude_cleared",false) or account_level()<3
  elif sel.id=="castello": overlay_button("Castello liberato ✓ — rientra" if state.get("castello_cleared",false) else "Entra nel Castello",Vector2(bx,vs.y-72),Vector2(bw,58),enter_castle,21)
  overlay_button("Portale / Veyrath",Vector2(bx+bw+12,vs.y-72),Vector2(bw,58),func(): selected_poi="portale"; portal_confirm=true; show_continent_map(),21)
  if portal_confirm:
@@ -3838,10 +3844,11 @@ func show_village_interior():
  elif bld.id=="casa" and state.get("teddy_asked",false) and not state.get("teddy_returned",false) and village_prompt_suppress!="casa": show_family_talk()
  elif bld.id=="fabbro" and state.get("garron_met",false) and not state.get("garron_in_veyrath",false): show_garron_talk()
 func start_palude_combat():
+ if account_level()<3: palude_confirm=false; show_continent_map(); return # gate: Divoratore = boss Account Lv 3, niente farm da Lv 1
  palude_confirm=false; combat_round=1; victory_active=false; victory_loot=[]; combat_context="palude"; boss_index=-1; combat_is_miniboss=true; reset_devil()
  palude_music="palude_boss"; play_music(palude_music)
- enemies=[{"name":"Il Divoratore della Palude","hp":300,"maxhp":300,"atk":26,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"attack","flip":true}]
- log_lines=["Il Divoratore della Palude · HP 300 · Corazza Naturale -35% danni fisici · consigliato Account Lv 3","Turno 1: Morso Devastante 26"]
+ enemies=[{"name":"Il Divoratore della Palude","hp":380,"maxhp":380,"atk":34,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"attack","flip":true}]
+ log_lines=["Il Divoratore della Palude · HP 380 · Corazza Naturale -35% danni fisici · Account Lv 3","Turno 1: Morso Devastante 34"]
  start_combat_relics(); roll_dice(); show_combat()
 func confirm_return_veyrath():
  portal_confirm=false; var got=extract_loot(); save_game(); show_town()
