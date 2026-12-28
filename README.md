@@ -1,5 +1,7 @@
 # DICES — Godot 4.8
 
+*A serious world.. full of unserious people..*
+
 Apri Godot 4.8 → Importa → seleziona `project.godot` → F5.
 
 Incluso: menu, Veyrath, Portale, draft Tank/DPS/Supporto (3 scelte/ruolo), Lordran 50 piani, checkpoint 1/18/35, boss 17/34/50, mercanti, tesori, aree ristorative, combattimento a dadi 8 facce, assegnazione dado/eroe, Cura/Difendi, Supporto rianima max 3/fight, Tank Difendi assorbe danno attenuato 25%, Nix singolo con Fuoco/Veleno/Fulmine, stati, Estus/Pozione 25%/Grande 50%, sconfitta 25% oro e 10% Schegge minimo 1, salvataggio `user://dices_save.json`, sprite eroi/nemici/boss, OST Veyrath/Lordran/fight alternate/boss.

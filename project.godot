@@ -3,6 +3,7 @@ config_version=5
 
 [application]
 config/name="DICES"
+config/description="A serious world.. full of unserious people.."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
