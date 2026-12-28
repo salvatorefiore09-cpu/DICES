@@ -258,43 +258,52 @@ func roll_unique_die_drop():
  state.dice_collection.append(chosen); state.dice_drop_pity[key]=0; last_die_drop_id=chosen
  return "DADO UNICO OTTENUTO: %s (%s) — %s Equipaggialo dal Fabbro → Dadi."%[UNIQUE_DICE[chosen].name,die_rarity_label(chosen),UNIQUE_DICE[chosen].effect]
 func show_dice_screen():
- screen="dice"; ensure_dice(); begin_overlay("res://assets/backgrounds/blacksmith_interior.jpg",.80); play_music("veyrath")
+ # Menu dadi sistemato: 1) equipaggiati, 2) evoluzione Avorio, 3) collezione
+ # ordinata per rarita' con carte leggibili e pulsante chiaro.
+ screen="dice"; ensure_dice(); begin_overlay("res://assets/backgrounds/blacksmith_interior.jpg",.82); play_music("veyrath")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("DADI · Collezione ed equipaggiamento (6)",Vector2(0,8),Vector2(vs.x,50),34 if land else 30)
- overlay_label("Equipaggiati: "+equipped_dice_text(),Vector2(20,58),Vector2(vs.x-40,58),18)
+ overlay_label("DADI",Vector2(0,6),Vector2(vs.x,50),36)
+ # 1) Equipaggiati: 6 slot
+ var slot_w=minf(118,(vs.x-70)/6.0); var slots_x=(vs.x-(slot_w*6+50))/2
+ overlay_label("Equipaggiati (6): tocca una carta sotto per cambiare",Vector2(20,56),Vector2(vs.x-40,32),19)
+ var slot_h=72.0 if land else 92.0
+ for i in 6:
+  var id=state.equipped_dice[i]; var x=slots_x+i*(slot_w+10)
+  var slot=Panel.new(); slot.position=Vector2(x,90); slot.size=Vector2(slot_w,slot_h); var ss=gold_panel(Color(.07,.07,.12,.96)); ss.border_color=die_rarity_color(id); ss.set_border_width_all(3); slot.add_theme_stylebox_override("panel",ss); overlay.add_child(slot)
+  ui_icon(die_body_icon(id),Vector2(x+slot_w/2-24,94),Vector2(48,48))
+  overlay_label("Avorio" if id=="ivory" else UNIQUE_DICE[id].name.replace("Dado ",""),Vector2(x+4,90+slot_h-30),Vector2(slot_w-8,28),14)
+ # 2) Evoluzione Avorio compatta
  var stage=ivory_stage(); var iv=IVORY_STAGES[stage-1]
- var evo_text="Dado d'Avorio stadio %d/5 · %s · facce: %s"%[stage,iv.name,die_faces_text("ivory")]
+ var evo_y=90+slot_h+10
+ var evo_panel=Panel.new(); evo_panel.position=Vector2(16,evo_y); evo_panel.size=Vector2(vs.x-32,84 if land else 96); evo_panel.add_theme_stylebox_override("panel",gold_panel(Color(.04,.04,.08,.96))); overlay.add_child(evo_panel)
+ ui_icon(die_body_icon("ivory"),Vector2(28,evo_y+8),Vector2(68,68))
+ var evo_text="Dado d'Avorio · stadio %d/5 %s\nFacce: %s"%[stage,iv.name,die_faces_text("ivory")]
  if stage<5:
   var nx=IVORY_STAGES[stage]
-  evo_text+="\nProssimo stadio: %s · facce: %s · costo %d oro + %d Schegge (oro %d · Schegge %d)"%[nx.name," · ".join(nx.faces),nx.cost_gold,nx.cost_shards,state.gold,state.shards]
- else: evo_text+="\nStadio massimo raggiunto: resta utile anche in endgame."
- overlay_label(evo_text,Vector2(20,116),Vector2(vs.x-230,76),19)
- ui_icon(die_body_icon("ivory"),Vector2(vs.x-202,108),Vector2(84,84))
- if stage<5:
-  overlay_label("→",Vector2(vs.x-120,132),Vector2(30,36),28)
-  ui_icon("die_body_ivory%d"%(stage+1),Vector2(vs.x-92,108),Vector2(84,84),Color(1,1,1,.45))
- var evo=overlay_button("Evolvi Dado d'Avorio" if stage<5 else "Avorio consacrato (max)",Vector2(vs.x/2-260,192),Vector2(520,58),evolve_ivory,24); evo.disabled=not can_evolve_ivory()
- var ids=["ivory"]+UNIQUE_DICE.keys()
+  evo_text+="\nProssimo: %s · %s · costo %d oro + %d Schegge (hai %d oro · %d Schegge)"%[nx.name," · ".join(nx.faces),nx.cost_gold,nx.cost_shards,state.gold,state.shards]
+ else: evo_text+="\nStadio massimo: resta forte anche in endgame."
+ overlay_label(evo_text,Vector2(108,evo_y+6),Vector2(vs.x-388,80),17,HORIZONTAL_ALIGNMENT_LEFT)
+ var evo=overlay_button("Evolvi" if stage<5 else "Max",Vector2(vs.x-252,evo_y+14),Vector2(220,56),evolve_ivory,24); evo.disabled=not can_evolve_ivory()
+ # 3) Collezione ordinata: Avorio, Rari, Epici, Leggendari, Mitici
+ overlay_label("Collezione · dadi unici solo dai boss finali di macroarea",Vector2(20,evo_y+(92 if land else 104)),Vector2(vs.x-40,32),20)
+ var ids=["ivory","frost","bell","vampiric","tides","guardian","phoenix","pact_die","eternity"]
  var cols=3 if land else 2; var rows=int(ceil(float(ids.size())/cols))
- var gy=262.0; var gh=vs.y-gy-86; var cw=(vs.x-32-(cols-1)*10)/cols; var ch=(gh-(rows-1)*10)/rows
+ var gy=evo_y+(126 if land else 140); var gh=vs.y-gy-84; var cw=(vs.x-32-(cols-1)*10)/cols; var ch=(gh-(rows-1)*10)/rows
  for i in ids.size():
   var id=ids[i]; var x=16+(i%cols)*(cw+10); var y=gy+(i/cols)*(ch+10)
-  var owned=id=="ivory" or state.dice_collection.has(id); var equipped=state.equipped_dice.has(id)
-  var count=state.equipped_dice.count(id)
-  var title=("✓ " if equipped else "")+die_name(id)+(" x%d"%count if id=="ivory" else "")
-  var body=die_rarity_label(id)+"\nFacce: "+die_faces_text(id)+"\n"
-  if id=="ivory": body+="Dado base evolutivo: tutti i Dadi d'Avorio equipaggiati condividono lo stadio. Tocca per aggiungerne uno (sostituisce un dado unico)."
-  elif owned: body+=UNIQUE_DICE[id].effect+("\nTocca per disequipaggiare." if equipped else "\nTocca per equipaggiare (sostituisce un Avorio).")
-  else: body+="Non posseduto. Solo dal boss finale di macroarea: %s (probabilità %d%%, +15%% a ogni tentativo fallito).\n%s"%[UNIQUE_DICE[id].boss_name,int(DICE_DROP_CHANCE[UNIQUE_DICE[id].boss]),UNIQUE_DICE[id].effect]
-  var btn=overlay_button(title+"\n"+body,Vector2(x,y),Vector2(cw,ch),toggle_equip_die.bind(id),16 if land else 15)
-  btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; btn.alignment=HORIZONTAL_ALIGNMENT_LEFT; btn.disabled=not owned
-  var st=gold_panel(Color(.16,.12,.04,.97) if equipped else Color(.05,.05,.09,.96) if owned else Color(.04,.04,.05,.92))
-  st.border_color=die_rarity_color(id); st.set_border_width_all(4 if equipped else 2)
-  btn.add_theme_stylebox_override("normal",st)
-  btn.add_theme_color_override("font_color",Color(1,.95,.82) if owned else Color(.62,.62,.68))
-  ui_icon(die_body_icon(id),Vector2(x+cw-72,y+6),Vector2(66,66),Color.WHITE if owned else Color(1,1,1,.35))
+  var owned=id=="ivory" or state.dice_collection.has(id); var equipped=state.equipped_dice.has(id); var count=state.equipped_dice.count(id)
+  var card=Panel.new(); card.position=Vector2(x,y); card.size=Vector2(cw,ch); var cs=gold_panel(Color(.14,.11,.04,.97) if equipped else Color(.05,.05,.09,.96) if owned else Color(.035,.035,.045,.94)); cs.border_color=die_rarity_color(id); cs.set_border_width_all(4 if equipped else 2); card.add_theme_stylebox_override("panel",cs); overlay.add_child(card)
+  ui_icon(die_body_icon(id),Vector2(x+8,y+6),Vector2(50,50),Color.WHITE if owned else Color(1,1,1,.35))
+  overlay_label(die_name(id)+(" x%d"%count if id=="ivory" else ""),Vector2(x+64,y+4),Vector2(cw-72,36),17,HORIZONTAL_ALIGNMENT_LEFT)
+  overlay_label(die_rarity_label(id)+(" · EQUIPAGGIATO ✓" if equipped else " · non posseduto" if not owned else ""),Vector2(x+64,y+38),Vector2(cw-72,26),14,HORIZONTAL_ALIGNMENT_LEFT)
+  var faces=die_faces(id); var fw=minf(34,(cw-24)/8.0)
+  for fi in faces.size(): ui_icon(face_icon_name(faces[fi]),Vector2(x+12+fi*fw,y+66),Vector2(fw-2,fw-2),Color.WHITE if owned else Color(1,1,1,.4))
+  var body="Dado base evolutivo: tutti gli Avorio condividono lo stadio." if id=="ivory" else UNIQUE_DICE[id].effect if owned else "Solo da: %s (probabilità %d%%, +15%% a ogni tentativo fallito). %s"%[UNIQUE_DICE[id].boss_name,int(DICE_DROP_CHANCE[UNIQUE_DICE[id].boss]),UNIQUE_DICE[id].effect]
+  overlay_label(body,Vector2(x+12,y+66+fw),Vector2(cw-24,maxf(24,ch-66-fw-54)),14,HORIZONTAL_ALIGNMENT_LEFT)
+  var btn_text="Aggiungi Avorio" if id=="ivory" else "Disequipaggia" if equipped else "Equipaggia" if owned else "🔒 Non posseduto"
+  var btn=overlay_button(btn_text,Vector2(x+12,y+ch-52),Vector2(cw-24,44),toggle_equip_die.bind(id),19)
+  btn.disabled=not owned or (id=="ivory" and count>=6)
  overlay_button("← Fabbro",Vector2(vs.x/2-170,vs.y-74),Vector2(340,62),show_blacksmith,25)
-
 
 # --- Rune Party: catalogo vecchio Salvatore (60: 30 Comuni, 20 Rare, 10 Epiche),
 # adattato a effetti per tutto il party. 5 slot, equipaggiate al Portale.
@@ -423,7 +432,7 @@ const MERCHANT_ITEMS=[
  {"id":"protective_seal","name":"Sigillo Protettivo","category":"tattici","price":130,"desc":"L'eroe con meno HP subisce -40% danni per 3 round.","pitch":"Un sigillo, tre round di dignita'. Poi tornano i lividi."}]
 var merchant_category="pozioni"; var merchant_qty=1; var merchant_message=""; var item_panel_open=false; var item_panel_context="combat"; var map_item_message=""
 var shield_rounds={}; var antidote_rounds=0; var item_used_round=-1; var extra_rerolls=0
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -441,6 +450,7 @@ const PATHS=[
  ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
 var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(520,1085); var travel_route=[]; var travel_index=0; var travel_event_done=false
 var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var intro_player:VideoStreamPlayer; var intro_skip:Button; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var devour_used=false; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_icons=[]; var victory_continue=Callable(); var combat_first_attack_used=false; var combat_frost_used=false; var combat_amulet_used=false; var combat_loaded_used=0; var combat_phoenix_used=false; var last_debt_paid=0; var combat_kills=0; var resilience_stacks=0; var phoenix_tear_used={}; var immortal_used={}; var kings_used=false; var fate_bonus=0.0; var last_wish_active=false; var reality_pending=false
+var estus_users={}; var estus_pick_user=false; var estus_pick_target=-1; var dice_panel_open=false; var boss_heals_used=0
 # Kit reali DPS (Firma veri): stato combattimento
 var dante_style=0; var dante_finale_used=false; var malenia_parry_count=0; var malenia_next_bonus=0.0; var malenia_both100=false; var malenia_guardia=false; var malenia_ultima_used=false; var malenia_ultima_rounds=0; var malenia_ultima_trigger_round=-1; var malenia_guaranteed_dead=false; var servo_growth_used_fight=false
 func _ready():
@@ -503,7 +513,7 @@ func overlay_label(text,pos,size,font=28,align=HORIZONTAL_ALIGNMENT_CENTER):
  # allarga alla larghezza del testo non wrappato e esce dal pannello (portrait).
  var l=Label.new(); l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.clip_text=true; l.horizontal_alignment=align; l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size",font); l.add_theme_color_override("font_shadow_color",Color.BLACK); l.add_theme_constant_override("shadow_offset_x",2); l.add_theme_constant_override("shadow_offset_y",2); l.text=text; l.custom_minimum_size=Vector2(size.x,0); overlay.add_child(l); l.position=pos; l.size=size; l.set_deferred("size",size); return l
 func overlay_button(text,pos,size,fn,font=27):
- var b=Button.new(); b.text=text; b.position=pos; b.size=size; b.add_theme_font_size_override("font_size",font); b.add_theme_stylebox_override("normal",panel_style(Color(.05,.05,.09,.88))); b.add_theme_stylebox_override("hover",panel_style(Color(.22,.16,.08,.95))); b.add_theme_stylebox_override("pressed",panel_style(Color(.35,.24,.08,.98))); b.add_theme_stylebox_override("disabled",panel_style(Color(.05,.05,.05,.55))); b.pressed.connect(fn); overlay.add_child(b); return b
+ var b=Button.new(); b.text=text; b.position=pos; b.size=size; b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; b.clip_text=true; b.add_theme_font_size_override("font_size",font); b.add_theme_color_override("font_color",Color(.96,.94,.90)); b.add_theme_color_override("font_hover_color",Color(1,.90,.62)); b.add_theme_color_override("font_pressed_color",Color(1,.85,.45)); b.add_theme_color_override("font_disabled_color",Color(.55,.55,.60)); var normal=panel_style(Color(.055,.055,.095,.92)); normal.border_color=Color(.45,.36,.18,.85); normal.set_border_width_all(1); b.add_theme_stylebox_override("normal",normal); var hover=panel_style(Color(.20,.15,.07,.97)); hover.border_color=Color(.85,.65,.28,1); hover.set_border_width_all(2); b.add_theme_stylebox_override("hover",hover); b.add_theme_stylebox_override("focus",hover); b.add_theme_stylebox_override("pressed",panel_style(Color(.34,.23,.07,.98))); b.add_theme_stylebox_override("disabled",panel_style(Color(.05,.05,.05,.55))); b.pressed.connect(fn); overlay.add_child(b); return b
 func ui_icon(name,pos,size,modulate=Color.WHITE):
  var path="res://assets/icons/%s.png"%name
  if not ResourceLoader.exists(path): return null
@@ -745,7 +755,8 @@ func sync_relic_maxhp(remove_all=false):
   var desired=int(round(hero_base_maxhp(h.id)*(pct+talent_sum(h.id,"maxhp")))); var applied=int(h.get("relic_maxhp_bonus",0)); var delta=desired-applied
   if delta!=0:
    h.maxhp=max(1,h.maxhp+delta)
-   if delta>0: h.hp+=delta
+   if delta>0 and h.hp>0: h.hp=min(h.maxhp,h.hp+delta)
+   elif h.hp<=0: h.hp=0
    else: h.hp=min(h.hp,h.maxhp)
    h["relic_maxhp_bonus"]=desired
 func apply_debt():
@@ -812,7 +823,7 @@ func level_up_hero(id):
  hero_progress(id).level=hero_level(id)+1
  var delta=hero_base_maxhp(id)-old_base
  for h in party:
-  if h.id==id and delta>0: h.maxhp+=delta; h.hp+=delta
+  if h.id==id and delta>0: h.maxhp+=delta; h.hp=min(h.maxhp,h.hp+delta) if h.hp>0 else 0
  sync_relic_maxhp(); save_game(); play_sfx("heal"); show_heroes()
 func hero_progress(id):
  if not state.has("heroes_progress") or not state.heroes_progress is Dictionary: state["heroes_progress"]={}
@@ -1228,7 +1239,7 @@ func apply_enemy_hit(hi,dmg,attacker,tank_absorb=false):
  return dealt
 func start_combat_relics():
  combat_first_attack_used=false; combat_frost_used=false; combat_amulet_used=false; combat_loaded_used=0; combat_phoenix_used=false; combat_kills=0; resilience_stacks=0; phoenix_tear_used={}; immortal_used={}; kings_used=false; fate_bonus=0.0; last_wish_active=false; reality_pending=has_relic("reality_fracture")
- shield_rounds={}; antidote_rounds=0; item_used_round=-1; extra_rerolls=0; item_panel_open=false; phoenix_die_used=false; rune_survive_used=false; rune_revive_used=false; eternity_used=false; eternity_choosing=false; ensure_dice(); log_lines.append("Dadi equipaggiati: "+equipped_dice_text()); log_lines.append(rune_text())
+ boss_heals_used=0; shield_rounds={}; antidote_rounds=0; item_used_round=-1; extra_rerolls=0; item_panel_open=false; phoenix_die_used=false; rune_survive_used=false; rune_revive_used=false; eternity_used=false; eternity_choosing=false; ensure_dice(); log_lines.append("Dadi equipaggiati: "+equipped_dice_text()); log_lines.append(rune_text())
  dante_style=0; dante_finale_used=false; malenia_parry_count=0; malenia_next_bonus=0.0; malenia_both100=false; malenia_guardia=false; malenia_ultima_used=false; malenia_ultima_rounds=0; malenia_ultima_trigger_round=-1; malenia_guaranteed_dead=false; servo_growth_used_fight=false
  for h in party:
   if h.id in ["julian","dante","nix","malenia"]: log_lines.append("%s: %s"%[HEROES[h.id].name,kit_text(h)])
@@ -1370,7 +1381,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1419,12 +1430,13 @@ func city_hotspot(name,img_rect,norm,fn):
  b.tooltip_text=name; b.pressed.connect(fn); overlay.add_child(b); return b
 func show_town():
  if state.get("expedition",false) and party.size()==3 and expedition_state().get("pact","")=="": show_pacts(); return
- screen=""; begin_overlay(city_bg(),.72); play_music("veyrath"); state.estus=state.estus_max
+ screen=""; begin_overlay(city_bg(),.72); play_music("veyrath"); ensure_estus()
+ if state.get("estus_unlocked",false): state.estus=state.estus_max
  preload_bgs(["res://assets/backgrounds/blacksmith_interior.jpg","res://assets/backgrounds/alloggi_interior.jpg","res://assets/backgrounds/guild_hall_interior.jpg","res://assets/backgrounds/storage_interior.jpg","res://assets/backgrounds/merchant_interior.jpg","res://assets/backgrounds/portal_continents.jpg","res://assets/backgrounds/draft_portal.jpg","res://assets/backgrounds/river_of_life.jpg","res://assets/backgrounds/river_of_life_combat.jpg","res://assets/backgrounds/cave_combat_topdown.jpg","res://assets/backgrounds/castle_combat_topdown.jpg","res://assets/backgrounds/palude_combat_topdown.jpg","res://assets/backgrounds/bridge_combat_topdown.jpg","res://assets/backgrounds/lordran_macro3.jpg"])
  var vs=get_viewport_rect().size
  var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
  overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-370,54),36,HORIZONTAL_ALIGNMENT_LEFT)
- ensure_progression(); ensure_estus(); overlay_label("Account Lv %d/70 · Oro %d · Schegge %d · Estus %d/%d (cura 75%%) · Schegge di Estus %d\n%s · %s · %s"%[account_level(),state.gold,state.shards,state.estus,state.estus_max,int(state.estus_shards),pact_name(),relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
+ ensure_progression(); ensure_estus(); overlay_label("Account Lv %d/70 · Oro %d · Schegge %d · %s\n%s · %s · %s"%[account_level(),state.gold,state.shards,("Estus %d/%d (cura 75%%, 1 eroe)"%[state.estus,state.estus_max]) if state.get("estus_unlocked",false) else "Estus: non ancora ottenuta",pact_name(),relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
  ui_icon("yellow_star",Vector2(vs.x-342,10),Vector2(44,44)); overlay_label("%d"%int(state.yellow_stars),Vector2(vs.x-296,14),Vector2(52,38),24,HORIZONTAL_ALIGNMENT_LEFT)
  ui_icon("black_star",Vector2(vs.x-242,10),Vector2(44,44)); overlay_label("%d"%int(state.black_stars),Vector2(vs.x-196,14),Vector2(44,38),24,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_button("Menu",Vector2(vs.x-150,24),Vector2(126,70),show_menu,24)
@@ -1533,20 +1545,31 @@ func show_new_tokyo():
 # Upgrade gratuito dal Fabbro: costa solo 1 Scheggia di Estus, trovata uccidendo
 # il boss finale di un continente; massimo 1 upgrade per continente completato.
 func ensure_estus():
+ # Estus NON si ha dall'inizio: e' un regalo di Garron il fabbro (consegna del
+ # martello). Vecchi save con Garron gia' a Veyrath: considerata gia' ricevuta.
+ if not state.has("estus_unlocked"): state["estus_unlocked"]=state.get("garron_in_veyrath",false)
  if not state.has("estus_shards"): state["estus_shards"]=0
- if not state.has("estus_upgrades"): state["estus_upgrades"]=maxi(0,int(state.get("estus_max",3))-3)
+ if not state.has("estus_upgrades"): state["estus_upgrades"]=maxi(0,int(state.get("estus_max",0))-3)
  if not state.has("estus_shard_sources") or not (state.estus_shard_sources is Dictionary): state["estus_shard_sources"]={}
- state["estus_max"]=maxi(3,int(state.get("estus_max",3)))
- if int(state.estus_upgrades)==0 and int(state.estus_max)>3: state["estus_upgrades"]=int(state.estus_max)-3
+ if state.get("estus_unlocked",false):
+  state["estus_max"]=maxi(3,int(state.get("estus_max",3)))
+  if int(state.estus_upgrades)==0 and int(state.estus_max)>3: state["estus_upgrades"]=int(state.estus_max)-3
+ else:
+  state["estus_max"]=0; state["estus"]=0
  state["estus_shards"]=maxi(0,int(state.estus_shards)); state["estus_upgrades"]=clampi(int(state.estus_upgrades),0,6)
  state["estus"]=clampi(int(state.get("estus",state.estus_max)),0,int(state.estus_max))
+func estus_unlocked(): ensure_estus(); return state.get("estus_unlocked",false)
+func grant_estus_gift():
+ ensure_estus()
+ if state.get("estus_unlocked",false): return false
+ state["estus_unlocked"]=true; state["estus_max"]=3; state["estus"]=3; return true
 func continents_completed_count():
  var n=0
  for g in RESTORE_GRADES: if continent_completed(g.continent): n+=1
  return n
 func can_upgrade_estus():
  ensure_estus()
- return int(state.estus_shards)>=1 and int(state.estus_upgrades)<continents_completed_count()
+ return state.get("estus_unlocked",false) and int(state.estus_shards)>=1 and int(state.estus_upgrades)<continents_completed_count()
 func grant_estus_shard(source_id):
  ensure_estus()
  if bool(state.estus_shard_sources.get(source_id,false)): return ""
@@ -1692,11 +1715,11 @@ func npc_choice_dialog(title_text,body,has_item,yes_fn,sprite="res://assets/npc/
 func show_garron_welcome():
  garron_dialog("Garron Ironhand","Benvenuti nel villaggio, viaggiatori. Sono Garron Ironhand, il fabbro.\n\nLordran è governata da un Papa cattivo: manda i suoi accoliti a razziare e distruggere i villaggi, come hanno fatto qui.\n\nHo perso il mio martello: si trova alla fine della Caverna. Senza, non posso aiutarvi. Ritrovatelo e portatemelo.","Ho capito",func(): state.garron_met=true; save_game(); show_village(),"res://assets/npc/garron_ironhand_front.png","hammer")
 func show_garron_talk():
- npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro.\n\nRicompensa: il Fabbro di Veyrath sarà disponibile.\n\n+25 XP account (quest completata).","Consegna il martello",func(): state.garron_in_veyrath=true; gain_account_xp(25,"quest: martello di Garron"); save_game(); show_village(),"res://assets/npc/garron_ironhand_front.png","hammer"),"res://assets/npc/garron_ironhand_front.png","hammer")
+ npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro.\n\nE prendete questa: è la mia Estus, ve la regalo. Un eroe la beve al posto del suo dado e cura il 75% degli HP di UN compagno, anche rianimandolo. Si ricarica solo a Veyrath.\n\nRicompensa: Estus ottenuta (3 cariche) · il Fabbro di Veyrath sarà disponibile.\n\n+25 XP account (quest completata).","Consegna il martello",func(): state.garron_in_veyrath=true; grant_estus_gift(); gain_account_xp(25,"quest: martello di Garron"); save_game(); show_village(),"res://assets/npc/garron_ironhand_front.png","hammer"),"res://assets/npc/garron_ironhand_front.png","hammer")
 func show_family_welcome():
  garron_dialog("La famiglia povera","Benvenuti... perdonate la casa, non ci è rimasto quasi nulla.\n\nMio marito è stato ucciso da poco dai cavalieri del Papa. Da allora siamo rimasti solo noi tre.\n\nMio figlio non parla più: da quel giorno è rimasto muto.","Continua",func(): state.family_met=true; save_game(); show_village_interior(),"res://assets/npc/poor_family.png")
 func show_girl_teddy():
- garron_dialog("La bambina","I cavalieri sono passati da poco. Hanno ucciso papà... e mi hanno rubato il mio orso di pezza.\n\nSe lo trovate, per favore, riportatemelo. Era l'unica cosa che mi faceva dormire tranquilla.","Ho capito",func(): state.teddy_asked=true; village_prompt_suppress="casa"; save_game(); show_village_interior(),"res://assets/npc/poor_girl.png","teddy_bear")
+ garron_dialog("La bambina","I cavalieri sono passati da poco. Hanno ucciso papà... e mi hanno rubato il mio orso di pezza.\n\nSe lo trovate, per favore, riportatemelo. Dicono che un mostro enorme nella Palude abbia inghiottito le cose dei cavalieri... Era l'unica cosa che mi faceva dormire tranquilla.","Ho capito",func(): state.teddy_asked=true; village_prompt_suppress="casa"; save_game(); show_village_interior(),"res://assets/npc/poor_girl.png","teddy_bear")
 func show_family_talk():
  if state.get("teddy_returned",false):
   garron_dialog("La bambina","Grazie ancora per avermi riportato il mio orsetto.","Indietro",show_village_interior,"res://assets/npc/poor_girl.png","teddy_bear")
@@ -1707,7 +1730,7 @@ func show_blacksmith():
   var r=building_screen("Fabbro","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran e ha perso il suo martello nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
   ui_icon("hammer",Vector2(r.position.x+r.size.x-96,r.position.y+14),Vector2(80,80),Color(1,1,1,.45))
   var b=building_button("Fabbro non disponibile",r,0,func(): pass); b.disabled=true; building_back(r); return
- ensure_estus(); ensure_dice(); var r=building_screen("Fabbro","Garron Ironhand è arrivato a Veyrath.\nEstus: cura 75%%, ricarica solo a Veyrath. Cariche %d/%d · Schegge di Estus %d · Upgrade %d · Continenti completati %d.\nDadi: %s.\nCollezione dadi unici: %d/%d (solo da boss)." % [state.estus,state.estus_max,int(state.estus_shards),int(state.estus_upgrades),continents_completed_count(),equipped_dice_text(),state.dice_collection.size(),UNIQUE_DICE.size()],"res://assets/backgrounds/blacksmith_interior.jpg")
+ ensure_estus(); ensure_dice(); var r=building_screen("Fabbro","Garron Ironhand è arrivato a Veyrath.\nEstus (regalo di Garron): cura 75%% di 1 eroe, anche rianimando; chi la usa non usa un dado quel round. Ricarica solo a Veyrath. Cariche %d/%d · Schegge di Estus %d · Upgrade %d · Continenti completati %d.\nDadi: %s.\nCollezione dadi unici: %d/%d (solo da boss)." % [state.estus,state.estus_max,int(state.estus_shards),int(state.estus_upgrades),continents_completed_count(),equipped_dice_text(),state.dice_collection.size(),UNIQUE_DICE.size()],"res://assets/backgrounds/blacksmith_interior.jpg")
  garron_sprite(Vector2(r.position.x+18,r.position.y-330),Vector2(220,330)); ui_icon("hammer",Vector2(r.position.x+r.size.x-96,r.position.y+14),Vector2(80,80))
  npc_talk_button("garron",r,show_blacksmith)
  var bw2=minf(520,r.size.x-72); var bx2=r.position.x+(r.size.x-bw2)/2; var by2=r.position.y+r.size.y-292
@@ -1896,18 +1919,18 @@ const TALENT_TREES={
  "vesper":{"branches":[["Firma — Sete Cremisi",[["Sete","lifesteal",0.05],["Sete Profonda","lifesteal",0.07],["Brand","dmg_low",0.1],["Brand Profondo","dmg",0.08],["Patto Cremisi","dmg_boss",0.15]]],["Difesa — Chains",[["Chains","enemy_down",0.06],["Chains Pesanti","enemy_down",0.08],["Velo di Sangue","incoming",0.08],["Catene Difensive","incoming_party",0.06],["Chains Supreme","incoming_low",0.15]]],["Maestria — Communion",[["Communion","heal",0.1],["Scarlet Judgment","tris",0.08],["Communion Profonda","regen",0.01],["Giudizio Cremisi","dmg_exec",0.18],["Comunione Cremisi","kill_heal",0.08]]]],"capstone":["Comunione Cremisi Suprema","Communion al massimo: +25% danni di Vesper e -10% danni subiti.",0.25]},
 }
 const HERO_DETAILS={
- "julian":{"class":"Warlock","attack":"2 bersagli: 100% sul primo, 70% sul secondo. Ogni nemico colpito viene Marchiato.","defend":"Arsené assorbe il 75% dei danni diretti a Julian.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Marchio: +10% danni subiti per stack, max 2 stack. Al primo Marchio Julian evoca Arsené, il suo servo, al 50% delle sue statistiche; +5% alla prima uccisione Marchiata di ogni combattimento, massimo 75%, persiste tutta la spedizione."},
- "altair":{"class":"Rogue","attack":"2 bersagli: 100% sul primo, 70% sul secondo. Con faccia 5 o 6 diventa invisibile.","defend":"Diventa subito invisibile; il prossimo attacco colpisce entrambi i bersagli al 100%.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Da invisibile: critico garantito +40%. Colpo alle Spalle: +20% contro nemici sotto il 50% HP."},
- "dante":{"class":"Cacciatore di Demoni","attack":"2 bersagli con Corvo e Colomba: 100% sul primo, 70% sul secondo; ogni colpo genera Stile.","defend":"Subisce il 50% dei danni e guadagna +1 carica Stile.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Stile: +1 carica per colpo, +7% danni per carica, massimo 8 (+60% danni e danni subiti /1,2 a Stile massimo); subire danni fa perdere 1 carica; le cariche decadono a fine combattimento. Devil Trigger sotto il 10% HP contro miniboss/boss: HP pieni, +50% danni e +30% statistiche."},
- "nix":{"class":"Alchimista","attack":"1 bersaglio al 100% e lancia una fiala casuale: Fuoco, Veleno o Fulmine per 2 round.","defend":"Subisce il 60% dei danni; chi la attacca viene sempre avvelenato.","heal":"Cura se stessa del 15% degli HP massimi.","ability":"Catalizzatore: ogni 5 effetti applicati esplode su tutti i nemici per 150% dell'ATK di Nix, +10% per effetto presente sul nemico; le cariche persistono in spedizione. Faccia 6: due fiale. Ogni fiala: 33% Fuoco (+5% danni subiti), 33% Veleno (-3% HP max/round), 33% Fulmine (interrompe nemici normali; boss/miniboss -30% danni), 1% tutte e tre."},
- "malenia":{"class":"Cavaliere","attack":"2 bersagli: 100% sul primo, 70% sul secondo.","defend":"Parry: subisce il 50% dei danni e contrattacca al 60%, massimo 2 volte per round.","heal":"Cura se stessa del 15% degli HP massimi.","ability":"Guardia (con Difendi): gli alleati subiscono solo il 20% dei danni quel round, 10% se Malenia è sotto il 50% HP. Parry riuscito: +25% al prossimo attacco. Ultima Lama: un colpo fatale la lascia a 1 HP, immortale per 2 turni con +50% danni, non curabile, i nemici possono bersagliare solo lei, poi muore definitivamente (non rianimabile)."},
- "deathwing":{"class":"Barbaro","attack":"1 bersaglio con tutta l'azione a +35% danni; ogni attacco costa il 3% degli HP massimi, senza poterlo uccidere.","defend":"Assorbe tutti i danni del party, attenuati del 25%.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Rage e lifesteal: le uccisioni curano l'8%; sotto il 25% HP subisce il 20% di danni in meno."},
- "cassia":{"class":"Cronomante","attack":"1 bersaglio al 100%; chi attacca viene Rallentato.","defend":"Assorbe tutti i danni del party, attenuati del 25%; la seconda metà del danno che la colpisce viene dispersa.","heal":"Cura se stessa del 15% degli HP massimi.","ability":"Tempo Denso: Rallentato infligge -15% danni. Stasi blocca un nemico, ricarica 3 round. Riavvolgimento annulla un wipe una volta per spedizione, senza curare i nemici."},
- "wraith":{"class":"Entità Spettrale","attack":"1 bersaglio al 100%; la sua potenza cresce con l'Ampolla.","defend":"Assorbe tutti i danni del party, attenuati del 25%.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Ampolla persistente con soglie 25/50/75/95%. Seconda Vita dal 15%: torna al 40% HP una volta per combattimento."},
- "pharos":{"class":"Druido","attack":"Da elfo 1 bersaglio al 100%. Nei round 4-7 diventa Orso: +50% danni.","defend":"Da elfo mitiga il 10% dei danni del party. Da Orso il dado Difendi è inefficace.","heal":"Da elfo cura tutto il party del 25% e può rianimare. Da Orso il dado Cura è inefficace.","ability":"Forma Orso automatica nei round 4-7. Dopo la trasformazione è Esausto: -10% danni, -5% cure, +3% danni subiti."},
- "tribilion":{"class":"Bardo","attack":"1 bersaglio al 100%, potenziato dall'Orchestra.","defend":"Mitiga il 10% dei danni del party e cura se stesso del 5%.","heal":"Cura tutto il party del 20% e può rianimare un compagno.","ability":"Orchestra Continua: parte da +5%, cresce del 3,5% a round, massimo +30% in combattimento. Bis: un alleato con faccia 6 aggiunge un round di Orchestra."},
- "tyrande":{"class":"Sacerdote","attack":"1 bersaglio al 100% con luce lunare.","defend":"Mitiga il 10% dei danni del party.","heal":"Cura tutto il party del 25% e può rianimare un compagno al 50% HP.","ability":"Mass Resurrect: solo in caso di wipe, riporta tutto il party al 100% HP una volta per spedizione."},
- "vesper":{"class":"Bloodweaver","attack":"1 bersaglio al 100%; Brand aumenta i danni subiti dal nemico del 12% per 2 round.","defend":"Mitiga il 10% dei danni del party. Chains riduce i danni nemici del 20% per 2 round.","heal":"Eccezione Supporto: cura solo se stessa del 30% degli HP massimi.","ability":"Patto della Sete Cremisi: finché Vesper vive, tutto il party ha 15% lifesteal. Communion converte il 50% dei danni reali in cura all'alleato più ferito, massimo 10% HP a round."}}
+ "julian":{"class":"Warlock","attack":"2 bersagli: 100% sul primo, 70% sul secondo. Ogni nemico colpito viene Marchiato.","defend":"Arsené assorbe il 75% dei danni diretti a Julian.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Marchio: +10% danni subiti per stack, max 2 stack. Al primo Marchio Julian evoca Arsené, il suo servo, al 50% delle sue statistiche; +5% alla prima uccisione Marchiata di ogni combattimento, massimo 75%, persiste tutta la spedizione."},
+ "altair":{"class":"Rogue","attack":"2 bersagli: 100% sul primo, 70% sul secondo. Con faccia 5 o 6 diventa invisibile.","defend":"Diventa subito invisibile; il prossimo attacco colpisce entrambi i bersagli al 100%.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Da invisibile: critico garantito +40%. Colpo alle Spalle: +20% contro nemici sotto il 50% HP."},
+ "dante":{"class":"Cacciatore di Demoni","attack":"2 bersagli con Corvo e Colomba: 100% sul primo, 70% sul secondo; ogni colpo genera Stile.","defend":"Subisce il 50% dei danni e guadagna +1 carica Stile.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Stile: +1 carica per colpo, +7% danni per carica, massimo 8 (+60% danni e danni subiti /1,2 a Stile massimo); subire danni fa perdere 1 carica; le cariche decadono a fine combattimento. Devil Trigger sotto il 10% HP contro miniboss/boss: HP pieni, +50% danni e +30% statistiche."},
+ "nix":{"class":"Alchimista","attack":"1 bersaglio al 100% e lancia una fiala casuale: Fuoco, Veleno o Fulmine per 2 round.","defend":"Subisce il 60% dei danni; chi la attacca viene sempre avvelenato.","heal":"Cura se stessa del 5% degli HP massimi.","ability":"Catalizzatore: ogni 5 effetti applicati esplode su tutti i nemici per 150% dell'ATK di Nix, +10% per effetto presente sul nemico; le cariche persistono in spedizione. Faccia 6: due fiale. Ogni fiala: 33% Fuoco (+5% danni subiti), 33% Veleno (-3% HP max/round), 33% Fulmine (interrompe nemici normali; boss/miniboss -30% danni), 1% tutte e tre."},
+ "malenia":{"class":"Cavaliere","attack":"2 bersagli: 100% sul primo, 70% sul secondo.","defend":"Parry: subisce il 50% dei danni e contrattacca al 60%, massimo 2 volte per round.","heal":"Cura se stessa del 5% degli HP massimi.","ability":"Guardia (con Difendi): gli alleati subiscono solo il 20% dei danni quel round, 10% se Malenia è sotto il 50% HP. Parry riuscito: +25% al prossimo attacco. Ultima Lama: un colpo fatale la lascia a 1 HP, immortale per 2 turni con +50% danni, non curabile, i nemici possono bersagliare solo lei, poi muore definitivamente (non rianimabile)."},
+ "deathwing":{"class":"Barbaro","attack":"1 bersaglio con tutta l'azione a +35% danni; ogni attacco costa il 3% degli HP massimi, senza poterlo uccidere.","defend":"Assorbe tutti i danni del party, attenuati del 25%.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Rage e lifesteal: le uccisioni curano l'8%; sotto il 25% HP subisce il 20% di danni in meno."},
+ "cassia":{"class":"Cronomante","attack":"1 bersaglio al 100%; chi attacca viene Rallentato.","defend":"Assorbe tutti i danni del party, attenuati del 25%; la seconda metà del danno che la colpisce viene dispersa.","heal":"Cura se stessa del 5% degli HP massimi.","ability":"Tempo Denso: Rallentato infligge -15% danni. Stasi blocca un nemico, ricarica 3 round. Riavvolgimento annulla un wipe una volta per spedizione, senza curare i nemici."},
+ "wraith":{"class":"Entità Spettrale","attack":"1 bersaglio al 100%; la sua potenza cresce con l'Ampolla.","defend":"Assorbe tutti i danni del party, attenuati del 25%.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Ampolla persistente con soglie 25/50/75/95%. Seconda Vita dal 15%: torna al 40% HP una volta per combattimento."},
+ "pharos":{"class":"Druido","attack":"Da elfo 1 bersaglio al 100%. Nei round 4-7 diventa Orso: +50% danni.","defend":"Da elfo mitiga il 10% dei danni del party. Da Orso il dado Difendi è inefficace.","heal":"Da elfo cura tutto il party del 10% e può rianimare. Da Orso il dado Cura è inefficace.","ability":"Forma Orso automatica nei round 4-7. Dopo la trasformazione è Esausto: -10% danni, -5% cure, +3% danni subiti."},
+ "tribilion":{"class":"Bardo","attack":"1 bersaglio al 100%, potenziato dall'Orchestra.","defend":"Mitiga il 10% dei danni del party e cura se stesso del 5%.","heal":"Cura tutto il party del 10% e può rianimare un compagno.","ability":"Orchestra Continua: parte da +5%, cresce del 3,5% a round, massimo +30% in combattimento. Bis: un alleato con faccia 6 aggiunge un round di Orchestra."},
+ "tyrande":{"class":"Sacerdote","attack":"1 bersaglio al 100% con luce lunare.","defend":"Mitiga il 10% dei danni del party.","heal":"Cura tutto il party del 10% e può rianimare un compagno al 50% HP.","ability":"Mass Resurrect: solo in caso di wipe, riporta tutto il party al 100% HP una volta per spedizione."},
+ "vesper":{"class":"Bloodweaver","attack":"1 bersaglio al 100%; Brand aumenta i danni subiti dal nemico del 12% per 2 round.","defend":"Mitiga il 10% dei danni del party. Chains riduce i danni nemici del 20% per 2 round.","heal":"Eccezione Supporto: cura solo se stessa del 25% degli HP massimi.","ability":"Patto della Sete Cremisi: finché Vesper vive, tutto il party ha 15% lifesteal. Communion converte il 50% dei danni reali in cura all'alleato più ferito, massimo 10% HP a round."}}
 
 # Scheda personaggio esaustiva (Alloggi, 28 dicembre 2026): presentazione
 # breve + spiegazione lunga di ogni faccia e dell'abilita' unica, cosi' chi
@@ -1925,10 +1948,10 @@ const HERO_SHEETS={
  "deathwing":{"brief":"Barbaro Tank da singolo bersaglio: assorbe i danni del party e li ripaga con colpi pesantissimi, pagando HP a ogni attacco.","ability_name":"Rage e Sete di Sangue","ability_long":"DeathWing concentra tutta l'azione su 1 bersaglio con +35% danni, ma ogni attacco gli costa il 3% degli HP massimi (non può uccidersi da solo): è il prezzo della sua Rage. Quando uccide un nemico cura l'8% degli HP massimi e sotto il 25% HP subisce il 20% di danni in meno, diventando più duro proprio quando è quasi morto.","tips":"Punti forti: HP altissimi, colpi singoli enormi e auto-cura sulle uccisioni. Punti deboli: si ferisce attaccando e non colpisce ad area. Fagli chiudere i nemici quasi morti per curarsi con le uccisioni."},
  "cassia":{"brief":"Cronomante Tank del tempo: rallenta chi la attacca, blocca i nemici in Stasi e può riavvolgere un intero wipe.","ability_name":"Tempo Denso, Stasi e Riavvolgimento","ability_long":"Chi attacca Cassia, o viene attaccato da lei, viene Rallentato e infligge -15% danni. Stasi blocca un nemico, con ricarica di 3 round. Riavvolgimento: una volta per spedizione, se tutto il party muore, Cassia annulla il wipe e riporta il party in combattimento senza curare i nemici: è un'assicurazione contro la sconfitta totale.","tips":"Punti forti: riduce i danni nemici e salva la spedizione dal wipe. Punti deboli: ATK basso, danni quasi nulli. Il suo valore è restare viva: Difendi e Cura su di lei valgono più dei suoi attacchi."},
  "wraith":{"brief":"Entità Spettrale Tank che si carica con i danni del party: più il combattimento va avanti, più l'Ampolla lo rende potente. Anche caduto, può tornare.","ability_name":"Ampolla e Seconda Vita","ability_long":"L'Ampolla si riempie con i danni subiti dal party e persiste per tutta la spedizione, con soglie al 25%, 50%, 75% e 95%: a ogni soglia Wraith diventa più forte e potenzia il party. Seconda Vita: se l'Ampolla è almeno al 15% quando Wraith cade, torna in combattimento al 40% HP, una volta per combattimento.","tips":"Punti forti: scala nei combattimenti lunghi e ha una seconda vita. Punti deboli: all'inizio è il Tank più debole. Dagli tempo: più danni assorbe il party, più l'Ampolla sale."},
- "pharos":{"brief":"Druido Supporto che cura il party da elfo e a metà combattimento si trasforma in un Orso devastante, ma indifeso.","ability_name":"Forma Orso ed Esausto","ability_long":"Nei round 1-3 Pharos è un elfo: cura tutto il party del 25% con la faccia Cura e può rianimare un compagno. Nei round 4-7 si trasforma automaticamente in Orso: +50% danni, ma le facce Cura e Difendi su di lui sono inefficaci, quindi in forma Orso dagli solo facce numeriche. Dopo la trasformazione è Esausto: -10% danni, -5% cure, +3% danni subiti.","tips":"Punti forti: cura di gruppo e una finestra di danni enormi da Orso. Punti deboli: da Orso non si cura e non si difende. Pianifica: cure nei primi 3 round, poi dadi numerici dal round 4."},
- "tribilion":{"brief":"Bardo Supporto da combattimenti lunghi: la sua Orchestra cresce ogni round e potenzia tutto il party, mentre lui cura.","ability_name":"Orchestra Continua e Bis","ability_long":"Orchestra Continua parte da +5% danni per il party e cresce del 3,5% a ogni round, fino a un massimo di +30% in combattimento: più il combattimento dura, più il party colpisce forte. Bis: quando un alleato ottiene faccia 6, l'Orchestra guadagna un round extra di crescita. Tribilion cura tutto il party del 20% con la faccia Cura e può rianimare un compagno.","tips":"Punti forti: il miglior potenziamento di gruppo nei combattimenti lunghi e contro i boss. Punti deboli: danni personali bassissimi e Orchestra lenta a partire. Tienilo vivo: se cade, l'Orchestra si spegne."},
- "tyrande":{"brief":"Sacerdote Supporto, la curatrice più affidabile: cure di gruppo, rianimazioni e un Mass Resurrect che ribalta i wipe.","ability_name":"Mass Resurrect","ability_long":"Con la faccia Cura, Tyrande cura tutto il party del 25% e può rianimare un compagno caduto al 50% HP. Mass Resurrect: solo se tutto il party muore, Tyrande lo riporta in vita al 100% HP, una volta per spedizione, anche se lei era già caduta. Se muore solo lei, il Mass Resurrect non viene consumato.","tips":"Punti forti: cure costanti e l'unica vera assicurazione contro il wipe insieme a Cassia. Punti deboli: danni bassi. Dagli la faccia Cura quando il party è ferito; non sprecarla a HP pieni."},
- "vesper":{"brief":"Bloodweaver Supporto aggressiva: non cura il party con la faccia Cura, ma trasforma i danni del party in cure e lifesteal per tutti.","ability_name":"Patto della Sete Cremisi, Brand e Chains","ability_long":"Finché Vesper è viva in party, TUTTI gli eroi hanno 15% lifesteal: curano il 15% dei danni reali che infliggono. Communion converte il 50% dei danni reali in cura all'alleato più ferito, massimo 10% HP a round. Brand fa subire al nemico +12% danni per 2 round; Chains riduce i danni dei nemici del 20% per 2 round. Eccezione: la sua faccia Cura cura solo se stessa del 30%, non il party.","tips":"Punti forti: il party si cura attaccando, perfetta con DPS forti. Punti deboli: nessuna cura di gruppo diretta e se cade il lifesteal sparisce. Proteggila e lascia che i DPS facciano il lavoro."}}
+ "pharos":{"brief":"Druido Supporto che cura il party da elfo e a metà combattimento si trasforma in un Orso devastante, ma indifeso.","ability_name":"Forma Orso ed Esausto","ability_long":"Nei round 1-3 Pharos è un elfo: cura tutto il party del 10% con la faccia Cura e può rianimare un compagno. Nei round 4-7 si trasforma automaticamente in Orso: +50% danni, ma le facce Cura e Difendi su di lui sono inefficaci, quindi in forma Orso dagli solo facce numeriche. Dopo la trasformazione è Esausto: -10% danni, -5% cure, +3% danni subiti.","tips":"Punti forti: cura di gruppo e una finestra di danni enormi da Orso. Punti deboli: da Orso non si cura e non si difende. Pianifica: cure nei primi 3 round, poi dadi numerici dal round 4."},
+ "tribilion":{"brief":"Bardo Supporto da combattimenti lunghi: la sua Orchestra cresce ogni round e potenzia tutto il party, mentre lui cura.","ability_name":"Orchestra Continua e Bis","ability_long":"Orchestra Continua parte da +5% danni per il party e cresce del 3,5% a ogni round, fino a un massimo di +30% in combattimento: più il combattimento dura, più il party colpisce forte. Bis: quando un alleato ottiene faccia 6, l'Orchestra guadagna un round extra di crescita. Tribilion cura tutto il party del 10% con la faccia Cura e può rianimare un compagno.","tips":"Punti forti: il miglior potenziamento di gruppo nei combattimenti lunghi e contro i boss. Punti deboli: danni personali bassissimi e Orchestra lenta a partire. Tienilo vivo: se cade, l'Orchestra si spegne."},
+ "tyrande":{"brief":"Sacerdote Supporto, la curatrice più affidabile: cure di gruppo, rianimazioni e un Mass Resurrect che ribalta i wipe.","ability_name":"Mass Resurrect","ability_long":"Con la faccia Cura, Tyrande cura tutto il party del 10% e può rianimare un compagno caduto al 50% HP. Mass Resurrect: solo se tutto il party muore, Tyrande lo riporta in vita al 100% HP, una volta per spedizione, anche se lei era già caduta. Se muore solo lei, il Mass Resurrect non viene consumato.","tips":"Punti forti: cure costanti e l'unica vera assicurazione contro il wipe insieme a Cassia. Punti deboli: danni bassi. Dagli la faccia Cura quando il party è ferito; non sprecarla a HP pieni."},
+ "vesper":{"brief":"Bloodweaver Supporto aggressiva: non cura il party con la faccia Cura, ma trasforma i danni del party in cure e lifesteal per tutti.","ability_name":"Patto della Sete Cremisi, Brand e Chains","ability_long":"Finché Vesper è viva in party, TUTTI gli eroi hanno 15% lifesteal: curano il 15% dei danni reali che infliggono. Communion converte il 50% dei danni reali in cura all'alleato più ferito, massimo 10% HP a round. Brand fa subire al nemico +12% danni per 2 round; Chains riduce i danni dei nemici del 20% per 2 round. Eccezione: la sua faccia Cura cura solo se stessa del 25%, non il party.","tips":"Punti forti: il party si cura attaccando, perfetta con DPS forti. Punti deboli: nessuna cura di gruppo diretta e se cade il lifesteal sparisce. Proteggila e lascia che i DPS facciano il lavoro."}}
 
 func lodgings_role_color(role):
  return Color(.35,.62,1) if role=="Tank" else Color(1,.42,.30) if role=="DPS" else Color(.38,.92,.55)
@@ -2134,7 +2157,7 @@ func show_hero_sheet(vs,land):
  # Cura / Difendi / Salta.
  var heal=sheet_card(body,"FACCIA CURA",Color(.48,.95,.60))
  sheet_icon_row(heal,"heal",detail.heal,20)
- var heal_pct=30 if id=="vesper" else 25 if hero.role=="Supporto" else 15
+ var heal_pct=25 if id=="vesper" else 10 if hero.role=="Supporto" else 5
  sheet_label(heal,"Con gli HP massimi attuali (%d) sono circa %d HP%s. Le cure non superano mai gli HP massimi e sono modificate da reliquie, rune e patti."%[hero_base_maxhp(id),int(hero_base_maxhp(id)*heal_pct/100.0)," a ogni eroe del party" if hero.role=="Supporto" and id!="vesper" else ""],19,Color(.84,.86,.92))
  if hero.role=="Supporto" and id!="vesper":
   sheet_label(heal,"Se un compagno è caduto, la Cura di un Supporto lo rianima al 50% HP (massimo 3 rianimazioni per combattimento).",19,Color(.84,.86,.92))
@@ -2163,7 +2186,7 @@ func show_hero_sheet(vs,land):
   var owned=has_talent_node(id,0,tier)
   sheet_icon_row(ups,"black_star","%s %d. %s · Account Lv %d · 1 Stella Nera — %s"%["✓" if owned else "🔒",tier+1,nodes[tier][0],ALFA_ACCOUNT_LEVELS[tier],talent_desc(id,0,tier)],19)
  var prog=sheet_card(body,"PROGRESSIONE",Color(.85,.85,.95))
- sheet_label(prog,"Livello eroe %d: sale con le Stelle Gialle (1 Stella Gialla = +1 livello, ottenute a fine combattimento: 1 per nemico sconfitto) e non può superare il livello account (%d/70). Ogni livello: +3%% HP massimi e +2,5%% ATK. Stelle possedute: Gialle %d · Nere %d."%[pr.level,account_level(),int(state.yellow_stars),int(state.black_stars)],20)
+ sheet_label(prog,"Livello eroe %d: sale con le Stelle Gialle (1 Stella Gialla = +1 livello, ottenute a fine combattimento: 1 per vittoria, +1 contro elite/miniboss/boss, 0 nelle ripetizioni) e non può superare il livello account (%d/70). Ogni livello: +3%% HP massimi e +2,5%% ATK. Stelle possedute: Gialle %d · Nere %d."%[pr.level,account_level(),int(state.yellow_stars),int(state.black_stars)],20)
  # Footer fisso: livello + potenziamenti, come nella scheda Alloggi.
  var bw=(vs.x-48)/2.0
  var lvl_text="Livello +1 · 1 Gialla (hai %d)"%int(state.yellow_stars) if hero_level(id)<account_level() else "Lv %d = limite account"%hero_level(id)
@@ -2342,7 +2365,7 @@ func roll_river_rune():
 const ABILITIES={
  "julian":"Marchio +10% · Arsené","altair":"Invisibilità · critico garantito","dante":"Stile · Devil Trigger","nix":"Fiale Fuoco/Veleno/Fulmine · Catalizzatore","malenia":"Parry · Ultima Lama",
  "deathwing":"Singolo bersaglio +35% · furia e lifesteal","cassia":"Rallenta i nemici · riavvolge il wipe","wraith":"Ampolla spettrale · Seconda Vita",
- "pharos":"Cura party 25% · forma Orso","tribilion":"Orchestra crescente · cura party 20%","tyrande":"Cura party 25% · Mass Resurrect","vesper":"Party lifesteal 15% · marchio cremisi"}
+ "pharos":"Cura party 10% · forma Orso","tribilion":"Orchestra crescente · cura party 10%","tyrande":"Cura party 10% · Mass Resurrect","vesper":"Party lifesteal 15% · marchio cremisi"}
 func fade_to(fn):
  if transitioning: return
  transitioning=true; fade_rect.mouse_filter=Control.MOUSE_FILTER_STOP
@@ -2414,7 +2437,7 @@ func show_dungeon():
   button("Area ristorativa (cura 35%, Estus NON ricaricata: solo a Veyrath)",func(): heal_party(.35); advance())
  else:
   button("Combatti",func(): start_combat(false))
- button("Usa Estus (cura 75%)",func(): use_heal("estus"))
+ ensure_estus(); button("Usa Estus su 1 eroe (cura/rianima 75%%, cariche %d)"%int(state.estus) if state.get("estus_unlocked",false) else "Estus non ancora ottenuta (regalo del fabbro)",func(): use_heal("estus"))
  button("Usa Pozione Cura 25%",func(): use_heal("potions"))
  button("Usa Pozione Grande 50% (x%d)"%item_count("large_potion"),func(): use_item("large_potion","dungeon"))
  button("Usa Pozione Suprema 90% (x%d)"%item_count("supreme_potion"),func(): use_item("supreme_potion","dungeon"))
@@ -2431,7 +2454,18 @@ func heal_party(p):
   if h.hp>0 and i!=swallowed_idx and not (h.id=="malenia" and malenia_ultima_rounds>0): h.hp=min(h.maxhp,h.hp+int(h.maxhp*p*heal_mult()*tear))
 func use_heal(kind):
  if kind=="large": use_item("large_potion","dungeon"); return
- if state[kind]>0: state[kind]-=1; heal_party(.75 if kind=="estus" else .25); show_dungeon()
+ if kind=="estus":
+  ensure_estus()
+  if not state.get("estus_unlocked",false) or int(state.estus)<=0: return
+  var best=-1
+  for i in party.size():
+   if party[i].id=="malenia" and malenia_guaranteed_dead: continue
+   if best<0 or float(maxi(0,party[i].hp))/maxf(1.0,float(party[i].maxhp))<float(maxi(0,party[best].hp))/maxf(1.0,float(party[best].maxhp)): best=i
+  if best<0: return
+  state.estus=int(state.estus)-1
+  party[best].hp=mini(party[best].maxhp,maxi(0,party[best].hp)+int(ceil(party[best].maxhp*.75*heal_mult())))
+  save_game(); show_dungeon(); return
+ if state[kind]>0: state[kind]-=1; heal_party(.25); show_dungeon()
 func show_dungeon_merchant():
  clear_screen("Mercante","res://assets/backgrounds/lordran2.jpg"); label("Oro permanente %d · %s"%[state.gold,loot_text()])
  button("Pozione Grande 50% — 100 oro",buy_large_dungeon)
@@ -2466,7 +2500,7 @@ func reroll_limit():
  n+=int(rune_sum("reroll"))+extra_rerolls
  return n
 func roll_dice():
- dice=[]; dice_ids=[]; assigned={}; selected_die=-1; eternity_choosing=false; ensure_dice()
+ dice=[]; dice_ids=[]; assigned={}; selected_die=-1; eternity_choosing=false; estus_users={}; estus_pick_user=false; estus_pick_target=-1; ensure_dice()
  for id in state.equipped_dice:
   dice_ids.append(id); dice.append(roll_one_die(id))
  if has_relic("joker"):
@@ -2584,19 +2618,14 @@ func kings_transform():
  if not has_relic("kings_die") or kings_used or selected_die<0 or selected_die>=dice.size(): return
  kings_used=true; dice[selected_die]="6"; log_lines.append("The King's Die: dado trasformato in 6"); play_sfx("dice"); show_combat()
 func show_combat():
- screen="combat"; fx_units={}; begin_overlay(combat_bg(),.28)
+ screen="combat"; fx_units={}; begin_overlay(combat_bg(),.16)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
  var place="Fiume della Vita · "+RIVER_DIFFICULTIES[river_difficulty].name+" · nemici Lv "+str(RIVER_DIFFICULTIES[river_difficulty].enemy_level) if combat_context=="river" else "Giga Castello di Aurelian · Piano %d/20"%aurelian_floor if combat_context=="macro3" else "Castello Piccolo · Piano %d/7"%castle2_floor if combat_context=="macro2_castle" else "Chiesa Grande · Piano %d/15"%church_floor if combat_context=="macro2" and macro2_node=="cattedrale" else "Lordran Macroarea 2 · "+MACRO2_POIS.filter(func(x): return x.id==macro2_node)[0].name if combat_context=="macro2" else "Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
- overlay_label("Vittoria!" if victory_active else "Combattimento · Turno %d · "%combat_round+place,Vector2(0,6),Vector2(vs.x,52),38 if victory_active else 34)
+ var title_bar=Panel.new(); title_bar.position=Vector2(8,6); title_bar.size=Vector2(vs.x-16,54); title_bar.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.05,.72))); overlay.add_child(title_bar)
+ overlay_label("Vittoria!" if victory_active else "Turno %d · "%combat_round+place,Vector2(24,10),Vector2(vs.x-360,46),30 if victory_active else 27,HORIZONTAL_ALIGNMENT_LEFT)
  var hud_h=348.0 if land else 452.0
  var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
- var ground=Polygon2D.new(); ground.polygon=PackedVector2Array([field.position+Vector2(field.size.x*.08,field.size.y*.32),field.position+Vector2(field.size.x*.92,field.size.y*.32),field.end,Vector2(field.position.x,field.end.y)]); ground.color=Color(.05,.04,.08,.42); overlay.add_child(ground)
- # turn rail
- var order=[]
- for h in party: order.append(HEROES[h.id].name.left(1))
- for e in enemies: order.append(e.name.left(1))
- for i in order.size():
-  var chip=Label.new(); chip.text=order[i]; chip.position=Vector2(10,76+i*50); chip.size=Vector2(42,42); chip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; chip.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; chip.add_theme_font_size_override("font_size",22); chip.add_theme_stylebox_override("normal",gold_panel(Color(.55,.38,.10,.95) if i==0 else Color(.06,.06,.11,.88))); overlay.add_child(chip)
+ var ground=Polygon2D.new(); ground.polygon=PackedVector2Array([field.position+Vector2(field.size.x*.08,field.size.y*.32),field.position+Vector2(field.size.x*.92,field.size.y*.32),field.end,Vector2(field.position.x,field.end.y)]); ground.color=Color(.03,.025,.06,.20); overlay.add_child(ground)
  var uw=field.size.x*(.15 if land else .22); var uh=minf(field.size.y*.46,uw*1.55)
  if boss_index>=0 or combat_context=="palude":
   var bw=field.size.x*.34; var bh=minf(field.size.y*.86,bw*1.35)
@@ -2626,74 +2655,121 @@ func show_combat():
   else:
    if h.id=="julian" and servo_pct()>0 and h.hp>0: add_arsene_unit(overlay,pos,Vector2(uw,uh))
    add_combat_unit(overlay,hero_combat_sprite(h.id,i),pos,Vector2(uw,uh),"Pharos Orso" if is_pharos_bear(h.id) else "Dante · Devil Trigger" if is_dante_devil(h.id) else HEROES[h.id].name,h.hp,h.maxhp,hero_combat_flip(h.id,i),"hero_%d"%i)
- # HUD panel
- var hud=TextureRect.new(); hud.texture=load("res://assets/ui/combat_panel.png"); hud.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; hud.stretch_mode=TextureRect.STRETCH_SCALE; hud.position=Vector2(8,vs.y-hud_h-8); hud.size=Vector2(vs.x-16,hud_h); overlay.add_child(hud)
+ # HUD pulita (28 dicembre): carte essenziali, dadi, Tris a destra, azioni.
+ var hud=Panel.new(); hud.position=Vector2(8,vs.y-hud_h-8); hud.size=Vector2(vs.x-16,hud_h); hud.add_theme_stylebox_override("panel",gold_panel(Color(.025,.025,.055,.94))); overlay.add_child(hud)
  var inner_w=hud.size.x-32; var card_w=(inner_w-16)/3.0
  for i in party.size():
-  var h=party[i]; var card=Label.new(); card.position=hud.position+Vector2(16+i*(card_w+8),12); card.size=Vector2(card_w,74 if land else 92); card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d · -12%%/round"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s Orso %d/4 · +50%% danni\nHP %d/%d · Dado: %s"%[HEROES[h.id].name,combat_round-3,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_pharos_bear(h.id) else ("Dante · Devil Trigger · +50%% danni · +30%% statistiche%s\nHP %d/%d · Dado: %s"%[(" · Immune %d turni"%dante_devil_immune) if dante_devil_immune>0 else "",max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"]) if is_dante_devil(h.id) else ("%s · %s\nHP %d/%d · Dado: %s"%[HEROES[h.id].role,HEROES[h.id].name,max(h.hp,0),h.maxhp,dice[assigned[i]] if assigned.has(i) else "—"])
-  if h.id in ["julian","dante","nix","malenia"] and i!=swallowed_idx: card.text+="\n"+kit_text(h)
-  card.add_theme_font_size_override("font_size",19); card.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.95))); overlay.add_child(card)
-  if assigned.has(i):
-   ui_icon(face_icon_name(dice[assigned[i]]),card.position+Vector2(5,5),Vector2(38,38))
-   if assigned[i]<dice_ids.size(): ui_icon(die_body_icon(dice_ids[assigned[i]]),card.position+Vector2(45,9),Vector2(32,32))
+  var h=party[i]; var card=Label.new(); card.position=hud.position+Vector2(16+i*(card_w+8),10); card.size=Vector2(card_w,72 if land else 84); card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+  var action="ESTUS (niente dado)" if estus_users.has(i) else "Dado: "+(dice[assigned[i]] if assigned.has(i) else "—")
+  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s · %s%s\nHP %d/%d · %s"%[HEROES[h.id].role,HEROES[h.id].name," · Orso" if is_pharos_bear(h.id) else " · DEVIL" if is_dante_devil(h.id) else "",max(h.hp,0),h.maxhp,action])
+  card.add_theme_font_size_override("font_size",20); card.add_theme_stylebox_override("normal",gold_panel(Color(.10,.03,.04,.96) if h.hp<=0 else Color(.07,.07,.12,.96))); overlay.add_child(card)
+  if assigned.has(i): ui_icon(face_icon_name(dice[assigned[i]]),card.position+Vector2(6,6),Vector2(34,34))
+  elif estus_users.has(i): ui_icon("heal",card.position+Vector2(6,6),Vector2(34,34))
  if victory_active:
   var vicons=victory_icons if not victory_icons.is_empty() else ["yellow_star"]
   var vix=vs.x/2-float(vicons.size())*30.0
-  for vi in vicons.size(): ui_icon(vicons[vi],Vector2(vix+vi*60,hud.position.y+(92 if land else 110)),Vector2(56,56))
-  var vp=Label.new(); vp.position=hud.position+Vector2(24,150 if land else 168); vp.size=Vector2(hud.size.x-48,98 if land else 138); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.clip_text=true; vp.custom_minimum_size=Vector2(hud.size.x-48,0); vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",22); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp); vp.size=Vector2(hud.size.x-48,98 if land else 138); vp.set_deferred("size",vp.size)
+  for vi in vicons.size(): ui_icon(vicons[vi],Vector2(vix+vi*60,hud.position.y+(92 if land else 104)),Vector2(56,56))
+  var vp=Label.new(); vp.position=hud.position+Vector2(24,150 if land else 166); vp.size=Vector2(hud.size.x-48,98 if land else 136); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.clip_text=true; vp.custom_minimum_size=Vector2(hud.size.x-48,0); vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",22); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp); vp.size=Vector2(hud.size.x-48,98 if land else 136); vp.set_deferred("size",vp.size)
   overlay_button("Continua",Vector2(vs.x/2-170,hud.position.y+hud_h-82),Vector2(340,66),func(): victory_active=false; victory_continue.call(),30)
   play_pending_fx(); return
- overlay_button("Oggetti",Vector2(vs.x-176,62),Vector2(152,54),func(): item_panel_open=true; show_combat(),23)
- overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(0,hud.position.y-62),Vector2(vs.x,28),17)
+ overlay_button("Dadi",Vector2(vs.x-330,12),Vector2(142,44),func(): dice_panel_open=true; show_combat(),22)
+ overlay_button("Oggetti",Vector2(vs.x-176,12),Vector2(152,44),func(): item_panel_open=true; show_combat(),22)
  var tris=tris_info()
- if tris[1]!="":
-  overlay_label(tris[1],Vector2(0,hud.position.y-36),Vector2(vs.x,30),22)
-  ui_icon("dice_trio",Vector2(vs.x/2-190,hud.position.y-44),Vector2(46,46))
- var dice_y=hud.position.y+(98 if land else 116)
- var dw=minf(118,(inner_w-50)/6.0); var total=dw*6+50; var dx=(vs.x-total)/2
+ var dice_y=hud.position.y+(84 if land else 106)
+ var dw=minf(104,(inner_w-150)/6.0); var total=dw*6+50; var dx=24.0
  for i in dice.size():
-  var b=overlay_button("\n"+dice[i]+(" ✓" if assigned.values().has(i) else ""),Vector2(dx+i*(dw+10),dice_y),Vector2(dw,78),func():
+  var owner=-1
+  for hi in assigned.keys():
+   if assigned[hi]==i: owner=hi
+  var b=overlay_button("\n"+dice[i]+((" · "+HEROES[party[owner].id].name) if owner>=0 else ""),Vector2(dx+i*(dw+10),dice_y),Vector2(dw,82),func():
    if selected_die==i and i<dice_ids.size() and dice_ids[i]=="eternity" and not eternity_used: eternity_choosing=true
-   selected_die=i; show_combat(),22)
+   selected_die=i; show_combat(),19)
   var dtint=Color.WHITE
-  if assigned.values().has(i): dtint.a=.55
-  ui_icon(face_icon_name(dice[i]),Vector2(dx+i*(dw+10)+dw/2-23,dice_y+2),Vector2(46,46),dtint)
-  if i<dice_ids.size(): ui_icon(die_body_icon(dice_ids[i]),Vector2(dx+i*(dw+10)+2,dice_y+2),Vector2(38,38),dtint)
+  if owner>=0: dtint.a=.55
+  ui_icon(face_icon_name(dice[i]),Vector2(dx+i*(dw+10)+dw/2-22,dice_y+3),Vector2(44,44),dtint)
   if i<dice_ids.size() and dice_ids[i]!="ivory":
+   ui_icon(die_body_icon(dice_ids[i]),Vector2(dx+i*(dw+10)+2,dice_y+2),Vector2(34,34),dtint)
    var bs=gold_panel(Color(.10,.08,.14,.95)); bs.border_color=die_rarity_color(dice_ids[i]); bs.set_border_width_all(3); b.add_theme_stylebox_override("normal",bs)
    b.tooltip_text=die_name(dice_ids[i])+" — "+UNIQUE_DICE[dice_ids[i]].effect
   if dice[i]=="Cura": b.add_theme_color_override("font_color",Color(.35,1,.45))
   elif dice[i]=="Difendi": b.add_theme_color_override("font_color",Color(.65,.85,1))
-  if i==selected_die: b.add_theme_stylebox_override("normal",gold_panel(Color(.42,.28,.07,.98)))
- if selected_die>=0 and selected_die<dice_ids.size():
-  var sid=dice_ids[selected_die]
-  ui_icon(die_body_icon(sid),Vector2(16,hud.position.y-100),Vector2(46,46))
-  overlay_label(die_name(sid)+" · "+die_rarity_label(sid)+(" · "+UNIQUE_DICE[sid].effect+(" Tocca di nuovo il dado per scegliere la faccia." if sid=="eternity" and not eternity_used else "") if sid!="ivory" else " · facce: "+die_faces_text(sid)),Vector2(68,hud.position.y-92),Vector2(vs.x-92,30),17)
- var ay=dice_y+92; var aw=(inner_w-16)/3.0
- if eternity_choosing and selected_die>=0 and selected_die<dice_ids.size() and dice_ids[selected_die]=="eternity" and not eternity_used:
+  if i==selected_die:
+   var sel_style=gold_panel(Color(.42,.28,.07,.98)); sel_style.border_color=Color(1,.85,.35); sel_style.set_border_width_all(4); b.add_theme_stylebox_override("normal",sel_style)
+ # Logo Tris a destra, vicino ai dadi: sempre visibile, acceso quando attivo.
+ var tris_x=dx+total+14
+ ui_icon("dice_trio",Vector2(tris_x,dice_y),Vector2(64,64),Color.WHITE if tris[1]!="" else Color(1,1,1,.38))
+ overlay_label(tris[1] if tris[1]!="" else "TRIS\n+10% danni\n(3 uguali)",Vector2(tris_x-8,dice_y+64),Vector2(92,54),15)
+ var ay=dice_y+(90 if land else 96); var aw=(inner_w-16)/3.0
+ if estus_pick_user or estus_pick_target>=0:
+  overlay_label("Estus: scegli chi la usa (perde il dado di questo round)" if estus_pick_user else "Estus: %s cura/rianima chi? (75%% HP, 1 solo eroe)"%HEROES[party[estus_pick_target].id].name,Vector2(24,ay-28),Vector2(vs.x-48,28),20)
+  for hi in party.size():
+   var hb=overlay_button(HEROES[party[hi].id].name+("\nHP %d/%d"%[max(party[hi].hp,0),party[hi].maxhp]),Vector2(32+hi*(aw+8),ay),Vector2(aw,58),estus_choose_hero.bind(hi),20)
+   hb.disabled=hi==swallowed_idx or (estus_pick_user and (party[hi].hp<=0 or estus_users.has(hi))) or (estus_pick_target>=0 and party[hi].hp>=party[hi].maxhp)
+ elif eternity_choosing and selected_die>=0 and selected_die<dice_ids.size() and dice_ids[selected_die]=="eternity" and not eternity_used:
   var efaces=["Cura","Difendi","Salta","2","3","4","5","6"]; var ew=(inner_w-70)/8.0
   for fi in efaces.size():
    overlay_button(efaces[fi],Vector2(32+fi*(ew+5),ay),Vector2(ew,58),func(): dice[selected_die]=efaces[fi]; eternity_used=true; eternity_choosing=false; log_lines.append("Dado dell'Eternità: faccia scelta %s (una volta per combattimento)"%efaces[fi]); play_sfx("dice"); show_combat(),20)
  else:
   for hi in party.size():
-   var ab=overlay_button(HEROES[party[hi].id].role+" · "+HEROES[party[hi].id].name+(" 🌀" if hi==swallowed_idx else ""),Vector2(32+hi*(aw+8),ay),Vector2(aw,58),assign_die.bind(hi),22); ab.disabled=hi==swallowed_idx or party[hi].hp<=0
- var cy=ay+68
- if reroll_limit()>0 or has_relic("kings_die"):
-  overlay_button("Conferma round",Vector2(vs.x/2-350,cy),Vector2(280,64),resolve_round,25)
-  if has_relic("kings_die"):
-   var kb=overlay_button("King → 6",Vector2(vs.x/2-58,cy),Vector2(180,64),kings_transform,22); kb.disabled=kings_used or selected_die<0
-  else:
-   var rb=overlay_button("Ritira %d/%d"%[combat_loaded_used,reroll_limit()],Vector2(vs.x/2-58,cy),Vector2(180,64),reroll_selected_die,22); rb.disabled=combat_loaded_used>=reroll_limit() or selected_die<0
- else: overlay_button("Conferma round",Vector2(vs.x/2-230,cy),Vector2(340,64),resolve_round,27)
- var eb=overlay_button("Estus %d · 75%%"%state.estus,Vector2(vs.x/2+134,cy),Vector2(150,64),func(): use_heal_combat("estus"),24); eb.alignment=HORIZONTAL_ALIGNMENT_RIGHT
- ui_icon("heal",Vector2(vs.x/2+140,cy+7),Vector2(50,50))
+   var label_text=HEROES[party[hi].id].name+(" · ESTUS" if estus_users.has(hi) else " · "+dice[assigned[hi]] if assigned.has(hi) else " · scegli dado")
+   var ab=overlay_button(label_text,Vector2(32+hi*(aw+8),ay),Vector2(aw,58),assign_die.bind(hi),21); ab.disabled=hi==swallowed_idx or party[hi].hp<=0 or estus_users.has(hi) or selected_die<0
+ var cy=ay+(64 if land else 68)
+ var required=0
+ for i in party.size():
+  if party[i].hp>0 and i!=swallowed_idx and not estus_users.has(i): required+=1
+ var confirm_btn=overlay_button("Conferma round (%d/%d)"%[assigned.size(),required],Vector2(24,cy),Vector2(minf(360,vs.x*.42),64),resolve_round,25)
+ confirm_btn.disabled=assigned.size()<required or estus_pick_user or estus_pick_target>=0
+ var action_x=24+minf(360,vs.x*.42)+12
+ if has_relic("kings_die"):
+  var kb=overlay_button("King → 6",Vector2(action_x,cy),Vector2(150,64),kings_transform,21); kb.disabled=kings_used or selected_die<0
+ elif reroll_limit()>0:
+  var rb=overlay_button("Ritira %d/%d"%[combat_loaded_used,reroll_limit()],Vector2(action_x,cy),Vector2(150,64),reroll_selected_die,21); rb.disabled=combat_loaded_used>=reroll_limit() or selected_die<0
+ ensure_estus()
+ var eb=overlay_button("Estus %d"%int(state.estus) if state.get("estus_unlocked",false) else "Estus 🔒",Vector2(vs.x-176,cy),Vector2(152,64),func(): use_heal_combat("estus"),23)
+ eb.disabled=not state.get("estus_unlocked",false) or int(state.estus)<=0 or estus_pick_user or estus_pick_target>=0
+ eb.tooltip_text="Regalo di Garron: un eroe la usa al posto del dado, cura/rianima 1 compagno del 75% HP" if state.get("estus_unlocked",false) else "Non ancora ottenuta: è un regalo del fabbro Garron"
+ ui_icon("heal",Vector2(vs.x-170,cy+8),Vector2(48,48),Color.WHITE if state.get("estus_unlocked",false) and int(state.estus)>0 else Color(1,1,1,.35))
+ if estus_pick_user or estus_pick_target>=0:
+  overlay_button("Annulla Estus",Vector2(action_x,cy),Vector2(190,64),func(): estus_pick_user=false; estus_pick_target=-1; show_combat(),21)
  play_pending_fx()
+ if dice_panel_open: show_combat_dice_panel()
  if item_panel_open: show_item_panel("combat")
- if log_lines.size()>0: overlay_label(" · ".join(log_lines.slice(-2)),Vector2(32,cy+66),Vector2(vs.x-64,34),17)
+ if not state.get("rules_seen",false): show_rules_panel()
+ elif log_lines.size()>0 and not dice_panel_open and not item_panel_open: overlay_label(log_lines[-1],Vector2(24,cy+66),Vector2(vs.x-48,32),16)
+
+func show_rules_panel():
+ # Primo combattimento della partita: regole in 3 righe, Tris incluso.
+ var vs=get_viewport_rect().size
+ var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.66))); overlay.add_child(dim)
+ var pw=minf(760,vs.x-40); var ph=360.0; var px=(vs.x-pw)/2; var py=(vs.y-ph)/2
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.025,.055,.98))); overlay.add_child(panel)
+ overlay_label("Regole di DICES",Vector2(px+24,py+16),Vector2(pw-48,54),36)
+ ui_icon("dice_trio",Vector2(px+pw-104,py+12),Vector2(76,76))
+ overlay_label("Ogni round tiri 6 dadi: assegna 1 dado a Tank, DPS e Supporto. Numero = attacco, Cura = cura, Difendi = difesa, Salta = niente azione.\nTRIS: se i 3 eroi hanno la stessa faccia, +10% danni del party quel round (+15% con Tris di 6).\nChi usa l'Estus non usa un dado quel round: cura/rianima 1 solo compagno del 75% HP.",Vector2(px+30,py+84),Vector2(pw-60,180),23,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_button("Ho capito",Vector2(px+pw/2-170,py+ph-86),Vector2(340,64),func(): state["rules_seen"]=true; save_game(); play_sfx("click"); show_combat(),27)
+func show_combat_dice_panel():
+ # Menu dadi in combattimento: i 6 dadi equipaggiati, faccia uscita, a chi
+ # sono assegnati, facce possibili ed effetto. Ordinato, niente muro di testo.
+ var vs=get_viewport_rect().size; var pw=minf(820,vs.x-32); var px=(vs.x-pw)/2; var py=maxf(64,vs.y*.07); var ph=minf(860,vs.y-py-24)
+ var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.025,.055,.98))); overlay.add_child(panel)
+ overlay_label("DADI EQUIPAGGIATI (6)",Vector2(px+24,py+10),Vector2(pw-48,48),30)
+ overlay_label("Tocca un dado in basso, poi l'eroe a cui assegnarlo. Tris (3 facce uguali): +10% danni, Tris di 6: +15%.",Vector2(px+24,py+58),Vector2(pw-48,44),18)
+ var row_h=(ph-190)/6.0
+ for i in dice.size():
+  var id=dice_ids[i] if i<dice_ids.size() else "ivory"; var y=py+108+i*row_h
+  var owner=-1
+  for hi in assigned.keys():
+   if assigned[hi]==i: owner=hi
+  var row=Panel.new(); row.position=Vector2(px+18,y); row.size=Vector2(pw-36,row_h-8); row.add_theme_stylebox_override("panel",gold_panel(Color(.16,.12,.04,.97) if i==selected_die else Color(.05,.05,.09,.96))); overlay.add_child(row)
+  ui_icon(die_body_icon(id),Vector2(px+28,y+8),Vector2(row_h-24,row_h-24))
+  ui_icon(face_icon_name(dice[i]),Vector2(px+row_h+16,y+8),Vector2(row_h-24,row_h-24))
+  var effect=UNIQUE_DICE[id].effect if UNIQUE_DICE.has(id) else "Dado base evolutivo dal Fabbro."
+  overlay_label("%s · %s\nUscito: %s%s · Facce: %s\n%s"%[die_name(id),die_rarity_label(id),dice[i],(" → "+HEROES[party[owner].id].name) if owner>=0 else " · libero",die_faces_text(id),effect],Vector2(px+row_h*2+18,y+6),Vector2(pw-row_h*2-54,row_h-14),17,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_button("Chiudi",Vector2(px+pw/2-150,py+ph-72),Vector2(300,58),func(): dice_panel_open=false; show_combat(),25)
 
 func panel_style(c):
- var s=StyleBoxFlat.new(); s.bg_color=c; s.corner_radius_top_left=10; s.corner_radius_top_right=10; s.corner_radius_bottom_left=10; s.corner_radius_bottom_right=10; s.content_margin_left=8; s.content_margin_right=8; s.content_margin_top=6; s.content_margin_bottom=6; return s
+ var s=StyleBoxFlat.new(); s.bg_color=c; s.set_corner_radius_all(12); s.anti_aliasing=true; s.shadow_color=Color(0,0,0,.55); s.shadow_size=6; s.shadow_offset=Vector2(0,3); s.content_margin_left=8; s.content_margin_right=8; s.content_margin_top=6; s.content_margin_bottom=6; return s
 func gold_panel(c):
  var st=panel_style(c); st.border_color=Color(.78,.58,.22,.95); st.set_border_width_all(2); st.set_corner_radius_all(14); return st
 func add_arsene_unit(parent,hero_pos,hero_size):
@@ -2734,21 +2810,52 @@ func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key=""):
  var bar_w=unit_size.x*.72; var bar_x=pos.x+unit_size.x/2-bar_w/2; var bar_y=pos.y+unit_size.y-68
  var bar_bg=ColorRect.new(); bar_bg.position=Vector2(bar_x,bar_y); bar_bg.size=Vector2(bar_w,10); bar_bg.color=Color(.08,.02,.02,.92); parent.add_child(bar_bg)
  var bar_fill=ColorRect.new(); bar_fill.position=Vector2(bar_x+1,bar_y+1); bar_fill.size=Vector2(maxf(0,(bar_w-2)*clampf(float(hp)/maxf(1.0,float(maxhp)),0,1)),8); bar_fill.color=Color(.92,.12,.12,1); parent.add_child(bar_fill)
- var plate=Label.new(); var pw=maxf(unit_size.x*.84,150); plate.position=Vector2(pos.x+unit_size.x/2-pw/2,pos.y+unit_size.y-58); plate.size=Vector2(pw,58); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; plate.clip_text=true; plate.custom_minimum_size=Vector2(pw,0); plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="%s\n%d/%d"%[unit_name,max(hp,0),maxhp]; plate.add_theme_font_size_override("font_size",16); plate.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.72))); parent.add_child(plate); plate.size=Vector2(pw,58); plate.set_deferred("size",plate.size)
+ var plate=Label.new(); var pw=maxf(unit_size.x*.84,150); plate.position=Vector2(pos.x+unit_size.x/2-pw/2,pos.y+unit_size.y-58); plate.size=Vector2(pw,50); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; plate.clip_text=true; plate.custom_minimum_size=Vector2(pw,0); plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="%s\n%d/%d"%[unit_name,max(hp,0),maxhp]; plate.add_theme_font_size_override("font_size",15); plate.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.62))); parent.add_child(plate); plate.size=Vector2(pw,50); plate.set_deferred("size",plate.size)
 func add_sprite(parent,img,text):
  var v=VBoxContainer.new(); v.size_flags_horizontal=Control.SIZE_EXPAND_FILL; parent.add_child(v); var t=TextureRect.new(); t.custom_minimum_size=Vector2(180,230); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  if ResourceLoader.exists(img): t.texture=load(img)
  v.add_child(t); var l=Label.new(); l.text=text; l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size",20); v.add_child(l)
 func use_heal_combat(kind):
- if state[kind]>0:
-  state[kind]-=1
-  for i in party.size():
-   if party[i].hp>0 and i!=swallowed_idx: queue_fx("hero_%d"%i,"+%d"%mini(party[i].maxhp-party[i].hp,int(party[i].maxhp*.75*heal_mult())),Color(.45,2,.45),"heal" if i==0 else "")
-  heal_party(.75); show_combat()
+ # Estus (Salvatore 28 dicembre): la usa UN eroe, che quel round NON usa un
+ # dado; cura 75% HP di UN solo compagno e puo' rianimarlo.
+ if kind!="estus": return
+ ensure_estus()
+ if not state.get("estus_unlocked",false) or int(state.estus)<=0 or victory_active: return
+ estus_pick_user=true; estus_pick_target=-1; selected_die=-1; play_sfx("click"); show_combat()
+func estus_choose_hero(idx):
+ if estus_pick_user:
+  if party[idx].hp<=0 or idx==swallowed_idx or estus_users.has(idx): return
+  estus_pick_user=false; estus_pick_target=idx; play_sfx("click"); show_combat(); return
+ if estus_pick_target>=0:
+  var user=estus_pick_target
+  if idx==swallowed_idx or (party[idx].id=="malenia" and malenia_guaranteed_dead): return
+  if party[idx].hp>0 and party[idx].hp>=party[idx].maxhp: return
+  ensure_estus()
+  if not state.get("estus_unlocked",false) or int(state.estus)<=0: estus_pick_target=-1; show_combat(); return
+  state.estus=int(state.estus)-1; estus_users[user]=true; assigned.erase(user); selected_die=-1
+  var was_dead=party[idx].hp<=0
+  var amount=int(ceil(party[idx].maxhp*.75*heal_mult()))
+  party[idx].hp=mini(party[idx].maxhp,maxi(0,party[idx].hp)+amount)
+  queue_fx("hero_%d"%idx,("RIANIMATO +%d" if was_dead else "+%d ESTUS")%amount,Color(.45,2,.45),"heal","hero_%d"%user,was_dead)
+  log_lines.append("Estus: %s la usa (niente dado questo round) e %s %s per %d HP (75%% HP max, 1 solo eroe). Cariche rimaste %d"%[HEROES[party[user].id].name,"rianima" if was_dead else "cura",HEROES[party[idx].id].name,amount,int(state.estus)])
+  estus_pick_target=-1; save_game(); show_combat()
 func alive_enemies(): return enemies.filter(func(e): return e.hp>0)
+func maybe_boss_heal():
+ # Boss: si cura HP x3 (Salvatore 28 dicembre): a 75%/50%/25% HP, una volta
+ # per soglia, +10% HP max, dichiarato in log e a schermo. Mai da morto.
+ if boss_heals_used>=3 or not (is_boss_combat() or combat_context=="palude"): return
+ for e in enemies:
+  if e.hp<=0: continue
+  if not (e.get("palude",false) or e.get("campanaro",false) or e.get("sacerdotessa",false) or e.get("aurelian",false) or boss_index>=0): continue
+  var threshold=.75-.25*boss_heals_used
+  if float(e.hp)<=float(e.maxhp)*threshold:
+   boss_heals_used+=1; var amount=int(ceil(e.maxhp*.10)); e.hp=mini(e.maxhp,e.hp+amount)
+   queue_fx("enemy_%d"%enemies.find(e),"+%d CURA BOSS %d/3"%[amount,boss_heals_used],Color(.45,2,.45),"heal","",true)
+   log_lines.append("%s si cura +%d HP (10%% HP max, cura %d/3 alle soglie 75/50/25%% HP)"%[e.name,amount,boss_heals_used])
+  return
 func resolve_round():
  var required=0
- for i in party.size(): if party[i].hp>0 and i!=swallowed_idx: required+=1
+ for i in party.size(): if party[i].hp>0 and i!=swallowed_idx and not estus_users.has(i): required+=1
  if assigned.size()<required: return
  pending_fx=[]; play_sfx("dice"); log_lines=[]; resolving=true; resolution_poses={}
  for ri in assigned.keys(): resolution_poses[ri]=face_pose(dice[assigned[ri]])
@@ -2771,13 +2878,18 @@ func resolve_round():
   if bear and face in ["Cura","Difendi"]:
    log_lines.append("Pharos Orso: dado %s inefficace"%face)
   elif face=="Cura":
-   if hero.role=="Supporto":
+   # Cure riviste (Salvatore 28 dicembre): Supporto 10% a tutto il party,
+   # Vesper 25% solo su se stessa, Tank/DPS 5% solo su se stessi.
+   if hero.role=="Supporto" and h.id!="vesper":
     for pi in party.size():
-     if party[pi].hp>0 and pi!=swallowed_idx: queue_fx("hero_%d"%pi,"+%d"%mini(party[pi].maxhp-party[pi].hp,int(party[pi].maxhp*.25*heal_mult())),Color(.45,2,.45),"heal" if pi==0 else "","",false,"hero_%d"%hi)
-    heal_party(.25); var dead=party.filter(func(x): return x.hp<=0 and not (x.id=="malenia" and malenia_guaranteed_dead))
-    if dead.size()>0 and state.revives<3: dead[0].hp=int(dead[0].maxhp*.5); state.revives+=1; log_lines.append(hero.name+" rianima un compagno")
+     if party[pi].hp>0 and pi!=swallowed_idx: queue_fx("hero_%d"%pi,"+%d"%mini(party[pi].maxhp-party[pi].hp,int(party[pi].maxhp*.10*heal_mult())),Color(.45,2,.45),"heal" if pi==0 else "","",false,"hero_%d"%hi)
+    heal_party(.10); log_lines.append(hero.name+": Cura party 10% HP max")
+    var dead=party.filter(func(x): return x.hp<=0 and not (x.id=="malenia" and malenia_guaranteed_dead))
+    if dead.size()>0 and state.revives<3: dead[0].hp=int(dead[0].maxhp*.5); state.revives+=1; log_lines.append(hero.name+" rianima un compagno al 50% HP")
    elif h.id=="malenia" and malenia_ultima_rounds>0: log_lines.append("Ultima Lama: Malenia non è curabile, resta a 1 HP")
-   else: queue_fx("hero_%d"%hi,"+%d"%mini(h.maxhp-h.hp,int(h.maxhp*.15*heal_mult())),Color(.45,2,.45),"heal","",false,"hero_%d"%hi); h.hp=min(h.maxhp,h.hp+int(h.maxhp*.15*heal_mult()))
+   else:
+    var self_pct=.25 if h.id=="vesper" else .05
+    queue_fx("hero_%d"%hi,"+%d"%mini(h.maxhp-h.hp,int(h.maxhp*self_pct*heal_mult())),Color(.45,2,.45),"heal","",false,"hero_%d"%hi); h.hp=min(h.maxhp,h.hp+int(h.maxhp*self_pct*heal_mult())); log_lines.append("%s: Cura %d%% HP max su se stesso"%[hero.name,int(self_pct*100)])
    if assigned_die_id(hi)=="tides" and h.hp>0 and not (h.id=="malenia" and malenia_ultima_rounds>0):
     h.hp=min(h.maxhp,h.hp+int(h.maxhp*.10*heal_mult())); queue_fx("hero_%d"%hi,"+10% MAREE",Color(.45,1.6,2),"heal","",false,"hero_%d"%hi); log_lines.append("Dado delle Maree: %s cura extra +10%% HP max"%hero.name)
   elif face=="Difendi":
@@ -2844,6 +2956,7 @@ func resolve_round():
    st.hp-=sdmg; queue_fx("enemy_%d"%enemies.find(st),"-%d ARSENÉ"%sdmg,Color(1.5,.7,2),"hit","arsene")
    log_lines.append("Arsené Agisce: Arsené (%d%%) colpisce %s per %d danni"%[int(round(servo_pct()*100)),st.name,sdmg])
    if st.hp<=0: on_enemy_killed(st,ji)
+ maybe_boss_heal()
  if alive_enemies().is_empty(): combat_won(); return
  for hi2 in party.size():
   var hh=party[hi2]
@@ -2925,6 +3038,7 @@ func resolve_round():
   if boss_index>=0: play_music(BOSSES[boss_index].music)
   elif combat_context=="palude": play_music(palude_music)
  if dante_devil_immune>0 and combat_round>dante_devil_immune_round: dante_devil_immune-=1
+ maybe_boss_heal()
  if party.all(func(h): return h.hp<=0): defeat(); return
  if alive_enemies().is_empty(): combat_won(); return
  combat_round+=1
@@ -3031,7 +3145,7 @@ func combat_won():
  var gold=RIVER_DIFFICULTIES[river_difficulty].gold if combat_context=="river" else (600 if church_floor==15 else 70+church_floor*15) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[0] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][0] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[0] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=RIVER_DIFFICULTIES[river_difficulty].shards if combat_context=="river" else (16 if church_floor==15 else 2+church_floor/3) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[1] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][1] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[1] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
  var is_elite=(combat_context=="castle" and castle_node=="elite") or (combat_context=="macro2" and (macro2_node=="ponte" or (macro2_node=="cattedrale" and church_floor in [5,10]))) or (combat_context=="macro2_castle" and castle2_floor==7) or (combat_context=="macro3" and aurelian_floor in [5,10,15])
  var got=add_loot(gold,shards,true,is_boss_combat(),is_elite); gold=got[0]; shards=got[1]
- # Progressione account: XP account (mai in calo), Stelle Gialle = nemici sconfitti,
+ # Progressione account: XP account (mai in calo), Stelle Gialle 1/vittoria (+1 speciale, 0 ripetizioni),
  # Stelle Nere: elite 0, miniboss 1, boss 2. Ripetizioni gia' completate: XP dimezzata.
  ensure_progression()
  var defeated=maxi(combat_kills,enemies.filter(func(e): return e.hp<=0).size())
@@ -3040,10 +3154,15 @@ func combat_won():
  var xp_gain=RIVER_DIFFICULTIES[river_difficulty].xp if combat_context=="river" else lordran_combat_xp(defeated,is_elite)
  if repeat: xp_gain=int(xp_gain/2)
  var black_gain=2 if is_boss_combat() else 1 if (combat_is_miniboss and not is_elite) or (combat_context=="cave" and cave_room==7) else 0 # Gargouille Custode = miniboss
- state.yellow_stars=int(state.yellow_stars)+defeated; state.black_stars=int(state.black_stars)+black_gain
+ if repeat: black_gain=0 # Stelle Nere solo alla prima vittoria: niente farm sui boss ripetibili
+ # Stelle Gialle riviste (28 dicembre, "troppe stelle"): 1 per combattimento
+ # vinto la prima volta, +1 se elite/miniboss/boss, 0 nelle ripetizioni.
+ # (Prima: 1 per nemico = decine a spedizione.) Fiume: 3 come da dialogo Vehra.
+ var yellow_gain=3 if combat_context=="river" else 0 if repeat else 1+(1 if is_elite or combat_is_miniboss or is_boss_combat() else 0)
+ state.yellow_stars=int(state.yellow_stars)+yellow_gain; state.black_stars=int(state.black_stars)+black_gain
  var xp_msgs=gain_account_xp(xp_gain,"combattimento"+(" ripetuto, XP dimezzata" if repeat else ""))
- victory_icons=["yellow_star"]+(["black_star"] if black_gain>0 else [])
- victory_loot=xp_msgs+["+%d Stelle Gialle (1 per nemico sconfitto, totale %d)"%[defeated,int(state.yellow_stars)]]+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro%s"%[gold,"" if combat_context=="river" else " non assicurato"],"+%d Schegge%s"%[shards,"" if combat_context=="river" else " non assicurate"],rune_text() if combat_context=="river" else loot_text(),pact_text(),relic_text()]
+ victory_icons=(["yellow_star"] if yellow_gain>0 else [])+(["black_star"] if black_gain>0 else [])
+ victory_loot=xp_msgs+([ "+%d Stelle Gialle (totale %d)"%[yellow_gain,int(state.yellow_stars)]] if yellow_gain>0 else ["Stelle Gialle: 0 (combattimento già completato)"])+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro%s"%[gold,"" if combat_context=="river" else " non assicurato"],"+%d Schegge%s"%[shards,"" if combat_context=="river" else " non assicurate"],rune_text() if combat_context=="river" else loot_text(),pact_text(),relic_text()]
  if combat_context=="river": victory_loot.append(roll_river_rune())
  var die_drop_msg=roll_unique_die_drop()
  if die_drop_msg!="":
@@ -3060,11 +3179,16 @@ func combat_won():
  # Resta sulla scena del fight: nemici a 0 HP, eroi e musica del combattimento invariati.
  if combat_context=="cave":
   state["cave_room%d_cleared"%cave_room]=true
-  if cave_room==7: state.hammer_found=true; state.teddy_found=true; victory_loot.append("Martello di Garron"); victory_loot.append("Orsetto di pezza"); victory_icons.append("hammer"); victory_icons.append("teddy_bear")
+  if cave_room==7: state.hammer_found=true; victory_loot.append("Martello di Garron"); victory_icons.append("hammer")
   save_game(); victory_continue=func(): show_cave()
  elif combat_context=="palude":
   if swallowed_idx>=0: victory_loot.append("%s liberato dallo stomaco"%HEROES[party[swallowed_idx].id].name); swallowed_idx=-1; swallowed_until_round=-1
-  state.palude_cleared=true; selected_poi="palude"; save_game(); victory_continue=func(): show_continent_map()
+  # Solo se il Divoratore era davvero in campo: niente Palude "liberata" per errore.
+  if enemies.any(func(e): return e.get("palude",false)):
+   state.palude_cleared=true
+   if not state.get("teddy_found",false) and not state.get("teddy_returned",false):
+    state.teddy_found=true; victory_loot.append("Orsetto di pezza (drop del Divoratore: riportalo alla bambina nel Villaggio)"); victory_icons.append("teddy_bear")
+  selected_poi="palude"; save_game(); victory_continue=func(): show_continent_map()
  elif combat_context=="castle":
   castle_mark_done(castle_node)
   if castle_node=="boss": state.castello_cleared=true; victory_loot.append("Cavaliere Campanaro sconfitto — Castello liberato ✓ · dalla prossima spedizione puoi partire dalla Macroarea 2")
@@ -3199,6 +3323,7 @@ func buy_large_dungeon():
 func buy_potion_dungeon():
  if spend_gold(80): state.potions+=1; show_dungeon_merchant()
 func assign_die(idx):
+ if estus_users.has(idx): return
  if selected_die>=0 and party[idx].hp>0 and idx!=swallowed_idx:
   for k in assigned.keys():
    if assigned[k]==selected_die: assigned.erase(k)
@@ -3295,6 +3420,7 @@ const POIS=[
  {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, mercante, stanza maledetta, elite e Cavaliere Campanaro in cima. Consigliato Account Lv 3-4, boss al Lv 4."},
  {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Un potente mostro infesta la palude. Boss consigliato Account Lv 3."}]
 func show_continent_map():
+ if state.get("palude_cleared",false) and not state.get("teddy_found",false) and not state.get("teddy_returned",false): state.palude_cleared=false # save buggato v72: Palude segnata liberata senza averla combattuta (niente orsetto)
  screen="map"; begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size
  var bg=TextureRect.new(); bg.texture=load("res://assets/backgrounds/lordran_macro1.jpg"); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.modulate=Color(.22,.22,.26); overlay.add_child(bg)
@@ -3724,8 +3850,8 @@ func show_cave():
  var pw=minf(700,vs.x-48); var px=(vs.x-pw)/2; var py=vs.y-238; var ph=214.0
  var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.94))); overlay.add_child(panel)
  var msg="Vuoi continuare? Davanti: 5 stanze di combattimento sempre più difficili, poi la Gargouille Custode."
- if cave_room>1 and not cleared: msg="%s vi sbarrano la strada.\nRicompensa: %d oro · %d Schegge%s"%[cave_enemy_text(),CAVE_REWARDS[cave_room][0],CAVE_REWARDS[cave_room][1]," · martello di Garron e orsetto di pezza" if cave_room==7 else ""]
- elif cave_room==7 and cleared: msg="Hai recuperato il martello di Garron e l'orsetto di pezza."
+ if cave_room>1 and not cleared: msg="%s vi sbarrano la strada.\nRicompensa: %d oro · %d Schegge%s"%[cave_enemy_text(),CAVE_REWARDS[cave_room][0],CAVE_REWARDS[cave_room][1]," · martello di Garron" if cave_room==7 else ""]
+ elif cave_room==7 and cleared: msg="Hai recuperato il martello di Garron."
  elif cleared: msg="Stanza ripulita. Vuoi continuare?"
  overlay_label(msg,Vector2(px+24,py+16),Vector2(pw-48,62),30)
  var bw=(pw-72)/2
