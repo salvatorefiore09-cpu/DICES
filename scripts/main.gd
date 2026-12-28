@@ -136,7 +136,7 @@ const PACTS={
 var selected_pact=""; var pact_offers=[]; var betrayal_active=false; var betrayal_heroes=[]
 var lodgings_filter="Tank"; var lodgings_selected="deathwing"; var lodgings_view="classes"
 var relic_choices=[]; var relic_pending_continue=Callable(); var relic_replace_id=""
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":3,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -415,6 +415,58 @@ func extract_loot():
  return [g,sh]
 
 var talent_selected_branch=0; var talent_selected_tier=0
+# --- Progressione account: livello account max 70, 5 potenziamenti abilita' per eroe
+# (requisiti account 10/20/30/40/50, costo 1 Stella Nera), livello eroe individuale
+# potenziato con Stelle Gialle (1 stella = 1 livello, mai sopra il livello account).
+# I vecchi rami secondari restano solo come effetti gia' acquistati, nascosti in UI.
+const ALFA_ACCOUNT_LEVELS=[10,20,30,40,50]
+func ensure_progression():
+ if not state.has("account_level"):
+  var derived=1
+  if state.has("heroes_progress") and state.heroes_progress is Dictionary:
+   for hid in state.heroes_progress:
+    var pr=state.heroes_progress[hid]
+    if pr is Dictionary: derived=maxi(derived,int(pr.get("level",1)))
+  state["account_level"]=derived
+ state["account_level"]=clampi(int(state.account_level),1,70)
+ if not state.has("account_xp"): state["account_xp"]=0
+ state["account_xp"]=maxi(0,int(state.account_xp))
+ if not state.has("black_stars"): state["black_stars"]=0
+ if not state.has("yellow_stars"): state["yellow_stars"]=0
+ state["black_stars"]=maxi(0,int(state.black_stars)); state["yellow_stars"]=maxi(0,int(state.yellow_stars))
+func account_level(): ensure_progression(); return int(state.account_level)
+func account_xp_next(level): return 50+level*10
+func gain_account_xp(amount,source=""):
+ ensure_progression(); var msgs=[]
+ if amount<=0 or int(state.account_level)>=70: return msgs
+ state.account_xp=int(state.account_xp)+amount
+ msgs.append("+%d XP account%s (Lv %d · %d/%d)"%[amount," · "+source if source!="" else "",int(state.account_level),int(state.account_xp),account_xp_next(int(state.account_level))])
+ while int(state.account_level)<70 and int(state.account_xp)>=account_xp_next(int(state.account_level)):
+  state.account_xp=int(state.account_xp)-account_xp_next(int(state.account_level)); state.account_level=int(state.account_level)+1
+  msgs.append("LIVELLO ACCOUNT %d! Limite eroi: %d%s"%[int(state.account_level),int(state.account_level)," · nuovo potenziamento abilita' disponibile (costo 1 Stella Nera)" if int(state.account_level) in ALFA_ACCOUNT_LEVELS else ""])
+ if int(state.account_level)>=70: state.account_xp=0
+ return msgs
+func alfa_owned_count(id):
+ var n=0
+ for t in 5: if has_talent_node(id,0,t): n+=1
+ return n
+func can_buy_alfa(id,tier):
+ ensure_progression()
+ return tier>=0 and tier<5 and not has_talent_node(id,0,tier) and (tier==0 or has_talent_node(id,0,tier-1)) and account_level()>=ALFA_ACCOUNT_LEVELS[tier] and int(state.black_stars)>=1 and hero_level(id)<=account_level()
+func buy_alfa(id,tier):
+ if not can_buy_alfa(id,tier): return
+ state.black_stars=int(state.black_stars)-1; hero_progress(id).talents.append("0-%d"%tier)
+ sync_relic_maxhp(); save_game(); play_sfx("heal"); show_talent_tree()
+func can_level_hero(id):
+ ensure_progression(); return hero_level(id)<mini(70,account_level()) and int(state.yellow_stars)>=1
+func level_up_hero(id):
+ if not can_level_hero(id): return
+ var old_base=hero_base_maxhp(id); state.yellow_stars=int(state.yellow_stars)-1
+ hero_progress(id).level=hero_level(id)+1
+ var delta=hero_base_maxhp(id)-old_base
+ for h in party:
+  if h.id==id and delta>0: h.maxhp+=delta; h.hp+=delta
+ sync_relic_maxhp(); save_game(); play_sfx("heal"); show_heroes()
 func hero_progress(id):
  if not state.has("heroes_progress") or not state.heroes_progress is Dictionary: state["heroes_progress"]={}
  if not state.heroes_progress.has(id) or not state.heroes_progress[id] is Dictionary: state.heroes_progress[id]={"level":1,"xp":0,"talents":[]}
@@ -422,14 +474,10 @@ func hero_progress(id):
  if not pr.has("level"): pr["level"]=1
  if not pr.has("xp"): pr["xp"]=0
  if not pr.has("talents") or not pr.talents is Array: pr["talents"]=[]
- pr.level=clampi(int(pr.level),1,50); pr.xp=maxi(0,int(pr.xp))
+ ensure_progression(); pr.level=clampi(int(pr.level),1,mini(70,int(state.account_level))); pr.xp=maxi(0,int(pr.xp)) # xp eroe: campo legacy, non piu usato
  pr.talents=pr.talents.filter(func(t): return t is String)
  return pr
 func hero_level(id): return int(hero_progress(id).level)
-func xp_next(level): return 60+level*12
-func talent_points_total(id): return mini(10,1+int(hero_level(id)/5)) # 1 punto iniziale +1 ogni 5 livelli: 10 punti entro il Lv 45
-func talent_points_spent(id): return hero_progress(id).talents.size()
-func talent_points_free(id): return maxi(0,talent_points_total(id)-talent_points_spent(id))
 func has_talent_node(id,b,t): return hero_progress(id).talents.has("%d-%d"%[b,t])
 # --- Kit reali DPS + nodi Firma veri (Julian, Dante, Nix, Malenia) ---
 func firma(id,tier): return has_talent_node(id,0,tier)
@@ -485,27 +533,13 @@ func hero_base_maxhp(id): return int(round(HEROES[id].hp*(1.0+(hero_level(id)-1)
 func hero_atk(id): return HEROES[id].atk*(1.0+(hero_level(id)-1)*.025)
 func evolution_text(id):
  var lv=hero_level(id)
- if lv>=50: return "Evoluzione V · Capstone attivo"
- if lv>=40: return "Evoluzione IV"
- if lv>=30: return "Evoluzione III"
- if lv>=20: return "Evoluzione II"
- if lv>=10: return "Evoluzione I"
- return "Forma base · Evoluzione I al Lv 10"
-func gain_xp(amount):
- var msgs=[]
- var party_ids=[]
- for h in party: party_ids.append(h.id)
- for id in HEROES:
-  var gain=amount if party_ids.has(id) else int(amount*.40)
-  if gain<=0: continue
-  var pr=hero_progress(id)
-  if pr.level>=50: continue
-  pr.xp+=gain
-  while pr.level<50 and pr.xp>=xp_next(pr.level):
-   pr.xp-=xp_next(pr.level); pr.level+=1
-   if party_ids.has(id): msgs.append("%s sale al livello %d!%s"%[HEROES[id].name,pr.level," Nuovo punto talento." if pr.level%5==0 and pr.level<=50 else ""])
-   if pr.level in [10,20,30,40,50] and party_ids.has(id): msgs.append("%s: %s"%[HEROES[id].name,evolution_text(id)])
- return msgs
+ if lv>=70: return "Forma definitiva (Lv 70)"
+ if lv>=50: return "Potenziamenti abilita' completabili (account 50)"
+ if lv>=40: return "Quarto potenziamento sbloccabile (account 40)"
+ if lv>=30: return "Terzo potenziamento sbloccabile (account 30)"
+ if lv>=20: return "Secondo potenziamento sbloccabile (account 20)"
+ if lv>=10: return "Primo potenziamento sbloccabile (account 10)"
+ return "Forma base"
 func talent_desc(id,b,t):
  if b==0 and id in ["julian","dante","nix","malenia"]:
   var firma_desc={
@@ -543,69 +577,38 @@ func talent_desc(id,b,t):
   "start_heal": return "A inizio combattimento il party cura %d%% HP max."%pct
  return node[0]
 func show_talent_tree():
- screen="talents"; var id=lodgings_selected; var hero=HEROES[id]; var pr=hero_progress(id)
+ # Solo i 5 potenziamenti che modificano le abilita' principali. Nessun altro albero in UI.
+ screen="talents"; var id=lodgings_selected; var hero=HEROES[id]; ensure_progression()
  begin_overlay("",1.0); play_music("veyrath")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- var bgc=ColorRect.new(); bgc.color=Color(.012,.016,.035,1); bgc.position=Vector2.ZERO; bgc.size=vs; bgc.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(bgc)
- var glow=ColorRect.new(); glow.color=Color(.10,.06,.16,.55); glow.position=Vector2(0,0); glow.size=Vector2(vs.x,vs.y*.34); glow.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(glow)
+ var bgc=ColorRect.new(); bgc.color=Color(.012,.016,.035,1); bgc.size=vs; bgc.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(bgc)
  var role_col=lodgings_role_color(hero.role)
- lodgings_panel(Vector2(12,10),Vector2(vs.x-24,96),role_col)
- lodgings_label("%s · ALBERO DELLE ABILITÀ"%hero.name.to_upper(),Vector2(28,16),Vector2(vs.x-220,40),29,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.88,.58))
- lodgings_label("Lv %d/50 · XP %d/%d · %s · Punti liberi %d (spesi %d/%d)"%[pr.level,pr.xp,xp_next(pr.level) if pr.level<50 else 0,evolution_text(id),talent_points_free(id),talent_points_spent(id),talent_points_total(id)],Vector2(30,58),Vector2(vs.x-220,42),18)
+ lodgings_panel(Vector2(12,10),Vector2(vs.x-24,104),role_col)
+ lodgings_label("%s · POTENZIAMENTI ABILITÀ"%hero.name.to_upper(),Vector2(28,16),Vector2(vs.x-220,40),29,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.88,.58))
+ lodgings_label("Eroe Lv %d/%d · Account Lv %d/70 · ★ Nere %d · ★ Gialle %d · Potenziamenti %d/5"%[hero_level(id),account_level(),account_level(),int(state.black_stars),int(state.yellow_stars),alfa_owned_count(id)],Vector2(30,60),Vector2(vs.x-220,42),18)
  overlay_button("← Alloggi",Vector2(vs.x-178,28),Vector2(152,56),show_heroes,23)
- var cap=TALENT_TREES[id].capstone
- var cap_panel=lodgings_panel(Vector2(12,114),Vector2(vs.x-24,52),Color(1,.78,.28) if pr.level>=50 else Color(.45,.40,.30))
- lodgings_label("★ CAPSTONE Lv 50 · %s: %s %s"%[cap[0],cap[1],"· ATTIVO" if pr.level>=50 else "· bloccato"],Vector2(24,120),Vector2(vs.x-48,42),17,HORIZONTAL_ALIGNMENT_CENTER,Color(1,.82,.38) if pr.level>=50 else Color(.80,.80,.86))
- var detail_h=196.0 if not land else 168.0
- var tree_y=176.0; var tree_h=vs.y-tree_y-detail_h-16
- var gap=10.0; var col_w=(vs.x-24-gap*2)/3.0
- var branch_cols=[Color(1,.55,.30),Color(.40,.75,1),Color(.55,.95,.55)]
- for b in 3:
-  var x=12+b*(col_w+gap)
-  lodgings_panel(Vector2(x,tree_y),Vector2(col_w,tree_h),branch_cols[b])
-  lodgings_label(TALENT_TREES[id].branches[b][0].to_upper(),Vector2(x+6,tree_y+8),Vector2(col_w-12,52),18 if land else 16,HORIZONTAL_ALIGNMENT_CENTER,branch_cols[b])
-  var nodes_y=tree_y+62; var nodes_h=tree_h-72; var node_gap=8.0; var node_h=(nodes_h-node_gap*4)/5.0
-  var line=ColorRect.new(); line.color=Color(branch_cols[b].r,branch_cols[b].g,branch_cols[b].b,.45); line.position=Vector2(x+col_w/2-2,nodes_y+node_h/2); line.size=Vector2(4,nodes_h-node_h); line.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(line)
-  for t in 5:
-   var tier=4-t
-   var y=nodes_y+t*(node_h+node_gap)
-   var owned=has_talent_node(id,b,tier); var req=TALENT_LEVELS[tier]
-   var can=not owned and pr.level>=req and talent_points_free(id)>0 and (tier==0 or has_talent_node(id,b,tier-1))
-   var node=TALENT_TREES[id].branches[b][1][tier]
-   var mark="✓" if owned else "＋" if can else "🔒"
-   var btn=overlay_button("%s Lv %d
-%s"%[mark,req,node[0]],Vector2(x+8,y),Vector2(col_w-16,node_h),func(): talent_selected_branch=b; talent_selected_tier=tier; play_sfx("click"); show_talent_tree(),15 if land else 15)
-   btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-   var col=Color(.42,.28,.04,.98) if owned else Color(.04,.30,.11,.97) if can else Color(.045,.05,.085,.97)
-   var st=gold_panel(col); st.border_color=branch_cols[b] if can or owned else Color(.38,.38,.46)
-   if b==talent_selected_branch and tier==talent_selected_tier: st.border_color=Color(1,.92,.45); st.set_border_width_all(5)
-   btn.add_theme_stylebox_override("normal",st)
-   btn.add_theme_color_override("font_color",Color(1,.92,.65) if owned else Color(.75,1,.80) if can else Color(.78,.80,.88))
- var b=talent_selected_branch; var t=talent_selected_tier; var node=TALENT_TREES[id].branches[b][1][t]
- var owned=has_talent_node(id,b,t); var req=TALENT_LEVELS[t]
- var can=not owned and pr.level>=req and talent_points_free(id)>0 and (t==0 or has_talent_node(id,b,t-1))
- var can_remove=owned and (t==4 or not has_talent_node(id,b,t+1))
- var py=vs.y-detail_h-4
- lodgings_panel(Vector2(12,py),Vector2(vs.x-24,detail_h),Color(1,.78,.28) if owned else branch_cols[b])
- lodgings_label("%s · %s · richiede Lv %d%s"%[TALENT_TREES[id].branches[b][0],node[0],req," · SBLOCCATO ✓" if owned else ""],Vector2(28,py+10),Vector2(vs.x-56,36),22,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
+ var detail_h=210.0 if not land else 180.0
+ var list_y=126.0; var list_h=vs.y-list_y-detail_h-24; var gap=10.0; var card_h=(list_h-gap*4)/5.0
+ var nodes=TALENT_TREES[id].branches[0][1]
+ for tier in 5:
+  var y=list_y+tier*(card_h+gap); var owned=has_talent_node(id,0,tier); var can=can_buy_alfa(id,tier); var req=ALFA_ACCOUNT_LEVELS[tier]
+  var mark="✓" if owned else "★" if can else "🔒"
+  var btn=overlay_button("%s  %d. %s · Account Lv %d · costo 1 Stella Nera"%[mark,tier+1,nodes[tier][0],req],Vector2(24,y),Vector2(vs.x-48,card_h),func(): talent_selected_branch=0; talent_selected_tier=tier; play_sfx("click"); show_talent_tree(),21)
+  btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+  var st=gold_panel(Color(.42,.28,.04,.98) if owned else Color(.05,.25,.28,.97) if can else Color(.045,.05,.085,.97))
+  st.border_color=Color(1,.92,.45) if tier==talent_selected_tier else role_col if can or owned else Color(.38,.38,.46)
+  if tier==talent_selected_tier: st.set_border_width_all(5)
+  btn.add_theme_stylebox_override("normal",st)
+  btn.add_theme_color_override("font_color",Color(1,.92,.65) if owned else Color(.80,1,.95) if can else Color(.78,.80,.88))
+ var t=clampi(talent_selected_tier,0,4); var owned=has_talent_node(id,0,t); var can=can_buy_alfa(id,t); var py=vs.y-detail_h-8
+ lodgings_panel(Vector2(12,py),Vector2(vs.x-24,detail_h),Color(1,.78,.28) if owned else role_col)
+ lodgings_label("%d. %s · richiede Account Lv %d · costo 1 Stella Nera%s"%[t+1,nodes[t][0],ALFA_ACCOUNT_LEVELS[t]," · SBLOCCATO ✓" if owned else ""],Vector2(28,py+10),Vector2(vs.x-56,36),22,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
  var why=""
- if not owned and pr.level<req: why=" Livello insufficiente."
- elif not owned and t>0 and not has_talent_node(id,b,t-1): why=" Prima sblocca il nodo precedente del ramo."
- elif not owned and talent_points_free(id)<=0: why=" Nessun punto talento libero."
- lodgings_label(talent_desc(id,b,t)+why,Vector2(28,py+50),Vector2(vs.x-56,54),19)
- var bw=minf(340,(vs.x-48)/2)
- var invest=overlay_button("Investi 1 punto" if can else "Non disponibile",Vector2(24,vs.y-68),Vector2(bw,54),func(): invest_talent(id,b,t),23); invest.disabled=not can
- var remove=overlay_button("Rimuovi (respec gratis)" if can_remove else "Rimuovi",Vector2(vs.x-24-bw,vs.y-68),Vector2(bw,54),func(): remove_talent(id,b,t),23); remove.disabled=not can_remove
-func invest_talent(id,b,t):
- var pr=hero_progress(id)
- if has_talent_node(id,b,t) or pr.level<TALENT_LEVELS[t] or talent_points_free(id)<=0: return
- if t>0 and not has_talent_node(id,b,t-1): return
- pr.talents.append("%d-%d"%[b,t]); sync_relic_maxhp(); save_game(); play_sfx("heal"); show_talent_tree()
-func remove_talent(id,b,t):
- var pr=hero_progress(id)
- if not has_talent_node(id,b,t): return
- if t<4 and has_talent_node(id,b,t+1): return
- pr.talents.erase("%d-%d"%[b,t]); sync_relic_maxhp(); save_game(); play_sfx("click"); show_talent_tree()
+ if not owned and t>0 and not has_talent_node(id,0,t-1): why=" Prima sblocca il potenziamento precedente."
+ elif not owned and account_level()<ALFA_ACCOUNT_LEVELS[t]: why=" Livello account insufficiente (%d/%d)." % [account_level(),ALFA_ACCOUNT_LEVELS[t]]
+ elif not owned and int(state.black_stars)<1: why=" Serve 1 Stella Nera (miniboss +1, boss +2)."
+ lodgings_label(talent_desc(id,0,t)+why,Vector2(28,py+50),Vector2(vs.x-56,64),19)
+ var buy=overlay_button("Sblocca · 1 Stella Nera" if can else "Non disponibile",Vector2(24,vs.y-68),Vector2(vs.x-48,54),func(): buy_alfa(id,t),23); buy.disabled=not can
 func heal_mult():
  var m=1.0
  if has_relic("greedy_goblet"): m*=.8
@@ -681,7 +684,7 @@ func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
   if party[hi].hp<party[hi].maxhp*.5: m+=talent_sum(tid,"dmg_selflow")
   if tid=="dante": m+=dante_style*(.08 if firma("dante",1) else .07)+(.04 if dante_style>=8 and not firma("dante",1) else 0.0)
   if tid=="malenia" and malenia_ultima_rounds>0: m+=.50
-  if hero_level(tid)>=50: m+=float(TALENT_TREES[tid].capstone[2])
+  if hero_level(tid)>=70: m+=float(TALENT_TREES[tid].capstone[2])
   if target!=null:
    if target.hp<target.maxhp*.5: m+=talent_sum(tid,"dmg_low")
    if target.hp<target.maxhp*.25: m+=talent_sum(tid,"dmg_exec")
@@ -709,7 +712,7 @@ func incoming_mult(hi=-1):
  if hi>=0 and hi<party.size():
   m*=1.0-minf(.40,talent_sum(party[hi].id,"incoming"))
   if party[hi].hp<party[hi].maxhp*.5: m*=1.0-minf(.40,talent_sum(party[hi].id,"incoming_low"))
-  if hero_level(party[hi].id)>=50: m*=.90
+  if hero_level(party[hi].id)>=70: m*=.90
   if party[hi].id=="dante" and dante_style>=8: m/=1.2
   if has_relic("wall") and party[hi].hp<party[hi].maxhp*.3: m*=.75
   if has_relic("balance") and assigned.has(hi) and dice[assigned[hi]] in ["2","4","6"]: m*=.90
@@ -946,7 +949,7 @@ func load_game():
  if FileAccess.file_exists("user://dices_save.json"):
   has_save=true
   var d=JSON.parse_string(FileAccess.get_file_as_string("user://dices_save.json"))
-  if d is Dictionary: state.merge(d,true); party=state.get("party",[]); expedition_state(); sync_relic_maxhp(); state["save_version"]=2
+  if d is Dictionary: state.merge(d,true); party=state.get("party",[]); ensure_progression(); expedition_state(); sync_relic_maxhp(); state["save_version"]=3
 func show_menu():
  screen=""; begin_overlay("",.98); play_music("veyrath")
  var vs=get_viewport_rect().size
@@ -963,7 +966,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":3,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1017,7 +1020,7 @@ func show_town():
  var vs=get_viewport_rect().size
  var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
  overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-190,54),36,HORIZONTAL_ALIGNMENT_LEFT)
- overlay_label("Oro %d · Schegge %d · Estus %d/%d\n%s · %s · %s"%[state.gold,state.shards,state.estus,state.estus_max,pact_name(),relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
+ ensure_progression(); overlay_label("Account Lv %d/70 · ★ Nere %d · ★ Gialle %d · Oro %d · Schegge %d · Estus %d/%d\n%s · %s · %s"%[account_level(),int(state.black_stars),int(state.yellow_stars),state.gold,state.shards,state.estus,state.estus_max,pact_name(),relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_button("Menu",Vector2(vs.x-150,24),Vector2(126,70),show_menu,24)
  if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2((vs.x-480)/2,128),Vector2(480,64),show_dungeon,24)
  var iw=minf(vs.x,(vs.y-250)*16.0/9.0); var ih=iw*9.0/16.0; var img_rect=Rect2(Vector2((vs.x-iw)/2,118+maxf(0,(vs.y-210-ih)/2)),Vector2(iw,ih))
@@ -1239,7 +1242,7 @@ func npc_choice_dialog(title_text,body,has_item,yes_fn,sprite="res://assets/npc/
 func show_garron_welcome():
  garron_dialog("Garron Ironhand","Benvenuti nel villaggio, viaggiatori. Sono Garron Ironhand, il fabbro.\n\nLordran è governata da un Papa cattivo: manda i suoi accoliti a razziare e distruggere i villaggi, come hanno fatto qui.\n\nHo perso il mio martello: si trova alla fine della Caverna. Senza, non posso aiutarvi. Ritrovatelo e portatemelo.","Ho capito",func(): state.garron_met=true; save_game(); show_village())
 func show_garron_talk():
- npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro.\n\nRicompensa: il Fabbro di Veyrath sarà disponibile.","Consegna il martello",func(): state.garron_in_veyrath=true; save_game(); show_village()))
+ npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro.\n\nRicompensa: il Fabbro di Veyrath sarà disponibile.\n\n+150 XP account (quest completata).","Consegna il martello",func(): state.garron_in_veyrath=true; gain_account_xp(150,"quest: martello di Garron"); save_game(); show_village()))
 func show_family_welcome():
  garron_dialog("La famiglia povera","Benvenuti... perdonate la casa, non ci è rimasto quasi nulla.\n\nMio marito è stato ucciso da poco dai cavalieri del Papa. Da allora siamo rimasti solo noi tre.\n\nMio figlio non parla più: da quel giorno è rimasto muto.","Continua",func(): state.family_met=true; save_game(); show_village_interior(),"res://assets/npc/poor_family.png")
 func show_girl_teddy():
@@ -1248,7 +1251,7 @@ func show_family_talk():
  if state.get("teddy_returned",false):
   garron_dialog("La bambina","Grazie ancora per avermi riportato il mio orsetto.","Indietro",show_village_interior,"res://assets/npc/poor_girl.png")
  else:
-  npc_choice_dialog("La bambina","Allora? Hai trovato il mio orsacchiotto?",state.get("teddy_found",false),func(): garron_dialog("La bambina","Il mio orsetto... grazie. Grazie davvero.\n\nUno dei cavalieri me lo aveva preso dopo avermi fatto del male, in un modo che non riesco a dire. Da allora non riesco a dimenticare la sua faccia.\n\nOra, almeno, potrò stringere di nuovo il mio orso.","Dalle l'orsetto",func(): state.teddy_returned=true; save_game(); show_village(),"res://assets/npc/poor_girl.png"),"res://assets/npc/poor_girl.png")
+  npc_choice_dialog("La bambina","Allora? Hai trovato il mio orsacchiotto?",state.get("teddy_found",false),func(): garron_dialog("La bambina","Il mio orsetto... grazie. Grazie davvero.\n\nUno dei cavalieri me lo aveva preso dopo avermi fatto del male, in un modo che non riesco a dire. Da allora non riesco a dimenticare la sua faccia.\n\nOra, almeno, potrò stringere di nuovo il mio orso.\n\n+60 XP account (miniquest completata).","Dalle l'orsetto",func(): state.teddy_returned=true; gain_account_xp(60,"miniquest: orsetto di pezza"); save_game(); show_village(),"res://assets/npc/poor_girl.png"),"res://assets/npc/poor_girl.png")
 func show_blacksmith():
  if not state.get("garron_in_veyrath",false):
   var r=building_screen("Fabbro","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran e ha perso il suo martello nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
@@ -1279,7 +1282,6 @@ const TALENT_TREES={
  "tyrande":{"branches":[["Firma — Cura",[["Cura Potenziata","heal",0.1],["Cura Party","heal",0.12],["Luce Lunare","dmg",0.06],["Cura Suprema","heal",0.15],["Fonte di Elune","regen",0.015]]],["Difesa — Benedizione",[["Benedizione","incoming_party",0.08],["Scudo di Elune","incoming",0.1],["Grazia","dodge",0.08],["Benedizione Maggiore","incoming_party",0.1],["Aegis Lunare","incoming_low",0.15]]],["Maestria — Resurrezione",[["Revive","kill_heal",0.06],["Ordine Anti-Morte","start_heal",0.08],["Mass Resurrect","heal",0.12],["Luce Purificatrice","dmg_boss",0.12],["Resurrezione Perfetta","tris",0.08]]]],"capstone":["Resurrezione Perfetta Suprema","Mass Resurrect perfetta: +25% danni di Tyrande e -10% danni subiti.",0.25]},
  "vesper":{"branches":[["Firma — Sete Cremisi",[["Sete","lifesteal",0.05],["Sete Profonda","lifesteal",0.07],["Brand","dmg_low",0.1],["Brand Profondo","dmg",0.08],["Patto Cremisi","dmg_boss",0.15]]],["Difesa — Chains",[["Chains","enemy_down",0.06],["Chains Pesanti","enemy_down",0.08],["Velo di Sangue","incoming",0.08],["Catene Difensive","incoming_party",0.06],["Chains Supreme","incoming_low",0.15]]],["Maestria — Communion",[["Communion","heal",0.1],["Scarlet Judgment","tris",0.08],["Communion Profonda","regen",0.01],["Giudizio Cremisi","dmg_exec",0.18],["Comunione Cremisi","kill_heal",0.08]]]],"capstone":["Comunione Cremisi Suprema","Communion al massimo: +25% danni di Vesper e -10% danni subiti.",0.25]},
 }
-const TALENT_LEVELS=[5,15,25,35,45]
 const HERO_DETAILS={
  "julian":{"class":"Warlock","attack":"2 bersagli: 100% sul primo, 70% sul secondo. Ogni nemico colpito viene Marchiato.","defend":"Il Servo Ombra assorbe il 75% dei danni diretti a Julian.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Marchio: +10% danni subiti per stack, max 2 stack. Al primo Marchio nasce il Servo Ombra al 50% delle statistiche di Julian; +5% alla prima uccisione Marchiata di ogni combattimento, massimo 75%, persiste tutta la spedizione."},
  "altair":{"class":"Rogue","attack":"2 bersagli: 100% sul primo, 70% sul secondo. Con faccia 5 o 6 diventa invisibile.","defend":"Diventa subito invisibile; il prossimo attacco colpisce entrambi i bersagli al 100%.","heal":"Cura se stesso del 15% degli HP massimi.","ability":"Da invisibile: critico garantito +40%. Colpo alle Spalle: +20% contro nemici sotto il 50% HP."},
@@ -1345,11 +1347,10 @@ func show_lodgings_classes(vs,land):
   lodgings_label(lodgings_class_title(role),pos+Vector2(pad,16),Vector2(inner_w-52,48),32,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.92,.72))
   lodgings_label("›",pos+Vector2(cw-58,10),Vector2(40,56),42,HORIZONTAL_ALIGNMENT_CENTER,col)
   lodgings_label("%d eroi · %s"%[ids.size(),lodgings_class_desc(role)],pos+Vector2(pad,66),Vector2(inner_w,58),19,HORIZONTAL_ALIGNMENT_LEFT,Color(.90,.90,.94))
-  var free_points=0; var names=[]
-  for id in ids:
-   free_points+=talent_points_free(id); names.append("%s Lv %d"%[HEROES[id].name,hero_level(id)])
-  var badge="● %d punti talento liberi"%free_points if free_points>0 else "Nessun punto talento libero"
-  lodgings_label(badge,pos+Vector2(pad,124),Vector2(inner_w,34),19,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.82,.38) if free_points>0 else Color(.72,.72,.78))
+  ensure_progression(); var names=[]
+  for id in ids: names.append("%s Lv %d"%[HEROES[id].name,hero_level(id)])
+  var badge="Account Lv %d/70 · ★ Gialle %d · ★ Nere %d"%[account_level(),int(state.yellow_stars),int(state.black_stars)]
+  lodgings_label(badge,pos+Vector2(pad,124),Vector2(inner_w,34),19,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.82,.38))
   lodgings_label(" · ".join(names),pos+Vector2(pad,158),Vector2(inner_w,58),18,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
   # Ritagli degli eroi della classe lungo il fondo della scheda.
   var strip_h=minf(240.0,maxf(104.0,ch-250.0)); var strip_y=pos.y+ch-strip_h-14.0; var sw=inner_w/float(ids.size())
@@ -1400,9 +1401,8 @@ func show_lodgings_heroes(vs,land):
   lodgings_label(HERO_DETAILS[id].class+" · Lv %d"%hero_level(id),Vector2(tx,pos.y+42),Vector2(tw2,28),16,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
   var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero_base_maxhp(id)
   lodgings_label("%s · ATK %d"%[hp_text,int(round(hero_atk(id)))],Vector2(tx,pos.y+70),Vector2(tw2,28),16)
-  var free_points=talent_points_free(id)
-  var foot="IN PARTY" if not member.is_empty() else ("● %d punti liberi"%free_points if free_points>0 else "Talenti %d/%d"%[talent_points_spent(id),talent_points_total(id)])
-  lodgings_label(foot,Vector2(tx,pos.y+ch-32),Vector2(tw2,28),15,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color(1,.82,.38) if free_points>0 else Color(.74,.74,.80))
+  var foot="IN PARTY · Potenziamenti %d/5"%alfa_owned_count(id) if not member.is_empty() else "Potenziamenti %d/5"%alfa_owned_count(id)
+  lodgings_label(foot,Vector2(tx,pos.y+ch-32),Vector2(tw2,28),15,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color(1,.82,.38))
   var hit=Button.new(); hit.position=pos; hit.size=Vector2(cw,ch); hit.focus_mode=Control.FOCUS_ALL; hit.tooltip_text=hero.name
   hit.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); hit.add_theme_stylebox_override("hover",panel_style(Color(1,.78,.28,.14))); hit.add_theme_stylebox_override("pressed",panel_style(Color(1,.78,.28,.26))); hit.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.18)))
   var hero_id=id; hit.pressed.connect(func(): lodgings_selected=hero_id; play_sfx("click"); show_heroes()); overlay.add_child(hit)
@@ -1422,10 +1422,10 @@ func show_lodgings_detail(rect,land):
  lodgings_label("%s · %s"%[hero.role,detail.class],Vector2(x,rect.position.y+54),Vector2(w,30),20,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero_base_maxhp(id)
  lodgings_label("%s    ATK %d%s"%[hp_text,int(round(hero_atk(id))),"    IN PARTY" if not member.is_empty() else ""],Vector2(x,rect.position.y+86),Vector2(w,30),20,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
- var xp_text="XP %d/%d"%[pr.xp,xp_next(pr.level)] if pr.level<50 else "XP MAX"
- lodgings_label("Lv %d/50 · %s · %s"%[pr.level,xp_text,evolution_text(id)],Vector2(x,rect.position.y+116),Vector2(w,30),17,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
+ ensure_progression()
+ lodgings_label("Lv %d/%d (account %d/70) · ★ Gialle %d · ★ Nere %d"%[pr.level,account_level(),account_level(),int(state.yellow_stars),int(state.black_stars)],Vector2(x,rect.position.y+116),Vector2(w,30),17,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
  # Quattro blocchi separati e leggibili invece di un unico muro di testo.
- var blocks_y=rect.position.y+head_h+8; var blocks_h=rect.size.y-head_h-86
+ var blocks_y=rect.position.y+head_h+8; var blocks_h=rect.size.y-head_h-150
  var col_w=(rect.size.x-pad*2-24)/3.0; var row_h=(blocks_h-12)/2.0
  lodgings_ability_block("ATTACCO",detail.attack,Vector2(rect.position.x+pad,blocks_y),Vector2(col_w,row_h),Color(1,.62,.48))
  lodgings_ability_block("DIFENDI",detail.defend,Vector2(rect.position.x+pad+col_w+12,blocks_y),Vector2(col_w,row_h),Color(.55,.74,1))
@@ -1433,8 +1433,12 @@ func show_lodgings_detail(rect,land):
  lodgings_ability_block("ABILITÀ",detail.ability,Vector2(rect.position.x+pad,blocks_y+row_h+12),Vector2(rect.size.x-pad*2,row_h),Color(1,.84,.42))
  lodgings_talent_button(rect)
 func lodgings_talent_button(rect):
- var id=lodgings_selected; var pr=hero_progress(id)
- var b=overlay_button("🌳 Albero Talenti · Lv %d · punti liberi %d (%d/%d spesi)"%[pr.level,talent_points_free(id),talent_points_spent(id),talent_points_total(id)],Vector2(rect.position.x+18,rect.position.y+rect.size.y-64),Vector2(rect.size.x-36,52),func(): talent_selected_branch=0; talent_selected_tier=0; show_talent_tree(),20)
+ var id=lodgings_selected; ensure_progression()
+ var bw=(rect.size.x-48)/2.0
+ var lvl_text="Livello +1 · 1 ★ Gialla (hai %d)"%int(state.yellow_stars) if hero_level(id)<account_level() else "Lv %d = limite account"%hero_level(id)
+ var lvl=overlay_button(lvl_text,Vector2(rect.position.x+18,rect.position.y+rect.size.y-126),Vector2(bw,52),func(): level_up_hero(id),19); lvl.disabled=not can_level_hero(id)
+ var b=overlay_button("Potenziamenti abilità %d/5 · ★ Nere %d"%[alfa_owned_count(id),int(state.black_stars)],Vector2(rect.position.x+30+bw,rect.position.y+rect.size.y-126),Vector2(bw,52),func(): talent_selected_branch=0; talent_selected_tier=mini(alfa_owned_count(id),4); show_talent_tree(),19)
+ lodgings_label("1 Stella Gialla = +1 livello eroe (max livello account) · 1 Stella Nera = 1 potenziamento (account 10/20/30/40/50)",Vector2(rect.position.x+18,rect.position.y+rect.size.y-66),Vector2(rect.size.x-36,52),16,HORIZONTAL_ALIGNMENT_CENTER,Color(.84,.86,.92))
  return b
 func continent_hotspot(name,img_rect,norm,fn,locked=false):
  var b=city_hotspot(name,img_rect,norm,fn)
@@ -2045,9 +2049,17 @@ func combat_won():
  var gold=CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
  var is_elite=combat_context=="castle" and castle_node=="elite"
  var got=add_loot(gold,shards,true,is_boss_combat(),is_elite); gold=got[0]; shards=got[1]
- var xp_gain=220 if is_boss_combat() else 150 if is_elite else 60+cave_room*15 if combat_context=="cave" else 90 if combat_context=="castle" else 70+state.floor*2
- var xp_msgs=gain_xp(xp_gain)
- victory_loot=["+%d XP party (fuori party 40%%)"%xp_gain]+xp_msgs+["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),pact_text(),relic_text()]
+ # Progressione account: XP account (mai in calo), Stelle Gialle = nemici sconfitti,
+ # Stelle Nere: elite 0, miniboss 1, boss 2. Ripetizioni gia' completate: XP dimezzata.
+ ensure_progression()
+ var defeated=maxi(combat_kills,enemies.filter(func(e): return e.hp<=0).size())
+ var repeat=(combat_context=="cave" and state.get("cave_room%d_cleared"%cave_room,false)) or (combat_context=="castle" and state.get("castello_cleared",false) and castle_node!="boss") or (combat_context=="palude" and state.get("palude_cleared",false))
+ var xp_gain=180 if is_boss_combat() else 120 if combat_is_miniboss and not is_elite else 90 if is_elite else 40+defeated*10+(cave_room*5 if combat_context=="cave" else 0)
+ if repeat: xp_gain=int(xp_gain/2)
+ var black_gain=2 if is_boss_combat() else 1 if (combat_is_miniboss and not is_elite) or (combat_context=="cave" and cave_room==7) else 0 # Gargouille Custode = miniboss
+ state.yellow_stars=int(state.yellow_stars)+defeated; state.black_stars=int(state.black_stars)+black_gain
+ var xp_msgs=gain_account_xp(xp_gain,"combattimento"+(" ripetuto, XP dimezzata" if repeat else ""))
+ victory_loot=xp_msgs+["+%d Stelle Gialle (1 per nemico sconfitto, totale %d)"%[defeated,int(state.yellow_stars)]]+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),pact_text(),relic_text()]
  if has_relic("amphora") and randf()<.20:
   var extra=add_loot(30,2,true,is_boss_combat(),is_elite); victory_loot.append("Anfora: ricompensa extra +%d oro · +%d Schegge"%extra)
  # Resta sulla scena del fight: nemici a 0 HP, eroi e musica del combattimento invariati.
