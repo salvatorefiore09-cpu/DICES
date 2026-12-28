@@ -136,7 +136,7 @@ const PACTS={
 var selected_pact=""; var pact_offers=[]; var betrayal_active=false; var betrayal_heroes=[]
 var lodgings_filter="Tank"; var lodgings_selected="deathwing"; var lodgings_view="classes"
 var relic_choices=[]; var relic_pending_continue=Callable(); var relic_replace_id=""
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":3,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":3,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -210,7 +210,7 @@ func ui_icon(name,pos,size,modulate=Color.WHITE):
  if not ResourceLoader.exists(path): return null
  var t=TextureRect.new(); t.texture=load(path); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.position=pos; t.size=size; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; t.modulate=modulate; overlay.add_child(t); return t
 func face_icon_name(face):
- return "heal" if face=="Cura" else "defend" if face=="Difendi" else "skip_turn" if face=="Salta" else "die"
+ return "heal" if face=="Cura" else "defend" if face=="Difendi" else "skip_turn" if face=="Salta" else "die_%s"%face if face in ["2","3","4","5","6"] else "die"
 func set_bg(path):
  if bg_cache.has(path): bg.texture=bg_cache[path]
  elif ResourceLoader.exists(path): bg.texture=load(path); bg_cache[path]=bg.texture
@@ -974,7 +974,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":3,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":3,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1028,7 +1028,7 @@ func show_town():
  var vs=get_viewport_rect().size
  var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
  overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-370,54),36,HORIZONTAL_ALIGNMENT_LEFT)
- ensure_progression(); overlay_label("Account Lv %d/70 · Oro %d · Schegge %d · Estus %d/%d\n%s · %s · %s"%[account_level(),state.gold,state.shards,state.estus,state.estus_max,pact_name(),relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
+ ensure_progression(); ensure_estus(); overlay_label("Account Lv %d/70 · Oro %d · Schegge %d · Estus %d/%d (cura 75%%) · Schegge di Estus %d\n%s · %s · %s"%[account_level(),state.gold,state.shards,state.estus,state.estus_max,int(state.estus_shards),pact_name(),relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
  ui_icon("yellow_star",Vector2(vs.x-342,10),Vector2(44,44)); overlay_label("%d"%int(state.yellow_stars),Vector2(vs.x-296,14),Vector2(52,38),24,HORIZONTAL_ALIGNMENT_LEFT)
  ui_icon("black_star",Vector2(vs.x-242,10),Vector2(44,44)); overlay_label("%d"%int(state.black_stars),Vector2(vs.x-196,14),Vector2(44,38),24,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_button("Menu",Vector2(vs.x-150,24),Vector2(126,70),show_menu,24)
@@ -1067,7 +1067,7 @@ const VEYRATH_NPCS={
   "Sono Vehra, la più anziana di Veyrath... e la moglie di Bob."]},
  "garron":{"name":"Garron Ironhand","sprite":"res://assets/npc/garron_ironhand_front.png","lines":[
   "Martello ritrovato, forgia accesa. A Veyrath almeno le incudini non cercano di uccidermi.",
-  "Vuoi più cariche Estus? Porta oro e Schegge. Io batto il metallo, tu cerca di non farti battere dai mostri.",
+  "Vuoi più cariche Estus? Serve una Scheggia di Estus, dai boss finali dei continenti. Il potenziamento è gratuito: io batto il metallo, tu cerca di non farti battere dai mostri.",
   "A Lordran mi hanno rubato il martello. Qui mi hanno già chiesto tre sconti. Non so cosa sia peggio."]},
  "mercante":{"name":"Il Mercante","sprite":"","lines":[
   "Pozione Grande: cura il 50% degli HP. Costa 160 oro, ma morire costa molto di più. Ho fatto i conti.",
@@ -1114,6 +1114,29 @@ func continent_completed(id):
  var done=state.get("continents_completed",{})
  if done is Dictionary and bool(done.get(id,false)): return true
  return bool(state.get(id+"_completed",false))
+# Estus (regole Salvatore 28 dicembre 2026): cura 75%, ricarica solo a Veyrath.
+# Upgrade gratuito dal Fabbro: costa solo 1 Scheggia di Estus, trovata uccidendo
+# il boss finale di un continente; massimo 1 upgrade per continente completato.
+func ensure_estus():
+ if not state.has("estus_shards"): state["estus_shards"]=0
+ if not state.has("estus_upgrades"): state["estus_upgrades"]=maxi(0,int(state.get("estus_max",3))-3)
+ if not state.has("estus_shard_sources") or not (state.estus_shard_sources is Dictionary): state["estus_shard_sources"]={}
+ state["estus_max"]=maxi(3,int(state.get("estus_max",3)))
+ if int(state.estus_upgrades)==0 and int(state.estus_max)>3: state["estus_upgrades"]=int(state.estus_max)-3
+ state["estus_shards"]=maxi(0,int(state.estus_shards)); state["estus_upgrades"]=clampi(int(state.estus_upgrades),0,6)
+ state["estus"]=clampi(int(state.get("estus",state.estus_max)),0,int(state.estus_max))
+func continents_completed_count():
+ var n=0
+ for g in RESTORE_GRADES: if continent_completed(g.continent): n+=1
+ return n
+func can_upgrade_estus():
+ ensure_estus()
+ return int(state.estus_shards)>=1 and int(state.estus_upgrades)<continents_completed_count()
+func grant_estus_shard(source_id):
+ ensure_estus()
+ if bool(state.estus_shard_sources.get(source_id,false)): return ""
+ state.estus_shard_sources[source_id]=true; state.estus_shards=int(state.estus_shards)+1
+ return "Scheggia di Estus ottenuta! Portala al Fabbro di Veyrath: potenziamento Estus gratuito (+1 carica, massimo 1 per continente completato). Schegge di Estus: %d"%int(state.estus_shards)
 func guild_restore():
  show_guild_restore()
 func apply_restore(grade):
@@ -1269,13 +1292,13 @@ func show_blacksmith():
   var r=building_screen("Fabbro","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran e ha perso il suo martello nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
   ui_icon("hammer",Vector2(r.position.x+r.size.x-96,r.position.y+14),Vector2(80,80),Color(1,1,1,.45))
   var b=building_button("Fabbro non disponibile",r,0,func(): pass); b.disabled=true; building_back(r); return
- var r=building_screen("Fabbro","Garron Ironhand è arrivato a Veyrath.\nDadi equipaggiati: 6 dadi a 8 facce (Cura, Difendi, Salta, 2, 3, 4, 5, 6).\nUpgrade Estus: +1 carica per 300 oro e 10 Schegge. Cariche attuali: %d · Oro %d · Schegge %d"%[state.estus_max,state.gold,state.shards],"res://assets/backgrounds/blacksmith_interior.jpg")
+ ensure_estus(); var r=building_screen("Fabbro","Garron Ironhand è arrivato a Veyrath.\nDadi equipaggiati: 6 Dadi di Avorio a 8 facce (Cura, Difendi, Salta, 2, 3, 4, 5, 6).\nEstus: cura 75%%, ricarica solo a Veyrath. Cariche %d/%d.\nPotenziamento gratuito: +1 carica con 1 Scheggia di Estus (boss finali dei continenti), massimo 1 per continente completato.\nSchegge di Estus: %d · Upgrade fatti: %d · Continenti completati: %d"%[state.estus,state.estus_max,int(state.estus_shards),int(state.estus_upgrades),continents_completed_count()],"res://assets/backgrounds/blacksmith_interior.jpg")
  garron_sprite(Vector2(r.position.x+18,r.position.y-330),Vector2(220,330)); ui_icon("hammer",Vector2(r.position.x+r.size.x-96,r.position.y+14),Vector2(80,80))
  if r.size.y>=420:
-  var face_names=["heal","defend","skip_turn","die"]
-  for fi in face_names.size(): ui_icon(face_names[fi],Vector2(r.position.x+r.size.x/2-136+fi*70,r.position.y+196),Vector2(62,62))
+  var face_names=["heal","defend","skip_turn","die_2","die_3","die_4","die_5","die_6"]
+  for fi in face_names.size(): ui_icon(face_names[fi],Vector2(r.position.x+r.size.x/2-248+fi*64,r.position.y+196),Vector2(58,58))
  npc_talk_button("garron",r,show_blacksmith)
- var b=building_button("Migliora Estus: +1 carica",r,0,upgrade_estus); b.disabled=state.gold<300 or state.shards<10; building_back(r)
+ var b=building_button("Potenzia Estus: +1 carica (gratis, 1 Scheggia di Estus)",r,0,upgrade_estus); b.disabled=not can_upgrade_estus(); building_back(r)
 func show_merchant():
  var r=building_screen("Mercante","Pozione Grande: cura 50%%, 160 oro.\nOro %d · Grandi %d · Cure %d"%[state.gold,state.large,state.potions],"res://assets/backgrounds/merchant_interior.jpg")
  npc_talk_button("mercante",r,show_merchant)
@@ -1554,10 +1577,10 @@ func show_dungeon():
  elif state.floor%5==0:
   button("Stanza del tesoro",func(): var got=add_loot(120,3); label("+%d oro, +%d Schegge non assicurati"%got); advance())
  elif state.floor%6==0:
-  button("Area ristorativa",func(): heal_party(.35); state.estus=state.estus_max; advance())
+  button("Area ristorativa (cura 35%, Estus NON ricaricata: solo a Veyrath)",func(): heal_party(.35); advance())
  else:
   button("Combatti",func(): start_combat(false))
- button("Usa Estus (cura 35%)",func(): use_heal("estus"))
+ button("Usa Estus (cura 75%)",func(): use_heal("estus"))
  button("Usa Pozione Cura 25%",func(): use_heal("potions"))
  button("Usa Pozione Grande 50%",func(): use_heal("large"))
 func party_text():
@@ -1570,7 +1593,7 @@ func heal_party(p):
   var h=party[i]
   if h.hp>0 and i!=swallowed_idx and not (h.id=="malenia" and malenia_ultima_rounds>0): h.hp=min(h.maxhp,h.hp+int(h.maxhp*p*heal_mult()*tear))
 func use_heal(kind):
- if state[kind]>0: state[kind]-=1; heal_party(.35 if kind=="estus" else .25 if kind=="potions" else .5); show_dungeon()
+ if state[kind]>0: state[kind]-=1; heal_party(.75 if kind=="estus" else .25 if kind=="potions" else .5); show_dungeon()
 func show_dungeon_merchant():
  clear_screen("Mercante","res://assets/backgrounds/lordran2.jpg"); label("Oro permanente %d · %s"%[state.gold,loot_text()])
  button("Pozione Grande 50% — 160 oro",buy_large_dungeon)
@@ -1786,7 +1809,7 @@ func show_combat():
   else:
    var rb=overlay_button("Ritira %d/%d"%[combat_loaded_used,reroll_limit()],Vector2(vs.x/2-58,cy),Vector2(180,64),reroll_selected_die,22); rb.disabled=combat_loaded_used>=reroll_limit() or selected_die<0
  else: overlay_button("Conferma round",Vector2(vs.x/2-230,cy),Vector2(340,64),resolve_round,27)
- var eb=overlay_button("Estus %d"%state.estus,Vector2(vs.x/2+134,cy),Vector2(150,64),func(): use_heal_combat("estus"),24); eb.alignment=HORIZONTAL_ALIGNMENT_RIGHT
+ var eb=overlay_button("Estus %d · 75%%"%state.estus,Vector2(vs.x/2+134,cy),Vector2(150,64),func(): use_heal_combat("estus"),24); eb.alignment=HORIZONTAL_ALIGNMENT_RIGHT
  ui_icon("heal",Vector2(vs.x/2+140,cy+7),Vector2(50,50))
  play_pending_fx()
  if log_lines.size()>0: overlay_label(" · ".join(log_lines.slice(-2)),Vector2(32,cy+66),Vector2(vs.x-64,34),17)
@@ -1825,8 +1848,8 @@ func use_heal_combat(kind):
  if state[kind]>0:
   state[kind]-=1
   for i in party.size():
-   if party[i].hp>0 and i!=swallowed_idx: queue_fx("hero_%d"%i,"+%d"%mini(party[i].maxhp-party[i].hp,int(party[i].maxhp*.35*heal_mult())),Color(.45,2,.45),"heal" if i==0 else "")
-  heal_party(.35); show_combat()
+   if party[i].hp>0 and i!=swallowed_idx: queue_fx("hero_%d"%i,"+%d"%mini(party[i].maxhp-party[i].hp,int(party[i].maxhp*.75*heal_mult())),Color(.45,2,.45),"heal" if i==0 else "")
+  heal_party(.75); show_combat()
 func alive_enemies(): return enemies.filter(func(e): return e.hp>0)
 func resolve_round():
  var required=0
@@ -2084,6 +2107,12 @@ func combat_won():
  var xp_msgs=gain_account_xp(xp_gain,"combattimento"+(" ripetuto, XP dimezzata" if repeat else ""))
  victory_icons=["yellow_star"]+(["black_star"] if black_gain>0 else [])
  victory_loot=xp_msgs+["+%d Stelle Gialle (1 per nemico sconfitto, totale %d)"%[defeated,int(state.yellow_stars)]]+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro non assicurato"%gold,"+%d Schegge non assicurate"%shards,loot_text(),pact_text(),relic_text()]
+ if boss_index==2 and not (combat_context in ["castle","palude","cave","world","world_event"]):
+  # Boss finale di Lordran (Aurelian): completa il continente e lascia la Scheggia di Estus (una sola volta).
+  if not state.has("continents_completed") or not (state.continents_completed is Dictionary): state["continents_completed"]={}
+  if not continent_completed("lordran"): state.continents_completed["lordran"]=true; victory_loot.append("Continente completato: Lordran ✓ (restauro Veyrath grado 2 sbloccabile in Guild Hall)")
+  var eshard_msg=grant_estus_shard("lordran")
+  if eshard_msg!="": victory_loot.append(eshard_msg)
  if has_relic("amphora") and randf()<.20:
   var extra=add_loot(30,2,true,is_boss_combat(),is_elite); victory_loot.append("Anfora: ricompensa extra +%d oro · +%d Schegge"%extra)
  # Resta sulla scena del fight: nemici a 0 HP, eroi e musica del combattimento invariati.
@@ -2117,7 +2146,7 @@ func victory():
 func buy_large_town():
  if state.gold>=160: state.gold-=160; state.large+=1; save_game(); show_merchant()
 func upgrade_estus():
- if state.gold>=300 and state.shards>=10: state.gold-=300; state.shards-=10; state.estus_max+=1; state.estus=state.estus_max; save_game(); show_blacksmith()
+ if can_upgrade_estus(): state.estus_shards=int(state.estus_shards)-1; state.estus_upgrades=int(state.estus_upgrades)+1; state.estus_max=int(state.estus_max)+1; state.estus=state.estus_max; save_game(); show_blacksmith()
 func choose_hero(chosen):
  if transitioning: return
  party.append({"id":chosen,"hp":hero_base_maxhp(chosen),"maxhp":hero_base_maxhp(chosen)}); draft_role+=1
@@ -2521,9 +2550,7 @@ func show_castle_event():
   overlay_button("Pozione Cura 25% — 80 oro (hai %d)"%state.potions,Vector2(px+32,y),Vector2(bw,60),func():
    if spend_gold(80): state.potions+=1; save_game()
    show_castle_event(),22); y+=72
-  overlay_button("Ricarica Estus %d/%d — 100 oro"%[state.estus,state.estus_max],Vector2(px+32,y),Vector2(bw,60),func():
-   if state.estus<state.estus_max and spend_gold(100): state.estus=state.estus_max; save_game()
-   show_castle_event(),22); y+=72
+  var eb2=overlay_button("Estus %d/%d — ricarica solo a Veyrath"%[state.estus,state.estus_max],Vector2(px+32,y),Vector2(bw,60),func(): pass,22); eb2.disabled=true; y+=72
  elif n.type=="cursed":
   overlay_button("Accetta: party -15% HP → reliquia 1 di 3",Vector2(px+32,y),Vector2(bw,64),func():
    for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.15*heal_mult()))
@@ -2602,7 +2629,7 @@ func enter_location():
  var l=loc_by_id(current_location); clear_screen(l.name,"res://assets/backgrounds/guild.webp" if l.id=="outpost" else "res://assets/backgrounds/lordran1.jpg")
  label(l.desc+"\n"+("Obiettivo completato: contenuti ripetibili ridotti." if state.world.completed.has(l.id) else "Obiettivo principale disponibile."),22)
  if l.id=="outpost":
-  button("Riposa e ricarica Estus",func(): heal_party(1); state.estus=state.estus_max; enter_location())
+  button("Riposa (Estus ricarica solo a Veyrath)",func(): heal_party(1); enter_location())
   button("Mercante: Pozione Grande — 160 oro",func():
    if spend_gold(160): state.large+=1
    enter_location())
