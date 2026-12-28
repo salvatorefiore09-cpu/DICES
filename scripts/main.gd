@@ -153,7 +153,7 @@ const PATHS=[
  ["ruins","fortress","open"],["hollowwood","fortress","open"],["ruins","mine","open"],["hollowwood","temple","open"],
  ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
 var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(520,1085); var travel_route=[]; var travel_index=0; var travel_event_done=false
-var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var devour_used=false; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_continue=Callable(); var combat_first_attack_used=false; var combat_frost_used=false; var combat_amulet_used=false; var combat_loaded_used=0; var combat_phoenix_used=false; var last_debt_paid=0; var combat_kills=0; var resilience_stacks=0; var phoenix_tear_used={}; var immortal_used={}; var kings_used=false; var fate_bonus=0.0; var last_wish_active=false; var reality_pending=false
+var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var intro_player:VideoStreamPlayer; var intro_skip:Button; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var devour_used=false; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_continue=Callable(); var combat_first_attack_used=false; var combat_frost_used=false; var combat_amulet_used=false; var combat_loaded_used=0; var combat_phoenix_used=false; var last_debt_paid=0; var combat_kills=0; var resilience_stacks=0; var phoenix_tear_used={}; var immortal_used={}; var kings_used=false; var fate_bonus=0.0; var last_wish_active=false; var reality_pending=false
 # Kit reali DPS (Firma veri): stato combattimento
 var dante_style=0; var dante_finale_used=false; var malenia_parry_count=0; var malenia_next_bonus=0.0; var malenia_both100=false; var malenia_guardia=false; var malenia_ultima_used=false; var malenia_ultima_rounds=0; var malenia_ultima_trigger_round=-1; var malenia_guaranteed_dead=false; var servo_growth_used_fight=false
 func _ready():
@@ -180,6 +180,7 @@ func _on_resize():
  elif screen=="pact": show_pacts()
  elif screen=="lodgings": show_heroes()
  elif screen=="talents": show_talent_tree()
+ elif screen=="intro": layout_intro()
  elif screen=="relic":
   if relic_replace_id!="": show_relic_replace()
   else: show_relic_choice()
@@ -951,8 +952,30 @@ func show_menu():
  overlay_button("Nuova partita",Vector2(bx,by),Vector2(bw,86),new_game,32)
  var cont=overlay_button("Continua",Vector2(bx,by+115),Vector2(bw,86),show_town,32); cont.disabled=not has_save
  overlay_button("Esci",Vector2(bx,by+230),Vector2(bw,86),func(): get_tree().quit(),32)
+ # Reminder audio: deve restare e funzionare, senza audio si perde molto.
+ var audio_btn=overlay_button("Audio attivo ✓ · suona" if audio_unlocked and music.playing else "Attiva audio",Vector2(bx,by+345),Vector2(bw,86),func(): pass,32)
+ audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
+ overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_town()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"save_version":2,"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+func show_intro():
+ screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
+ var stream=load("res://assets/video/intro_new_game.ogv")
+ if stream==null: show_town(); return
+ intro_player=VideoStreamPlayer.new(); intro_player.stream=stream; intro_player.expand=true; intro_player.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(intro_player)
+ intro_player.finished.connect(end_intro)
+ intro_skip=overlay_button("Salta >>",Vector2.ZERO,Vector2(190,72),end_intro,28)
+ layout_intro(); intro_player.play()
+func layout_intro():
+ if intro_player==null or not is_instance_valid(intro_player): return
+ var vs=get_viewport_rect().size; var vw=vs.x; var vh=vw*9.0/16.0
+ if vh>vs.y: vh=vs.y; vw=vh*16.0/9.0
+ intro_player.position=Vector2((vs.x-vw)/2,(vs.y-vh)/2); intro_player.size=Vector2(vw,vh)
+ if intro_skip!=null and is_instance_valid(intro_skip): intro_skip.position=Vector2(vs.x-214,vs.y-96)
+func end_intro():
+ if screen!="intro": return
+ if intro_player!=null and is_instance_valid(intro_player): intro_player.stop()
+ intro_player=null; intro_skip=null; show_town()
 func city_stage():
  var v=int(state.get("city_stage",state.get("city_level",state.get("restoration",1))))
  return clampi(v,1,7)
