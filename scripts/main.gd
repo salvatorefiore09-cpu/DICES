@@ -20,7 +20,7 @@ var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
-var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0 # ripresa da dove la playlist hub era stata interrotta
+var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0; var guild_message="" # ripresa da dove la playlist hub era stata interrotta
 const RELICS={
  "vampiric_crown":{"name":"Corona Vampirica","icon":"👑","desc":"Quando un nemico muore, il party cura 5% HP max."},
  "broken_hourglass":{"name":"Clessidra Rotta","icon":"⏳","desc":"Ogni 3° round: +20% danni degli eroi."},
@@ -182,6 +182,7 @@ func _on_resize():
  elif screen=="talents": show_talent_tree()
  elif screen=="intro": layout_intro()
  elif screen=="bob_welcome": show_bob_welcome(bob_welcome_step)
+ elif screen=="guild": show_guild()
  elif screen=="relic":
   if relic_replace_id!="": show_relic_replace()
   else: show_relic_choice()
@@ -1070,11 +1071,44 @@ func show_veyrath_npc(id,back_fn):
 func npc_talk_button(id,rect,back_fn):
  var npc=VEYRATH_NPCS[id]
  overlay_button("Parla con %s"%npc.name,Vector2(rect.end.x-360,rect.position.y-84),Vector2(360,68),func(): show_veyrath_npc(id,back_fn),24)
+const BOB_SAVE_LINES=[
+ "Salvato! Ho annotato tutto con scappellamento a destra sul retro della bolletta del gas, come se fosse antani.",
+ "Partita al sicuro: ho legato il tuo destino a due bit prematurati con tarapia tapioco, sperando che il criceto nel server non muoia proprio adesso.",
+ "Registrato, caro mio! Ai miei tempi si salvava incidendo il codice fiscale sul prosciutto e girando la chiavetta verso la brematurata.",
+ "Tutto scritto nel registro parrocchiale della Gilda, con doppia firma del sindaco e sbiriguda a sinistra per sicurezza.",
+ "Salvato! Se salta la corrente non è colpa mia, è la supercazzola del portale che ha deciso di andare in pensione anticipata.",
+ "Ho memorizzato anche quanti peli hai nel naso, prematurati in formato triangolare come faceva mio cugino in segheria.",
+ "Ecco fatto, progresso congelato nel brodo di gallina: se muori tra tre secondi almeno non devi rifare la fila alle poste.",
+ "Salvato con successo, o forse ho appena cancellato il catasto di Veyrath; nel dubbio premi di nuovo con lo scappellamento a sinistra.",
+ "Tutto archiviato sotto la voce «Gaviscon e altre disgrazie», con timbro a secco del maresciallo e tapioco in sospeso.",
+ "Vai tranquillo, figliolo: ho messo i tuoi ricordi nel cassetto delle posate, proprio tra il cavatappi rotto e l'antani della domenica."]
+func guild_save():
+ save_game(); guild_message=BOB_SAVE_LINES[randi()%BOB_SAVE_LINES.size()]; show_guild()
+func guild_restore():
+ # Costo/requisiti di restauro non ancora definiti da Salvatore: per ora il
+ # pulsante avanza di uno stadio (max 7) e salva; da bilanciare con lui.
+ if city_stage()>=7:
+  guild_message="Veyrath è già allo stadio 7, il massimo. Più restaurata di così diventa un'altra città e poi devo rifare tutti i moduli... hic."
+ else:
+  state["city_stage"]=city_stage()+1; save_game()
+  guild_message="Fatto! Veyrath è salita allo stadio %d su 7. Ho già firmato tre permessi, perso due timbri e brindato una volta sola. Per ora."%city_stage()
+ show_guild()
 func show_guild():
- var r=building_screen("Guild Hall","Bob, Codex, salvataggio e Reliquie della Gilda.","res://assets/backgrounds/guild_hall_interior.jpg")
- npc_sprite("res://assets/npc/bob_mayor_drunk.png",Vector2(r.position.x+18,r.position.y-330),Vector2(220,330))
- npc_talk_button("bob",r,show_guild)
- building_button("Salva partita",r,0,func(): save_game(); show_guild()); building_back(r)
+ screen="guild"; begin_overlay("res://assets/backgrounds/guild_hall_interior.jpg",.22); play_music("veyrath")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ # Bob grande davanti agli interni della Guild Hall, pannello in basso.
+ var bh=vs.y*(.56 if land else .56); var bw2=bh*.52
+ npc_sprite("res://assets/npc/bob_mayor_drunk.png",Vector2((vs.x-bw2)/2,4),Vector2(bw2,bh))
+ var pw=minf(920,vs.x-32); var ph=minf(500 if land else 520,vs.y*(.58 if land else .48)); var px=(vs.x-pw)/2; var py=vs.y-ph-16
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.94))); overlay.add_child(panel)
+ overlay_label("Guild Hall · Veyrath stadio %d/7"%city_stage(),Vector2(px+28,py+12),Vector2(pw-56,50),31,HORIZONTAL_ALIGNMENT_LEFT)
+ var msg=guild_message if guild_message!="" else "Bob, il sindaco, ti guarda da sopra la bottiglia. Puoi restaurare Veyrath oppure salvare la partita: in entrambi i casi firmerà qualcosa, probabilmente nel posto sbagliato."
+ var body=overlay_label(msg,Vector2(px+28,py+66),Vector2(pw-56,ph-262),24 if land else 25,HORIZONTAL_ALIGNMENT_LEFT); body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var bw3=(pw-72)/2
+ var restore_btn=overlay_button("Restaura Veyrath",Vector2(px+28,py+ph-184),Vector2(bw3,76),guild_restore,26)
+ restore_btn.disabled=city_stage()>=7
+ overlay_button("Salva partita",Vector2(px+44+bw3,py+ph-184),Vector2(bw3,76),guild_save,26)
+ overlay_button("Indietro",Vector2(px+28,py+ph-92),Vector2(pw-56,68),func(): guild_message=""; show_town(),25)
 func garron_sprite(pos,sz):
  var t=TextureRect.new(); t.texture=load("res://assets/npc/garron_ironhand_front.png"); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.position=pos; t.size=sz; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(t); return t
 func garron_dialog(title_text,body,btn_text,fn,sprite="res://assets/npc/garron_ironhand_front.png"):
