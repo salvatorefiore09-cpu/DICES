@@ -4,18 +4,18 @@ const HEROES={
  "deathwing":{"name":"DeathWing","role":"Tank","hp":165,"atk":20},"cassia":{"name":"Cassia Vey","role":"Tank","hp":140,"atk":18},"wraith":{"name":"Wraith","role":"Tank","hp":130,"atk":19},
  "pharos":{"name":"Pharos","role":"Supporto","hp":100,"atk":17},"tribilion":{"name":"Tribilion","role":"Supporto","hp":92,"atk":16},"tyrande":{"name":"Tyrande","role":"Supporto","hp":98,"atk":17},"vesper":{"name":"Vesper","role":"Supporto","hp":90,"atk":19}}
 const ENEMIES=[
- {"name":"Accolito Annegato","hp":70,"atk":12,"img":"enemy_lordran_acolyte_drowned_front.webp"},
- {"name":"Cultista delle Campane","hp":82,"atk":14,"img":"enemy_lordran_cultist_bells_front.webp"},
- {"name":"Gargouille","hp":105,"atk":18,"img":"enemy_lordran_gargouille_front.webp"},
- {"name":"Revenant Sacerdote","hp":95,"atk":16,"img":"enemy_lordran_revenant_priest_front.webp"},
- {"name":"Chierico Spettrale","hp":100,"atk":18,"img":"enemy_lordran_cleric_spectral_front.webp"},
- {"name":"Corista Spettrale","hp":110,"atk":17,"img":"enemy_lordran_chorister_spectral_front.webp"},
- {"name":"Inquisitore","hp":132,"atk":22,"img":"enemy_lordran_inquisitor_front.webp"},
- {"name":"Guardiano della Cattedrale","hp":160,"atk":24,"img":"enemy_lordran_guardian_cathedral_front.webp"}]
+ {"name":"Accolito Annegato","hp":70,"atk":10,"img":"enemy_lordran_acolyte_drowned_front.webp"},
+ {"name":"Cultista delle Campane","hp":82,"atk":12,"img":"enemy_lordran_cultist_bells_front.webp"},
+ {"name":"Gargouille","hp":105,"atk":15,"img":"enemy_lordran_gargouille_front.webp"},
+ {"name":"Revenant Sacerdote","hp":95,"atk":14,"img":"enemy_lordran_revenant_priest_front.webp"},
+ {"name":"Chierico Spettrale","hp":100,"atk":15,"img":"enemy_lordran_cleric_spectral_front.webp"},
+ {"name":"Corista Spettrale","hp":110,"atk":15,"img":"enemy_lordran_chorister_spectral_front.webp"},
+ {"name":"Inquisitore","hp":132,"atk":19,"img":"enemy_lordran_inquisitor_front.webp"},
+ {"name":"Guardiano della Cattedrale","hp":160,"atk":21,"img":"enemy_lordran_guardian_cathedral_front.webp"}]
 const BOSSES=[
- {"name":"Cavaliere Campanaro","hp":650,"atk":30,"img":"campanaro_idle.png","music":"boss1"},
- {"name":"Sacerdotessa","hp":760,"atk":32,"img":"sacerdotessa_idle.png","music":"boss2"},
- {"name":"Aurelian, il Papa","hp":1150,"atk":36,"img":"aurelian_idle.png","music":"boss3"}]
+ {"name":"Cavaliere Campanaro","hp":430,"atk":26,"img":"campanaro_idle.png","music":"boss1"},
+ {"name":"Sacerdotessa","hp":540,"atk":28,"img":"sacerdotessa_idle.png","music":"boss2"},
+ {"name":"Aurelian, il Papa","hp":680,"atk":30,"img":"aurelian_idle.png","music":"boss3"}]
 var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var desired_music="veyrath"; var audio_unlocked=false; var has_save=false; var bg_cache={}; var bg_pending=[]
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
@@ -364,7 +364,7 @@ const RIVER_DIFFICULTIES=[
  {"id":"normale","name":"Normale","req":15,"enemy_level":20,"rune_rarity":"comune","rune_label":"Comune","gold":250,"shards":4,"xp":160},
  {"id":"difficile","name":"Difficile","req":35,"enemy_level":40,"rune_rarity":"rara","rune_label":"Rara","gold":600,"shards":10,"xp":320},
  {"id":"mortale","name":"Mortale","req":65,"enemy_level":70,"rune_rarity":"epica","rune_label":"Epica","gold":1500,"shards":25,"xp":600}]
-var rune_slot_selected=0; var rune_page=0; var rune_filter="tutte"; var draft_mode="expedition"; var river_difficulty=0; var rune_survive_used=false; var rune_revive_used=false
+var rune_slot_selected=0; var rune_page=0; var rune_filter="tutte"; var draft_mode="expedition"; var expedition_start_macro=1; var river_difficulty=0; var rune_survive_used=false; var rune_revive_used=false
 func rune_by_id(id):
  for r in PARTY_RUNES:
   if r[0]==id: return r
@@ -423,7 +423,7 @@ const MERCHANT_ITEMS=[
  {"id":"protective_seal","name":"Sigillo Protettivo","category":"tattici","price":130,"desc":"L'eroe con meno HP subisce -40% danni per 3 round.","pitch":"Un sigillo, tre round di dignita'. Poi tornano i lividi."}]
 var merchant_category="pozioni"; var merchant_qty=1; var merchant_message=""; var item_panel_open=false; var item_panel_context="combat"; var map_item_message=""
 var shield_rounds={}; var antidote_rounds=0; var item_used_round=-1; var extra_rerolls=0
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -458,6 +458,8 @@ func _on_resize():
  if screen=="combat": show_combat()
  elif screen=="map": show_continent_map()
  elif screen=="map2": show_macro2_map()
+ elif screen=="map3": show_macro3_map()
+ elif screen=="aurelian_castle": show_aurelian_castle()
  elif screen=="church": show_church()
  elif screen=="village": show_village()
  elif screen=="village_interior": show_village_interior()
@@ -468,6 +470,7 @@ func _on_resize():
  elif screen=="vehra_portal_dialogue": show_vehra_portal_dialogue(vehra_portal_step)
  elif screen=="portal": show_portal()
  elif screen=="portal_continents": show_portal_continents()
+ elif screen=="lordran_start": show_lordran_start_choice()
  elif screen=="runes": show_runes()
  elif screen=="river": show_river()
  elif screen in ["draft","draft_confirm"]: show_draft(false)
@@ -777,13 +780,15 @@ func ensure_progression():
  if not state.has("yellow_stars"): state["yellow_stars"]=0
  state["black_stars"]=maxi(0,int(state.black_stars)); state["yellow_stars"]=maxi(0,int(state.yellow_stars))
 func account_level(): ensure_progression(); return int(state.account_level)
-func account_xp_next(level): return 50+level*10
+# Bilanciamento Lordran (Salvatore 28 dic): Macro1 Lv1-4 (Palude1 Lv3, Campanaro Lv4),
+# Macro2 Lv5-7 (Palude2 Lv6, Sacerdotessa Lv7), Macro3 Lv8-9 (Aurelian Lv9), Lordran max Lv10.
+func account_xp_next(level): return 70+level*12
 func gain_account_xp(amount,source=""):
  ensure_progression(); var msgs=[]
  if amount<=0 or int(state.account_level)>=70: return msgs
  state.account_xp=int(state.account_xp)+amount
  msgs.append("+%d XP account%s (Lv %d · %d/%d)"%[amount," · "+source if source!="" else "",int(state.account_level),int(state.account_xp),account_xp_next(int(state.account_level))])
- while int(state.account_level)<70 and int(state.account_xp)>=account_xp_next(int(state.account_level)):
+ while int(state.account_level)<70 and (int(state.account_level)<10 or continent_completed("lordran")) and int(state.account_xp)>=account_xp_next(int(state.account_level)):
   state.account_xp=int(state.account_xp)-account_xp_next(int(state.account_level)); state.account_level=int(state.account_level)+1
   msgs.append("LIVELLO ACCOUNT %d! Limite eroi: %d%s"%[int(state.account_level),int(state.account_level)," · nuovo potenziamento abilita' disponibile (costo 1 Stella Nera)" if int(state.account_level) in ALFA_ACCOUNT_LEVELS else ""])
  if int(state.account_level)>=70: state.account_xp=0
@@ -1365,7 +1370,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":3,"estus_max":3,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1415,7 +1420,7 @@ func city_hotspot(name,img_rect,norm,fn):
 func show_town():
  if state.get("expedition",false) and party.size()==3 and expedition_state().get("pact","")=="": show_pacts(); return
  screen=""; begin_overlay(city_bg(),.72); play_music("veyrath"); state.estus=state.estus_max
- preload_bgs(["res://assets/backgrounds/blacksmith_interior.jpg","res://assets/backgrounds/alloggi_interior.jpg","res://assets/backgrounds/guild_hall_interior.jpg","res://assets/backgrounds/storage_interior.jpg","res://assets/backgrounds/merchant_interior.jpg","res://assets/backgrounds/portal_continents.jpg","res://assets/backgrounds/draft_portal.jpg","res://assets/backgrounds/river_of_life.jpg","res://assets/backgrounds/river_of_life_combat.jpg","res://assets/backgrounds/cave_combat_topdown.jpg","res://assets/backgrounds/castle_combat_topdown.jpg","res://assets/backgrounds/palude_combat_topdown.jpg","res://assets/backgrounds/bridge_combat_topdown.jpg"])
+ preload_bgs(["res://assets/backgrounds/blacksmith_interior.jpg","res://assets/backgrounds/alloggi_interior.jpg","res://assets/backgrounds/guild_hall_interior.jpg","res://assets/backgrounds/storage_interior.jpg","res://assets/backgrounds/merchant_interior.jpg","res://assets/backgrounds/portal_continents.jpg","res://assets/backgrounds/draft_portal.jpg","res://assets/backgrounds/river_of_life.jpg","res://assets/backgrounds/river_of_life_combat.jpg","res://assets/backgrounds/cave_combat_topdown.jpg","res://assets/backgrounds/castle_combat_topdown.jpg","res://assets/backgrounds/palude_combat_topdown.jpg","res://assets/backgrounds/bridge_combat_topdown.jpg","res://assets/backgrounds/lordran_macro3.jpg"])
  var vs=get_viewport_rect().size
  var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
  overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-370,54),36,HORIZONTAL_ALIGNMENT_LEFT)
@@ -1515,6 +1520,15 @@ func continent_completed(id):
  var done=state.get("continents_completed",{})
  if done is Dictionary and bool(done.get(id,false)): return true
  return bool(state.get(id+"_completed",false))
+# New Tokyo si sblocca uccidendo Aurelian, il Papa (boss finale di Lordran,
+# regola di Salvatore, 28 dicembre 2026). Il contenuto del continente
+# verra' costruito dopo: per ora lo sblocco e' visibile al Portale.
+func new_tokyo_unlocked():
+ return continent_completed("lordran") or bool(state.get("macro3_cleared",false))
+func show_new_tokyo():
+ screen="new_tokyo"; clear_screen("III · NEW TOKYO","res://assets/backgrounds/portal_continents.jpg"); play_music("portal")
+ label("New Tokyo è sbloccata: Aurelian, il Papa è stato sconfitto e Lordran è completata.\n\nIl continente è in arrivo: mappa, POI e boss li costruiamo adesso. Qui troveremo anche il Mercante da aiutare, che poi si sposterà a Veyrath.")
+ button("← Portale",show_portal_continents)
 # Estus (regole Salvatore 28 dicembre 2026): cura 75%, ricarica solo a Veyrath.
 # Upgrade gratuito dal Fabbro: costa solo 1 Scheggia di Estus, trovata uccidendo
 # il boss finale di un continente; massimo 1 upgrade per continente completato.
@@ -1678,7 +1692,7 @@ func npc_choice_dialog(title_text,body,has_item,yes_fn,sprite="res://assets/npc/
 func show_garron_welcome():
  garron_dialog("Garron Ironhand","Benvenuti nel villaggio, viaggiatori. Sono Garron Ironhand, il fabbro.\n\nLordran è governata da un Papa cattivo: manda i suoi accoliti a razziare e distruggere i villaggi, come hanno fatto qui.\n\nHo perso il mio martello: si trova alla fine della Caverna. Senza, non posso aiutarvi. Ritrovatelo e portatemelo.","Ho capito",func(): state.garron_met=true; save_game(); show_village(),"res://assets/npc/garron_ironhand_front.png","hammer")
 func show_garron_talk():
- npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro.\n\nRicompensa: il Fabbro di Veyrath sarà disponibile.\n\n+150 XP account (quest completata).","Consegna il martello",func(): state.garron_in_veyrath=true; gain_account_xp(150,"quest: martello di Garron"); save_game(); show_village(),"res://assets/npc/garron_ironhand_front.png","hammer"),"res://assets/npc/garron_ironhand_front.png","hammer")
+ npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro.\n\nRicompensa: il Fabbro di Veyrath sarà disponibile.\n\n+25 XP account (quest completata).","Consegna il martello",func(): state.garron_in_veyrath=true; gain_account_xp(25,"quest: martello di Garron"); save_game(); show_village(),"res://assets/npc/garron_ironhand_front.png","hammer"),"res://assets/npc/garron_ironhand_front.png","hammer")
 func show_family_welcome():
  garron_dialog("La famiglia povera","Benvenuti... perdonate la casa, non ci è rimasto quasi nulla.\n\nMio marito è stato ucciso da poco dai cavalieri del Papa. Da allora siamo rimasti solo noi tre.\n\nMio figlio non parla più: da quel giorno è rimasto muto.","Continua",func(): state.family_met=true; save_game(); show_village_interior(),"res://assets/npc/poor_family.png")
 func show_girl_teddy():
@@ -1687,7 +1701,7 @@ func show_family_talk():
  if state.get("teddy_returned",false):
   garron_dialog("La bambina","Grazie ancora per avermi riportato il mio orsetto.","Indietro",show_village_interior,"res://assets/npc/poor_girl.png","teddy_bear")
  else:
-  npc_choice_dialog("La bambina","Allora? Hai trovato il mio orsacchiotto?",state.get("teddy_found",false),func(): garron_dialog("La bambina","Il mio orsetto... grazie. Grazie davvero.\n\nUno dei cavalieri me lo aveva preso dopo avermi fatto del male, in un modo che non riesco a dire. Da allora non riesco a dimenticare la sua faccia.\n\nOra, almeno, potrò stringere di nuovo il mio orso.\n\n+60 XP account (miniquest completata).","Dalle l'orsetto",func(): state.teddy_returned=true; gain_account_xp(60,"miniquest: orsetto di pezza"); save_game(); show_village(),"res://assets/npc/poor_girl.png","teddy_bear"),"res://assets/npc/poor_girl.png","teddy_bear")
+  npc_choice_dialog("La bambina","Allora? Hai trovato il mio orsacchiotto?",state.get("teddy_found",false),func(): garron_dialog("La bambina","Il mio orsetto... grazie. Grazie davvero.\n\nUno dei cavalieri me lo aveva preso dopo avermi fatto del male, in un modo che non riesco a dire. Da allora non riesco a dimenticare la sua faccia.\n\nOra, almeno, potrò stringere di nuovo il mio orso.\n\n+15 XP account (miniquest completata).","Dalle l'orsetto",func(): state.teddy_returned=true; gain_account_xp(15,"miniquest: orsetto di pezza"); save_game(); show_village(),"res://assets/npc/poor_girl.png","teddy_bear"),"res://assets/npc/poor_girl.png","teddy_bear")
 func show_blacksmith():
  if not state.get("garron_in_veyrath",false):
   var r=building_screen("Fabbro","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran e ha perso il suo martello nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
@@ -1812,7 +1826,7 @@ func use_item(id,context="combat"):
   if ok:
    consume_item(id); item_panel_open=false; var got=extract_loot(); state.floor=0; save_game(); show_town(); return true
  elif id=="fractured_compass":
-  ok=context in ["map","map2"]
+  ok=context in ["map","map2","map3"]
   if ok:
    if context=="map2": selected_macro2_poi="citta" if not state.get("macro2_citta_cleared",false) else "cattedrale"
    selected_poi="caverna" if not state.get("cave_room7_cleared",false) else "palude" if not state.get("palude_cleared",false) else "castello" if not state.get("castello_cleared",false) else "villaggio"
@@ -1831,7 +1845,7 @@ func use_item(id,context="combat"):
   if ok: shield_rounds[hi]=3; msg="Sigillo Protettivo: %s subisce -40%% danni per 3 round."%HEROES[party[hi].id].name
  if not ok:
   if context=="combat": log_lines.append(msg if msg!="" else "%s non utilizzabile ora."%item.name)
-  elif context in ["map","map2"]: map_item_message=msg if msg!="" else "%s non utilizzabile qui."%item.name
+  elif context in ["map","map2","map3"]: map_item_message=msg if msg!="" else "%s non utilizzabile qui."%item.name
   return false
  consume_item(id); save_game(); play_sfx("click")
  if context=="combat":
@@ -1840,6 +1854,7 @@ func use_item(id,context="combat"):
   show_combat()
  elif context=="map": item_panel_open=false; show_continent_map()
  elif context=="map2": item_panel_open=false; show_macro2_map()
+ elif context=="map3": item_panel_open=false; show_macro3_map()
  elif context=="castle": item_panel_open=false; show_castle()
  else: show_dungeon()
  return true
@@ -1854,13 +1869,14 @@ func show_item_panel(context):
  for i in ids.size():
   var item=merchant_item(ids[i]); var owned=item_count(ids[i])
   var b=overlay_button("%s x%d\n%s"%[item.name,owned,item.desc],Vector2(px+24+(i%cols)*(bw+24),py+72+int(i/cols)*bh),Vector2(bw,bh-10),func(): use_item(item.id,context),19)
-  b.alignment=HORIZONTAL_ALIGNMENT_LEFT; b.disabled=owned<=0 or (context=="combat" and item_used_round==combat_round) or (ids[i]=="lockpick_kit") or (ids[i]=="fractured_compass" and context!="map")
+  b.alignment=HORIZONTAL_ALIGNMENT_LEFT; b.disabled=owned<=0 or (context=="combat" and item_used_round==combat_round) or (ids[i]=="lockpick_kit") or (ids[i]=="fractured_compass" and not (context in ["map","map2","map3"]))
  overlay_button("Chiudi",Vector2(px+pw/2-150,py+ph-72),Vector2(300,58),func(): close_item_panel(context),25)
 func close_item_panel(context):
  item_panel_open=false
  if context=="combat": show_combat()
  elif context=="map": show_continent_map()
  elif context=="map2": show_macro2_map()
+ elif context=="map3": show_macro3_map()
  else: show_castle()
 func show_storage():
  var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione.\n\nInventario consumabili (max 99 per oggetto):\n"+inventory_text(),"res://assets/backgrounds/storage_interior.jpg")
@@ -2182,9 +2198,10 @@ func show_portal_continents():
  var img_rect=Rect2(Vector2((vs.x-iw)/2,132+maxf(0,(vs.y-330-ih)/2)),Vector2(iw,ih))
  var map=TextureRect.new(); map.texture=load("res://assets/backgrounds/portal_continents.jpg"); map.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; map.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; map.position=img_rect.position; map.size=img_rect.size; overlay.add_child(map)
  continent_hotspot("I · VEYRATH\nCittà hub",img_rect,Rect2(.045,.035,.415,.47),show_town)
- continent_hotspot("II · LORDRAN",img_rect,Rect2(.525,.015,.44,.47),func(): start_draft_world())
+ continent_hotspot("II · LORDRAN",img_rect,Rect2(.525,.015,.44,.47),show_lordran_start_choice)
  continent_hotspot("IV · LUMIÈRE\n🔒 Bloccata",img_rect,Rect2(.04,.50,.435,.47),func(): pass,true)
- continent_hotspot("III · NEW TOKYO\n🔒 Bloccata",img_rect,Rect2(.515,.47,.455,.50),func(): pass,true)
+ if new_tokyo_unlocked(): continent_hotspot("III · NEW TOKYO\nSbloccata ✓",img_rect,Rect2(.515,.47,.455,.50),show_new_tokyo)
+ else: continent_hotspot("III · NEW TOKYO\n🔒 Sconfiggi Aurelian",img_rect,Rect2(.515,.47,.455,.50),func(): pass,true)
  var hemisphere=overlay_button("Spostati al secondo emisfero (coming soon)",Vector2(maxf(16,(vs.x-760)/2),vs.y-178),Vector2(minf(vs.x-32,760),82),func(): pass,30)
  hemisphere.disabled=true; hemisphere.add_theme_color_override("font_disabled_color",Color(.78,.78,.84)); hemisphere.add_theme_stylebox_override("disabled",panel_style(Color(0,0,0,.62)))
  overlay_button("← Portale",Vector2((vs.x-260)/2,vs.y-82),Vector2(260,62),show_portal,25)
@@ -2342,7 +2359,7 @@ func show_draft(new_choices=true):
    if HEROES[id].role==role: pool.append(id)
   pool.shuffle(); draft_choices=pool.slice(0,3)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("DRAFT · FIUME DELLA VITA · "+RIVER_DIFFICULTIES[river_difficulty].name.to_upper() if draft_mode=="river" else "DRAFT · LORDRAN",Vector2(0,10),Vector2(vs.x,52),36 if land else 34)
+ overlay_label("DRAFT · FIUME DELLA VITA · "+RIVER_DIFFICULTIES[river_difficulty].name.to_upper() if draft_mode=="river" else "DRAFT · LORDRAN · MACROAREA %d"%expedition_start_macro,Vector2(0,10),Vector2(vs.x,52),36 if land else 34)
  overlay_label("Confermi spedizione? Ecco gli eroi" if confirming else "Scegli il tuo %s  ·  %d/3"%[role,draft_role+1],Vector2(0,62),Vector2(vs.x,58),42 if land else 36)
  var top=126.0; var bottom=118.0
  var iw=minf(vs.x-24,(vs.y-top-bottom)*16.0/9.0); var ih=iw*9.0/16.0
@@ -2473,6 +2490,7 @@ func combat_bg():
  if combat_context=="castle": return "res://assets/backgrounds/castle_combat_topdown.jpg"
  if combat_context=="macro2" and macro2_node=="ponte": return "res://assets/backgrounds/bridge_combat_topdown.jpg"
  if combat_context=="macro2": return "res://assets/backgrounds/lordran2.jpg"
+ if combat_context=="macro3": return "res://assets/backgrounds/throne.jpg" if aurelian_floor==20 else "res://assets/backgrounds/castle_combat_topdown.jpg"
  if boss_index>=0: return "res://assets/backgrounds/throne.jpg" if boss_index==2 else "res://assets/backgrounds/lordran2.jpg"
  return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
 func is_pharos_bear(id):
@@ -2568,7 +2586,7 @@ func kings_transform():
 func show_combat():
  screen="combat"; fx_units={}; begin_overlay(combat_bg(),.28)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- var place="Fiume della Vita · "+RIVER_DIFFICULTIES[river_difficulty].name+" · nemici Lv "+str(RIVER_DIFFICULTIES[river_difficulty].enemy_level) if combat_context=="river" else "Castello Piccolo · Piano %d/7"%castle2_floor if combat_context=="macro2_castle" else "Chiesa Grande · Piano %d/15"%church_floor if combat_context=="macro2" and macro2_node=="cattedrale" else "Lordran Macroarea 2 · "+MACRO2_POIS.filter(func(x): return x.id==macro2_node)[0].name if combat_context=="macro2" else "Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
+ var place="Fiume della Vita · "+RIVER_DIFFICULTIES[river_difficulty].name+" · nemici Lv "+str(RIVER_DIFFICULTIES[river_difficulty].enemy_level) if combat_context=="river" else "Giga Castello di Aurelian · Piano %d/20"%aurelian_floor if combat_context=="macro3" else "Castello Piccolo · Piano %d/7"%castle2_floor if combat_context=="macro2_castle" else "Chiesa Grande · Piano %d/15"%church_floor if combat_context=="macro2" and macro2_node=="cattedrale" else "Lordran Macroarea 2 · "+MACRO2_POIS.filter(func(x): return x.id==macro2_node)[0].name if combat_context=="macro2" else "Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
  overlay_label("Vittoria!" if victory_active else "Combattimento · Turno %d · "%combat_round+place,Vector2(0,6),Vector2(vs.x,52),38 if victory_active else 34)
  var hud_h=348.0 if land else 452.0
  var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
@@ -2944,7 +2962,7 @@ func palude_enemy_turn(e):
   queue_fx("hero_%d"%swallowed_idx,"INGHIOTTITO!",Color(2,.6,.25),"devour","enemy_0",true); log_lines.append("DIVORAMENTO! %s viene inghiottito per 2 round (-12%% HP max/round, minimo 1 HP)"%HEROES[party[swallowed_idx].id].name); return
  var cycle=(combat_round-1)%3 if combat_round<3 else (combat_round-5)%3
  var atk_name=["Morso Devastante","Colpo di Zampa","Carica Brutale"][cycle]
- var dmg=int([34,30,40][cycle]*lightning_factor*enemy_damage_factor(e))
+ var dmg=int([26,23,31][cycle]*lightning_factor*enemy_damage_factor(e))
  var living=[]
  for i in party.size(): if party[i].hp>0 and i!=swallowed_idx: living.append(i)
  if living.is_empty():
@@ -2992,22 +3010,34 @@ func apply_nix(e,face):
   if firma("nix",2) and int(es.nix_vials)%2==0:
    log_lines.append("Veleno Concentrato: +1 carica extra al Catalizzatore (ogni 2 fiale)"); nix_charge(1)
   log_lines.append("Catalizzatore: %d/5 cariche"%int(expedition_state().get("nix_catalyst",0)))
+# XP account Lordran tarata sul percorso: Caverna+quest -> Lv3, Palude1 Lv3, Campanaro Lv4 -> Lv5,
+# Castello Piccolo -> Lv6, Palude2 Lv6, Chiesa -> Lv7, Sacerdotessa Lv7 -> Lv8, Ponte Lv8,
+# Giga Castello -> Lv9, Aurelian Lv9 -> Lv10 (max Lordran). Ripetizioni: meta' XP.
+func lordran_combat_xp(defeated,is_elite):
+ if combat_context=="cave": return {2:18,3:20,4:22,5:24,6:26,7:40}.get(cave_room,20)
+ if combat_context=="palude": return 55
+ if combat_context=="castle": return {"combat1":20,"combat2":22,"elite":30,"combat3":24,"boss":65}.get(castle_node,20)
+ if combat_context=="macro2_castle": return [15,16,17,18,19,20,28][castle2_floor-1]
+ if combat_context=="macro2" and macro2_node=="cattedrale": return 85 if church_floor==15 else [9,9,10,10,16,10,11,11,11,18,11,12,12,13][church_floor-1]
+ if combat_context=="macro2": return 45 if macro2_node=="palude_verde" else 40 if macro2_node=="ponte" else 25
+ if combat_context=="macro3": return 130 if aurelian_floor==20 else [8,8,9,9,14,9,10,10,10,16,10,11,11,11,18,11,12,12,13][aurelian_floor-1]
+ return 70 if is_boss_combat() else 45 if combat_is_miniboss and not is_elite else 35 if is_elite else 15+defeated*5
 func combat_won():
  if victory_active: return
  if betrayal_active: betrayal_active=false; betrayal_heroes=[]; sync_relic_maxhp()
  if has_relic("phoenix_blessing"): heal_party(.20); log_lines.append("Phoenix Blessing: party cura 20% HP max")
  resolving=false; play_sfx("heavy"); var wt=create_tween(); wt.tween_interval(.18); wt.tween_callback(play_sfx.bind("win"))
  var cave_rewards={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
- var gold=RIVER_DIFFICULTIES[river_difficulty].gold if combat_context=="river" else (600 if church_floor==15 else 70+church_floor*15) if combat_context=="macro2" and macro2_node=="cattedrale" else CASTLE2_REWARDS[castle2_floor][0] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[0] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=RIVER_DIFFICULTIES[river_difficulty].shards if combat_context=="river" else (16 if church_floor==15 else 2+church_floor/3) if combat_context=="macro2" and macro2_node=="cattedrale" else CASTLE2_REWARDS[castle2_floor][1] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[1] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
- var is_elite=(combat_context=="castle" and castle_node=="elite") or (combat_context=="macro2" and (macro2_node=="ponte" or (macro2_node=="cattedrale" and church_floor in [5,10]))) or (combat_context=="macro2_castle" and castle2_floor==7)
+ var gold=RIVER_DIFFICULTIES[river_difficulty].gold if combat_context=="river" else (600 if church_floor==15 else 70+church_floor*15) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[0] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][0] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[0] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=RIVER_DIFFICULTIES[river_difficulty].shards if combat_context=="river" else (16 if church_floor==15 else 2+church_floor/3) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[1] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][1] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[1] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
+ var is_elite=(combat_context=="castle" and castle_node=="elite") or (combat_context=="macro2" and (macro2_node=="ponte" or (macro2_node=="cattedrale" and church_floor in [5,10]))) or (combat_context=="macro2_castle" and castle2_floor==7) or (combat_context=="macro3" and aurelian_floor in [5,10,15])
  var got=add_loot(gold,shards,true,is_boss_combat(),is_elite); gold=got[0]; shards=got[1]
  # Progressione account: XP account (mai in calo), Stelle Gialle = nemici sconfitti,
  # Stelle Nere: elite 0, miniboss 1, boss 2. Ripetizioni gia' completate: XP dimezzata.
  ensure_progression()
  var defeated=maxi(combat_kills,enemies.filter(func(e): return e.hp<=0).size())
- var repeat=(combat_context=="macro2_castle" and castle2_floor<=castle2_cleared_upto()) or (combat_context=="cave" and state.get("cave_room%d_cleared"%cave_room,false)) or (combat_context=="castle" and state.get("castello_cleared",false) and castle_node!="boss") or (combat_context=="palude" and state.get("palude_cleared",false)) or (combat_context=="macro2" and (state.get("macro2_palude_cleared",false) if macro2_node=="palude_verde" else state.get("macro2_citta_cleared",false) if macro2_node=="citta" else state.get("macro2_ponte_cleared",false) if macro2_node=="ponte" else false)) or (combat_context=="macro2" and macro2_node=="cattedrale" and church_floor<=int(state.get("church_floor_cleared",0)))
- if repeat and combat_context in ["macro2","macro2_castle"]: gold=int(gold/2); shards=int(shards/2)
- var xp_gain=RIVER_DIFFICULTIES[river_difficulty].xp if combat_context=="river" else 180 if is_boss_combat() else 120 if combat_is_miniboss and not is_elite else 90 if is_elite else 40+defeated*10+(cave_room*5 if combat_context=="cave" else castle2_floor*5 if combat_context=="macro2_castle" else 0)
+ var repeat=(combat_context=="macro3" and aurelian_floor<=aurelian_cleared_upto()) or (combat_context=="macro2_castle" and castle2_floor<=castle2_cleared_upto()) or (combat_context=="cave" and state.get("cave_room%d_cleared"%cave_room,false)) or (combat_context=="castle" and state.get("castello_cleared",false) and castle_node!="boss") or (combat_context=="palude" and state.get("palude_cleared",false)) or (combat_context=="macro2" and (state.get("macro2_palude_cleared",false) if macro2_node=="palude_verde" else state.get("macro2_citta_cleared",false) if macro2_node=="citta" else state.get("macro2_ponte_cleared",false) if macro2_node=="ponte" else false)) or (combat_context=="macro2" and macro2_node=="cattedrale" and church_floor<=int(state.get("church_floor_cleared",0)))
+ if repeat and combat_context in ["macro2","macro2_castle","macro3"]: gold=int(gold/2); shards=int(shards/2)
+ var xp_gain=RIVER_DIFFICULTIES[river_difficulty].xp if combat_context=="river" else lordran_combat_xp(defeated,is_elite)
  if repeat: xp_gain=int(xp_gain/2)
  var black_gain=2 if is_boss_combat() else 1 if (combat_is_miniboss and not is_elite) or (combat_context=="cave" and cave_room==7) else 0 # Gargouille Custode = miniboss
  state.yellow_stars=int(state.yellow_stars)+defeated; state.black_stars=int(state.black_stars)+black_gain
@@ -3022,7 +3052,7 @@ func combat_won():
  if boss_index==2 and not (combat_context in ["castle","palude","cave","world","world_event","river","macro2"]):
   # Boss finale di Lordran (Aurelian): completa il continente e lascia la Scheggia di Estus (una sola volta).
   if not state.has("continents_completed") or not (state.continents_completed is Dictionary): state["continents_completed"]={}
-  if not continent_completed("lordran"): state.continents_completed["lordran"]=true; victory_loot.append("Continente completato: Lordran ✓ (restauro Veyrath grado 2 sbloccabile in Guild Hall)")
+  if not continent_completed("lordran"): state.continents_completed["lordran"]=true; victory_loot.append("Continente completato: Lordran ✓ (restauro Veyrath grado 2 sbloccabile in Guild Hall)"); victory_loot.append("NEW TOKYO SBLOCCATA al Portale ✓")
   var eshard_msg=grant_estus_shard("lordran")
   if eshard_msg!="": victory_loot.append(eshard_msg)
  if has_relic("amphora") and randf()<.20:
@@ -3037,17 +3067,22 @@ func combat_won():
   state.palude_cleared=true; selected_poi="palude"; save_game(); victory_continue=func(): show_continent_map()
  elif combat_context=="castle":
   castle_mark_done(castle_node)
-  if castle_node=="boss": state.castello_cleared=true; victory_loot.append("Cavaliere Campanaro sconfitto — Castello liberato ✓")
+  if castle_node=="boss": state.castello_cleared=true; victory_loot.append("Cavaliere Campanaro sconfitto — Castello liberato ✓ · dalla prossima spedizione puoi partire dalla Macroarea 2")
   save_game(); victory_continue=func(): show_castle()
  elif combat_context=="macro2":
   if macro2_node=="palude_verde": state.macro2_palude_cleared=true
   elif macro2_node=="citta": state.macro2_citta_cleared=true
   elif macro2_node=="cattedrale":
    state.church_floor_cleared=maxi(int(state.get("church_floor_cleared",0)),church_floor)
-   if church_floor==15: state.macro2_cleared=true; victory_loot.append("Sacerdotessa sconfitta — Chiesa Grande liberata ✓ · Macroarea 2 liberata ✓ · il Ponte per la Macroarea 3 è a nord")
+   if church_floor==15: state.macro2_cleared=true; victory_loot.append("Sacerdotessa sconfitta — Chiesa Grande liberata ✓ · Macroarea 2 liberata ✓ · dalla prossima spedizione puoi partire dalla Macroarea 3 (il Ponte resta a nord)")
    else: victory_loot.append("Piano %d della Chiesa Grande liberato ✓ — piano %d sbloccato"%[church_floor,church_floor+1])
-  elif macro2_node=="ponte": state.macro2_ponte_cleared=true; victory_loot.append("Élite del Ponte sconfitte — passaggio alla Macroarea 3 aperto ✓ (Macroarea 3 in arrivo)")
+  elif macro2_node=="ponte": state.macro2_ponte_cleared=true; victory_loot.append("Élite del Ponte sconfitte — passaggio alla Macroarea 3 aperto ✓")
   save_game(); victory_continue=func(): show_church() if macro2_node=="cattedrale" else show_macro2_map()
+ elif combat_context=="macro3":
+  state.macro3_floor_cleared=maxi(int(state.get("macro3_floor_cleared",0)),aurelian_floor)
+  if aurelian_floor==20: state.macro3_cleared=true; victory_loot.append("Aurelian, il Papa sconfitto — Giga Castello liberato ✓ · Macroarea 3 liberata ✓ · Lordran completata · New Tokyo sbloccata al Portale ✓")
+  else: victory_loot.append("Piano %d/20 del Giga Castello liberato ✓ — piano %d sbloccato"%[aurelian_floor,aurelian_floor+1])
+  save_game(); victory_continue=func(): show_aurelian_castle()
  elif combat_context=="macro2_castle":
   state.castle2_floor_cleared=maxi(int(state.get("castle2_floor_cleared",0)),castle2_floor)
   if castle2_floor==7: state.macro2_citta_cleared=true; victory_loot.append("Cima del Castello Piccolo liberata ✓ — Chiesa Grande sbloccata")
@@ -3057,7 +3092,7 @@ func combat_won():
  elif combat_context=="world": complete_location(current_location); victory_continue=func(): show_continent_map()
  elif combat_context=="world_event": victory_continue=func(): resume_travel()
  else: victory_continue=func(): advance()
- var eligible=combat_context!="river" and ((combat_context=="macro2" and (macro2_node in ["palude_verde","ponte"] or (macro2_node=="cattedrale" and church_floor in [5,10,15]))) or (combat_context=="castle" and castle_node in ["elite","boss"]) or combat_context=="palude" or boss_index>=0 or combat_is_miniboss or (combat_context=="cave" and cave_room in [4,7]) or (combat_context=="macro2_castle" and castle2_floor in [4,7]))
+ var eligible=combat_context!="river" and ((combat_context=="macro2" and (macro2_node in ["palude_verde","ponte"] or (macro2_node=="cattedrale" and church_floor in [5,10,15]))) or (combat_context=="castle" and castle_node in ["elite","boss"]) or combat_context=="palude" or boss_index>=0 or combat_is_miniboss or (combat_context=="cave" and cave_room in [4,7]) or (combat_context=="macro2_castle" and castle2_floor in [4,7]) or (combat_context=="macro3" and aurelian_floor in [5,10,15,20]))
  if eligible:
   var rarity="epic" if is_elite else "legendary" if is_boss_combat() else "base"
   var next=victory_continue; victory_continue=func(): offer_relic(next,rarity)
@@ -3153,7 +3188,11 @@ func confirm_pact():
 func proceed_after_pact():
  selected_pact=""; pact_offers=[]
  fade_to(func():
-  if combat_context=="world" or state.floor<=0: combat_context="world"; current_location="outpost"; selected_location="outpost"; marker_pos=loc_by_id("outpost").pos; discover_around("outpost"); show_continent_map()
+  if combat_context=="world" or state.floor<=0:
+   combat_context="world"; current_location="outpost"; selected_location="outpost"; marker_pos=loc_by_id("outpost").pos; discover_around("outpost")
+   if expedition_start_macro==3 and state.get("macro2_cleared",false): macro3_confirm=false; show_macro3_map()
+   elif expedition_start_macro==2 and state.get("castello_cleared",false): selected_macro2_poi="palude_verde"; macro2_confirm=false; show_macro2_map()
+   else: expedition_start_macro=1; show_continent_map()
   else: state.floor=max(1,state.floor); show_dungeon())
 func buy_large_dungeon():
  if item_count("large_potion")<99 and spend_gold(100): add_item("large_potion"); save_game(); show_dungeon_merchant()
@@ -3172,8 +3211,27 @@ func ensure_world():
  for k in ["discovered","explored","completed","unlocked","hidden_found"]:
   if not state.world.has(k): state.world[k]=[]
  if not world_restored and state.world.has("current"): world_restored=true; current_location=state.world.current; selected_location=current_location; marker_pos=loc_by_id(current_location).pos
-func start_draft_world():
+func start_draft_world(macro=1):
+ expedition_start_macro=clampi(macro,1,3)
+ if expedition_start_macro==2 and not state.get("castello_cleared",false): expedition_start_macro=1
+ if expedition_start_macro==3 and not state.get("macro2_cleared",false): expedition_start_macro=2 if state.get("castello_cleared",false) else 1
  draft_mode="expedition"; combat_context="world"; start_draft()
+# Punto di partenza spedizione Lordran: Macroarea 1 sempre; Macroarea 2 dopo
+# aver sconfitto il Cavaliere Campanaro (fine Macroarea 1); Macroarea 3 dopo
+# aver sconfitto la Sacerdotessa (fine Macroarea 2).
+func show_lordran_start_choice():
+ if not state.get("castello_cleared",false): start_draft_world(1); return
+ screen="lordran_start"; begin_overlay("res://assets/backgrounds/portal_continents.jpg",.55); play_music("portal")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("LORDRAN",Vector2(0,18),Vector2(vs.x,64),44)
+ overlay_label("Da dove vuoi far partire la spedizione?",Vector2(16,86),Vector2(vs.x-32,46),25)
+ var bw=minf(680,vs.x-48); var bx=(vs.x-bw)/2; var bh=104.0 if land else 128.0; var gap=18.0
+ var y=(vs.y-(bh*3+gap*2))/2+30
+ overlay_button("Macroarea 1\nPortale · Villaggio · Caverna · Palude · Castello dei Cavalieri",Vector2(bx,y),Vector2(bw,bh),func(): start_draft_world(1),24)
+ overlay_button("Macroarea 2 ✓ sbloccata (Cavaliere Campanaro sconfitto)\nMostro della Palude · Castello Piccolo · Chiesa Grande · Ponte",Vector2(bx,y+bh+gap),Vector2(bw,bh),func(): start_draft_world(2),24)
+ var m3=overlay_button("Macroarea 3 ✓ sbloccata (Sacerdotessa sconfitta)\nGiga Castello di Aurelian · 20 piani" if state.get("macro2_cleared",false) else "🔒 Macroarea 3\nSconfiggi la Sacerdotessa nella Chiesa Grande per partire da qui",Vector2(bx,y+(bh+gap)*2),Vector2(bw,bh),func(): start_draft_world(3),24)
+ m3.disabled=not state.get("macro2_cleared",false)
+ overlay_button("← Portale",Vector2((vs.x-260)/2,vs.y-82),Vector2(260,62),show_portal_continents,25)
 func choose_hero_world_entry():
  pass
 func loc_by_id(id):
@@ -3233,9 +3291,9 @@ var portal_confirm=false; var palude_confirm=false; var palude_music="fight1"
 const POIS=[
  {"id":"portale","dy":-82,"name":"Portale","icon":"◉","pos":Vector2(.625,.605),"desc":"Arrivo a Lordran. Estrazione e ritorno a Veyrath."},
  {"id":"villaggio","dy":34,"name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
- {"id":"caverna","dy":34,"name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura."},
- {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, mercante, stanza maledetta, elite e Boss 1 Cavaliere Campanaro in cima."},
- {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Un potente mostro infesta la palude."}]
+ {"id":"caverna","dy":34,"name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura. Consigliato Account Lv 1-3."},
+ {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, mercante, stanza maledetta, elite e Cavaliere Campanaro in cima. Consigliato Account Lv 3-4, boss al Lv 4."},
+ {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Un potente mostro infesta la palude. Boss consigliato Account Lv 3."}]
 func show_continent_map():
  screen="map"; begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size
@@ -3296,10 +3354,10 @@ func show_continent_map():
 # Boss finale: Sacerdotessa (dadi unici solo da lei, come da canon).
 var selected_macro2_poi="palude_verde"; var macro2_node=""; var macro2_confirm=false
 const MACRO2_POIS=[
- {"id":"palude_verde","name":"Mostro della Palude","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: il mostro della palude e i suoi accoliti. Ricompensa 260 oro · 7 Schegge · reliquia. Ripetibile a ricompensa dimezzata."},
- {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Castello a 7 piani da salire, un combattimento per piano, sempre più difficile. In cima (piano 7) la guarnigione elite: Guardiano, Inquisitore e Corista potenziati · reliquia EPICA. Liberando la cima sblocchi la Chiesa Grande. Il progresso dei piani è salvato."},
- {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 15 piani: sali piano dopo piano, élite ai piani 5 e 10, Sacerdotessa al piano 15 · HP 760 · ATK 32. Ricompensa finale 600 oro · 16 Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."},
- {"id":"ponte","name":"Ponte per la Macroarea 3","icon":"⚔","pos":Vector2(.615,.07),"desc":"⚠ BLOCCO: 2 élite sbarrano il ponte per la Macroarea 3 — Guardiano del Ponte HP 420 · ATK 38 e Inquisitore del Ponte HP 360 · ATK 36. Combattimento molto difficile: consigliato Account Lv 25+. Ricompensa 500 oro · 12 Schegge · reliquia EPICA. Vincendo apri il passaggio alla Macroarea 3."}]
+ {"id":"palude_verde","name":"Mostro della Palude","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: Mostro della Palude HP 320 · ATK 25 e i suoi accoliti. Consigliato Account Lv 6. Ricompensa 260 oro · 7 Schegge · reliquia. Ripetibile a ricompensa dimezzata."},
+ {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Castello a 7 piani da salire, un combattimento per piano, sempre più difficile. In cima (piano 7) la guarnigione elite: Guardiano, Inquisitore e Corista potenziati · reliquia EPICA. Consigliato Account Lv 5-6. Liberando la cima sblocchi la Chiesa Grande. Il progresso dei piani è salvato."},
+ {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 15 piani: sali piano dopo piano, élite ai piani 5 e 10, Sacerdotessa al piano 15 · HP 540 · ATK 28 · consigliato Account Lv 6-7, boss al Lv 7. Ricompensa finale 600 oro · 16 Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."},
+ {"id":"ponte","name":"Ponte per la Macroarea 3","icon":"⚔","pos":Vector2(.615,.07),"desc":"⚠ BLOCCO: 2 élite sbarrano il ponte per la Macroarea 3 — Guardiano del Ponte HP 300 · ATK 27 e Inquisitore del Ponte HP 270 · ATK 25. Combattimento molto difficile: consigliato Account Lv 8. Ricompensa 500 oro · 12 Schegge · reliquia EPICA. Vincendo apri il passaggio alla Macroarea 3."}]
 const MACRO2_REWARDS={"palude_verde":[260,7],"citta":[320,9],"cattedrale":[600,16],"ponte":[500,12]}
 func macro2_poi_done(id):
  if id=="palude_verde": return state.get("macro2_palude_cleared",false)
@@ -3330,6 +3388,9 @@ func show_macro2_map():
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
  overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(152,54),func(): item_panel_open=true; show_macro2_map(),23)
  overlay_button("← Macroarea 1",Vector2(16,100),Vector2(220,54),show_continent_map,21)
+ var macro3_open=state.get("macro2_ponte_cleared",false) or expedition_start_macro==3
+ var m3b=overlay_button("Macroarea 3 →" if macro3_open else "🔒 Macroarea 3 · Ponte",Vector2(244,100),Vector2(minf(260,vs.x-440),54),show_macro3_map,20)
+ m3b.disabled=not macro3_open
  var desc=sel.desc
  if sel.id=="cattedrale" and not state.get("macro2_citta_cleared",false): desc="🔒 Prima libera il Castello Piccolo: la sua guarnigione chiude la strada per la Chiesa Grande.\n"+desc
  if sel.id=="citta": desc="Piani liberati: %d/7. "%castle2_cleared_upto()+desc
@@ -3368,7 +3429,7 @@ func castle2_cleared_upto():
  return maxi(int(state.get("castle2_floor_cleared",0)),7 if state.get("macro2_citta_cleared",false) else 0)
 func castle2_make_enemy(idx):
  var e=ENEMIES[idx].duplicate()
- e.hp=int(e.hp*(1.10+castle2_floor*.06)); e.atk+=castle2_floor
+ e.hp=int(e.hp*(.90+castle2_floor*.035)); e.atk+=(castle2_floor-1)/2
  if castle2_floor==7: e.name="Elite "+e.name
  e.maxhp=e.hp; e.status={}; return e
 func castle2_enemy_text():
@@ -3445,7 +3506,7 @@ func show_church():
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-188); panel.size=Vector2(vs.x,188); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.82))); overlay.add_child(panel)
  var r=church_reward(church_selected)
  var desc="Piano %d — %s\n"%[church_selected,CHURCH_FLOOR_NAMES[church_selected-1]]
- if church_selected==15: desc+="Boss finale Macroarea 2: Sacerdotessa · HP 760 · ATK 32 · Marea Nera/Veleno, Confessione, Prosciugamento, +20% danni magici sotto il 40% HP. Ricompensa %d oro · %d Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."%r
+ if church_selected==15: desc+="Boss finale Macroarea 2 (consigliato Account Lv 7): Sacerdotessa · HP 540 · ATK 28 · Marea Nera/Veleno, Confessione, Prosciugamento, +20% danni magici sotto il 40% HP. Ricompensa %d oro · %d Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."%r
  elif church_selected in [5,10]: desc+="Piano élite: ricompensa %d oro · %d Schegge · reliquia EPICA · 0 Stelle Nere."%r
  else: desc+="Combattimento crescente: ricompensa %d oro · %d Schegge non assicurati."%r
  if church_selected<=cleared: desc+=" Già liberato: ripetizione a ricompensa/XP dimezzate."
@@ -3457,14 +3518,14 @@ func start_church_combat(f):
  church_floor=f; church_selected=f; macro2_node="cattedrale"; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
  if f==15:
   boss_index=1; combat_is_miniboss=true; var b=BOSSES[1].duplicate(); b.maxhp=b.hp; b.status={}; b["sacerdotessa"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss2")
-  log_lines=["Piano 15 — Sacerdotessa · HP 760 · ATK 32 · Marea Nera/Veleno, Confessione, Prosciugamento, +20% danni magici sotto il 40% HP · dadi unici solo da lei"]
+  log_lines=["Piano 15 — Sacerdotessa · HP 540 · ATK 28 · Marea Nera/Veleno, Confessione, Prosciugamento, +20% danni magici sotto il 40% HP · dadi unici solo da lei"]
  else:
   boss_index=-1; combat_is_miniboss=false; state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   var patterns=[[0,1],[1,3],[0,4],[3,5],[6,5],[4,5,0],[3,4,5],[2,5],[4,6],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4]]
   var picks=patterns[f-1]
   for idx in picks:
-   var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*(1.0+f*.07)); e.atk+=f/2
-   if f in [5,10]: e.name="Elite "+e.name; e.hp=int(e.hp*1.25); e.atk+=3
+   var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*(.90+f*.025)); e.atk+=(f-1)/4
+   if f in [5,10]: e.name="Elite "+e.name; e.hp=int(e.hp*1.15); e.atk+=2
    e.maxhp=e.hp; e.status={}; enemies.append(e)
   log_lines=["Chiesa Grande · Piano %d/15 — %s · ricompensa %d oro · %d Schegge"%[f,CHURCH_FLOOR_NAMES[f-1],church_reward(f)[0],church_reward(f)[1]]]
  start_combat_relics(); roll_dice(); show_combat()
@@ -3472,18 +3533,114 @@ func start_macro2_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
  if macro2_node=="cattedrale":
   boss_index=1; combat_is_miniboss=true; var b=BOSSES[1].duplicate(); b.maxhp=b.hp; b.status={}; b["sacerdotessa"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss2")
-  log_lines=["Sacerdotessa · HP 760 · ATK 32 · ricompensa 600 oro · 16 Schegge · dadi unici solo da lei"]
+  log_lines=["Sacerdotessa · HP 540 · ATK 28 · ricompensa 600 oro · 16 Schegge · dadi unici solo da lei"]
  else:
   boss_index=-1; combat_is_miniboss=macro2_node=="palude_verde"
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   var picks=[2,5,0] if macro2_node=="palude_verde" else [7,6] if macro2_node=="ponte" else [7,6,5]
   for idx in picks:
-   var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*1.30); e.atk+=4
-   if macro2_node=="palude_verde" and idx==2: e.name="Mostro della Palude"; e.hp=300; e.atk=27; e["palude2"]=true; e["pose"]="idle"; e.img="palude2_monster_idle.png"
+   var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*.95); e.atk-=1
+   if macro2_node=="palude_verde" and idx==2: e.name="Mostro della Palude"; e.hp=320; e.atk=25; e["palude2"]=true; e["pose"]="idle"; e.img="palude2_monster_idle.png"
    if macro2_node=="citta": e.name="Elite "+e.name; e.hp=int(e.hp*1.20); e.atk+=2
-   if macro2_node=="ponte": e.name=("Guardiano del Ponte" if idx==7 else "Inquisitore del Ponte"); e.hp=420 if idx==7 else 360; e.atk=38 if idx==7 else 36
+   if macro2_node=="ponte": e.name=("Guardiano del Ponte" if idx==7 else "Inquisitore del Ponte"); e.hp=300 if idx==7 else 270; e.atk=27 if idx==7 else 25
    e.maxhp=e.hp; e.status={}; enemies.append(e)
   log_lines=[MACRO2_POIS.filter(func(x): return x.id==macro2_node)[0].desc]
+ start_combat_relics(); roll_dice(); show_combat()
+
+
+# --- Lordran Macroarea 3: un solo POI, il Giga Castello di Aurelian ---
+# Accesso dal Ponte della Macroarea 2 (macro2_ponte_cleared) oppure partendo
+# direttamente da qui dopo aver sconfitto la Sacerdotessa (macro2_cleared).
+var macro3_confirm=false; var macro3_node=""; var aurelian_floor=1; var aurelian_selected=1
+const AURELIAN_FLOOR_NAMES=["Porta delle Mura","Corte Bassa","Scuderie di Pietra","Cappella dei Pellegrini","Torre delle Guardie","Galleria dei Vessilli","Archivio del Papa","Cripta dei Cardinali","Sala delle Udienze","Torre degli Inquisitori","Chiostro Alto","Biblioteca Proibita","Cappella delle Reliquie","Scala dei Penitenti","Torre dei Guardiani","Galleria delle Vetrate","Anticamera del Trono","Coro del Giudizio","Soglia di Aurelian","Sala del Trono di Aurelian"]
+func aurelian_reward(f): return [1000,25] if f==20 else [120+f*20,3+f/3]
+func aurelian_cleared_upto():
+ return maxi(int(state.get("macro3_floor_cleared",0)),20 if state.get("macro3_cleared",false) else 0)
+func aurelian_enemy_text(f):
+ if f==20: return "Aurelian, il Papa · HP 680 · ATK 30"
+ var patterns=[[0,1],[1,4],[3,5],[4,6],[7,6],[5,6,0],[3,4,5],[2,5,6],[4,6,7],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4],[7,6,5],[6,5,4],[7,4,6],[7,6,3],[7,6,5]]
+ var parts=[]; var hp=0; var atk=0
+ for idx in patterns[f-1]:
+  var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*(1.05+f*.03)); e.atk+=2+(f-1)/4
+  if f in [5,10,15]: e.name="Elite "+e.name; e.hp=int(e.hp*1.15); e.atk+=2
+  parts.append(e.name); hp+=e.hp; atk+=e.atk
+ return "%s · HP totali %d · ATK totale %d"%[", ".join(parts),hp,atk]
+func show_macro3_map():
+ if not state.get("macro2_ponte_cleared",false) and expedition_start_macro!=3: show_macro2_map(); return
+ screen="map3"; begin_overlay("",0); play_music("lordran")
+ var vs=get_viewport_rect().size
+ var bg=TextureRect.new(); bg.texture=load("res://assets/backgrounds/lordran_macro3.jpg"); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.modulate=Color(.22,.22,.26); overlay.add_child(bg)
+ var avail=Rect2(Vector2(0,92),Vector2(vs.x,vs.y-242)); var aspect=1599.0/1071.0
+ var iw=minf(avail.size.x,avail.size.y*aspect); var ih=iw/aspect
+ var origin=Vector2((vs.x-iw)/2,avail.position.y+(avail.size.y-ih)/2)
+ var frame=Panel.new(); frame.position=origin-Vector2(4,4); frame.size=Vector2(iw,ih)+Vector2(8,8); frame.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.9))); overlay.add_child(frame)
+ var img=TextureRect.new(); img.texture=load("res://assets/backgrounds/lordran_macro3.jpg"); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_SCALE; img.position=origin; img.size=Vector2(iw,ih); overlay.add_child(img)
+ var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.58))); overlay.add_child(top)
+ overlay_label("Lordran — Macroarea 3",Vector2(0,2),Vector2(vs.x,52),36)
+ overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
+ var c=origin+Vector2(.52,.40)*Vector2(iw,ih); var bw2=minf(340.0,vs.x*.58)
+ var poi_b=overlay_button(("✓ " if state.get("macro3_cleared",false) else "")+"♛ Giga Castello di Aurelian",Vector2(clampf(c.x-bw2/2,6,vs.x-bw2-6),clampf(c.y-26,96,vs.y-206)),Vector2(bw2,52),func(): macro3_confirm=false; show_macro3_map(),20)
+ poi_b.add_theme_stylebox_override("normal",panel_style(Color(.35,.24,.08,.96)))
+ var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
+ overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(152,54),func(): item_panel_open=true; show_macro3_map(),23)
+ overlay_button("← Macroarea 2",Vector2(16,100),Vector2(220,54),show_macro2_map,21)
+ var desc="Unico POI della Macroarea 3. Dungeon verticale di 20 piani: élite ai piani 5, 10 e 15, Aurelian, il Papa al piano 20 · HP 680 · ATK 30 · consigliato Account Lv 8-9, boss al Lv 9. Ricompensa finale 1000 oro · 25 Schegge · reliquia LEGGENDARIA · dadi unici solo da lui. Piani liberati: %d/20."%aurelian_cleared_upto()
+ if state.get("macro3_cleared",false): desc="✓ Completato. "+desc
+ overlay_label("Giga Castello di Aurelian\n"+(map_item_message if map_item_message!="" else desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),20)
+ var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
+ overlay_button("Entra nel Giga Castello · 20 piani" if not state.get("macro3_cleared",false) else "Giga Castello ✓ — rientra (20 piani)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): macro3_node="castello"; macro3_confirm=true; show_macro3_map(),19)
+ overlay_button("Portale / Veyrath",Vector2(bx+bw+12,vs.y-72),Vector2(bw,58),func(): macro3_node="portale"; macro3_confirm=true; show_macro3_map(),21)
+ if macro3_confirm:
+  var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
+  var dw=minf(640,vs.x-48); var dh=280.0; var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
+  var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
+  var txt="Sei sicuro di voler tornare a Veyrath?\nEstrazione: assicuri %d oro · %d Schegge. Reliquie temporanee rimosse."%[expedition_state().unsecured_gold,expedition_state().unsecured_shards] if macro3_node=="portale" else "Giga Castello di Aurelian: 20 piani da salire. Élites ai piani 5, 10 e 15, Aurelian al piano 20. Il progresso dei piani è salvato; puoi uscire sulla mappa quando vuoi. Entri?"
+  overlay_label(txt,dp+Vector2(24,24),Vector2(dw-48,118),26)
+  var bw3=(dw-72)/2
+  overlay_button("Sì" if macro3_node=="portale" else "Continua",dp+Vector2(24,dh-104),Vector2(bw3,72),func():
+   macro3_confirm=false
+   if macro3_node=="portale": confirm_return_veyrath()
+   else: aurelian_selected=mini(aurelian_cleared_upto()+1,20); show_aurelian_castle(),28)
+  overlay_button("No" if macro3_node=="portale" else "Indietro",dp+Vector2(48+bw3,dh-104),Vector2(bw3,72),func(): macro3_confirm=false; show_macro3_map(),28)
+ if item_panel_open and not macro3_confirm: show_item_panel("map3")
+func show_aurelian_castle():
+ screen="aurelian_castle"; begin_overlay("res://assets/backgrounds/lordran_macro3.jpg",.35); play_music("lordran")
+ var vs=get_viewport_rect().size; var cleared=aurelian_cleared_upto()
+ aurelian_selected=clampi(aurelian_selected,1,20)
+ overlay_label("Giga Castello di Aurelian — 20 piani",Vector2(0,4),Vector2(vs.x,52),36)
+ overlay_label("Sali piano dopo piano · élite ai piani 5, 10 e 15 · Aurelian al piano 20 · progresso salvato (%d/20)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
+ var top=104.0; var bottom=vs.y-196.0; var cols=4 if vs.x<700 else 5; var rows=int(ceil(20.0/cols))
+ var bw=(vs.x-32-(cols-1)*10)/cols; var bh=minf(86.0,(bottom-top-(rows-1)*10)/rows)
+ for i in 20:
+  var f=20-i; var col=i%cols; var row=i/cols
+  var locked=f>cleared+1; var done=f<=cleared
+  var label=("✓ " if done else "🔒 " if locked else "")+"Piano %d"%f+("\n♛ Aurelian" if f==20 else "\n⚔ Élite" if f in [5,10,15] else "")
+  var b=overlay_button(label,Vector2(16+col*(bw+10),top+row*(bh+10)),Vector2(bw,bh),func(): aurelian_selected=f; show_aurelian_castle(),20)
+  b.disabled=locked
+  if f==aurelian_selected and not locked: b.add_theme_stylebox_override("normal",panel_style(Color(.35,.24,.08,.96)))
+ var panel=Panel.new(); panel.position=Vector2(0,vs.y-188); panel.size=Vector2(vs.x,188); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.82))); overlay.add_child(panel)
+ var r=aurelian_reward(aurelian_selected)
+ var desc="Piano %d — %s\n%s. Ricompensa %d oro · %d Schegge non assicurati"%[aurelian_selected,AURELIAN_FLOOR_NAMES[aurelian_selected-1],aurelian_enemy_text(aurelian_selected),r[0],r[1]]
+ if aurelian_selected==20: desc+=" · reliquia LEGGENDARIA · +2 Stelle Nere · dadi unici solo da Aurelian (Fenice/Patto/Eternità) · Scheggia di Estus e Lordran completata alla prima vittoria."
+ elif aurelian_selected in [5,10,15]: desc+=" · reliquia EPICA · 0 Stelle Nere."
+ if aurelian_selected<=cleared: desc+=" Già liberato: ripetizione a ricompensa/XP dimezzate."
+ overlay_label(desc,Vector2(20,vs.y-180),Vector2(vs.x-40,92),20)
+ var bw2=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw2*2+12))/2
+ overlay_button("Sali al Piano %d"%aurelian_selected if aurelian_selected>cleared else "Riaffronta Piano %d"%aurelian_selected,Vector2(bx,vs.y-76),Vector2(bw2,60),func(): start_aurelian_combat(aurelian_selected),22)
+ overlay_button("← Macroarea 3",Vector2(bx+bw2+12,vs.y-76),Vector2(bw2,60),show_macro3_map,22)
+func start_aurelian_combat(f):
+ aurelian_floor=f; aurelian_selected=f; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro3"; reset_devil(); enemies=[]
+ if f==20:
+  boss_index=2; combat_is_miniboss=false; var b=BOSSES[2].duplicate(); b.maxhp=b.hp; b.status={}; b["aurelian"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss3")
+  log_lines=["Piano 20 — Aurelian, il Papa · HP 680 · ATK 30 · ricompensa 1000 oro · 25 Schegge · dadi unici solo da lui"]
+ else:
+  boss_index=-1; combat_is_miniboss=false; state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
+  var patterns=[[0,1],[1,4],[3,5],[4,6],[7,6],[5,6,0],[3,4,5],[2,5,6],[4,6,7],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4],[7,6,5],[6,5,4],[7,4,6],[7,6,3],[7,6,5]]
+  for idx in patterns[f-1]:
+   var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*(1.05+f*.03)); e.atk+=2+(f-1)/4
+   if f in [5,10,15]: e.name="Elite "+e.name; e.hp=int(e.hp*1.15); e.atk+=2
+   e.maxhp=e.hp; e.status={}; enemies.append(e)
+  log_lines=["Giga Castello · Piano %d/20 — %s · %s · ricompensa %d oro · %d Schegge"%[f,AURELIAN_FLOOR_NAMES[f-1],aurelian_enemy_text(f),aurelian_reward(f)[0],aurelian_reward(f)[1]]]
  start_combat_relics(); roll_dice(); show_combat()
 
 var village_building=""
@@ -3540,8 +3697,8 @@ func show_village_interior():
 func start_palude_combat():
  palude_confirm=false; combat_round=1; victory_active=false; victory_loot=[]; combat_context="palude"; boss_index=-1; combat_is_miniboss=true; reset_devil()
  palude_music="palude_boss"; play_music(palude_music)
- enemies=[{"name":"Il Divoratore della Palude","hp":520,"maxhp":520,"atk":34,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"attack","flip":true}]
- log_lines=["Il Divoratore della Palude · HP 520 · Corazza Naturale -35% danni fisici","Turno 1: Morso Devastante 34"]
+ enemies=[{"name":"Il Divoratore della Palude","hp":300,"maxhp":300,"atk":26,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"attack","flip":true}]
+ log_lines=["Il Divoratore della Palude · HP 300 · Corazza Naturale -35% danni fisici · consigliato Account Lv 3","Turno 1: Morso Devastante 26"]
  start_combat_relics(); roll_dice(); show_combat()
 func confirm_return_veyrath():
  portal_confirm=false; var got=extract_loot(); save_game(); show_town()
@@ -3550,7 +3707,7 @@ const CAVE_ENEMIES={2:[0,0],3:[0,1],4:[1,1],5:[3,2],6:[2,1,0],7:[2]}
 const CAVE_REWARDS={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
 func cave_bg(): return "res://assets/backgrounds/cave_room%d.jpg"%[1,2,3,2,3,2,4][cave_room-1]
 func cave_enemy_text():
- if cave_room==7: return "Gargouille Custode · HP 230 · ATK 25"
+ if cave_room==7: return "Gargouille Custode · HP 210 · ATK 20"
  var parts=[]; var hp=0; var atk=0
  for idx in CAVE_ENEMIES[cave_room]: parts.append(ENEMIES[idx].name); hp+=ENEMIES[idx].hp; atk+=ENEMIES[idx].atk
  return " + ".join(parts)+" · HP totali %d · ATK totale %d"%[hp,atk]
@@ -3589,7 +3746,7 @@ func start_cave_combat():
  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
  for idx in CAVE_ENEMIES[cave_room]:
   var e=ENEMIES[idx].duplicate()
-  if cave_room==7: e.name="Gargouille Custode"; e.hp=230; e.atk=25
+  if cave_room==7: e.name="Gargouille Custode"; e.hp=210; e.atk=20
   e.maxhp=e.hp; e.status={}; enemies.append(e)
  log_lines=[cave_enemy_text()+" · Ricompensa %d oro · %d Schegge"%[CAVE_REWARDS[cave_room][0],CAVE_REWARDS[cave_room][1]]]
  start_combat_relics(); roll_dice(); show_combat()
@@ -3605,7 +3762,7 @@ const CASTLE_NODES={
  "elite":{"name":"Elite","type":"elite","icon":"☠","pos":Vector2(.24,.34),"next":["combat3"],"desc":"Guardiano + Inquisitore potenziati · 220 oro · 6 Schegge · reliquia"},
  "cursed1":{"name":"Stanza Maledetta","type":"cursed","icon":"","pos":Vector2(.79,.29),"next":["combat3"],"desc":"Potere in cambio di sangue."},
  "combat3":{"name":"Anticamera","type":"combat","icon":"⚔","pos":Vector2(.50,.20),"next":["boss"],"desc":"3 nemici · ricompensa 170 oro · 4 Schegge"},
- "boss":{"name":"Cavaliere Campanaro","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss 1 · HP 650 · ATK 30 · ricompensa 400 oro · 10 Schegge · reliquia"}}
+ "boss":{"name":"Cavaliere Campanaro","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss Macroarea 1 · HP 430 · ATK 26 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge · reliquia"}}
 const CASTLE_REWARDS={"combat1":[90,2],"combat2":[130,3],"elite":[220,6],"combat3":[170,4],"boss":[400,10]}
 func castle_state():
  var es=expedition_state()
@@ -3697,14 +3854,15 @@ func start_castle_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="castle"; reset_devil(); enemies=[]
  if castle_node=="boss":
   boss_index=0; combat_is_miniboss=true; var b=BOSSES[0].duplicate(); b.maxhp=b.hp; b.status={}; b["campanaro"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss1")
-  log_lines=["Cavaliere Campanaro · HP 650 · ATK 30 · ricompensa 400 oro · 10 Schegge"]
+  log_lines=["Cavaliere Campanaro · HP 430 · ATK 26 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge"]
  else:
   boss_index=-1; combat_is_miniboss=castle_node=="elite"
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   var picks={"combat1":[3,1],"combat2":[6,3,1],"elite":[7,6],"combat3":[7,4,2]}[castle_node]
   for idx in picks:
    var e=ENEMIES[idx].duplicate()
-   if castle_node=="elite": e.name="Elite "+e.name; e.hp=int(e.hp*1.35); e.atk+=4
+   e.hp=int(e.hp*.90)
+   if castle_node=="elite": e.name="Elite "+e.name; e.hp=int(e.hp*1.20); e.atk+=2
    e.maxhp=e.hp; e.status={}; enemies.append(e)
   log_lines=[CASTLE_NODES[castle_node].name+" · "+CASTLE_NODES[castle_node].desc]
  start_combat_relics(); roll_dice(); show_combat()
