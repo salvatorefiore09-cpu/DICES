@@ -16,7 +16,7 @@ const BOSSES=[
  {"name":"Campanaro Sommerso","hp":650,"atk":30,"img":"boss_lordran_bell_ringer_submerged_front.webp","music":"boss1"},
  {"name":"Sacerdotessa delle Maree","hp":760,"atk":32,"img":"boss_lordran_baroness_tides_front.webp","music":"boss2"},
  {"name":"Aurelian, Papa-Re","hp":1150,"atk":36,"img":"boss_lordran_aurelian_pope_king_front.webp","music":"boss3"}]
-var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var desired_music="veyrath"; var audio_unlocked=false; var has_save=false
+var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var desired_music="veyrath"; var audio_unlocked=false; var has_save=false; var bg_cache={}; var bg_pending=[]
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
@@ -199,7 +199,22 @@ func overlay_label(text,pos,size,font=28,align=HORIZONTAL_ALIGNMENT_CENTER):
 func overlay_button(text,pos,size,fn,font=27):
  var b=Button.new(); b.text=text; b.position=pos; b.size=size; b.add_theme_font_size_override("font_size",font); b.add_theme_stylebox_override("normal",panel_style(Color(.05,.05,.09,.88))); b.add_theme_stylebox_override("hover",panel_style(Color(.22,.16,.08,.95))); b.add_theme_stylebox_override("pressed",panel_style(Color(.35,.24,.08,.98))); b.add_theme_stylebox_override("disabled",panel_style(Color(.05,.05,.05,.55))); b.pressed.connect(fn); overlay.add_child(b); return b
 func set_bg(path):
- if ResourceLoader.exists(path): bg.texture=load(path)
+ if bg_cache.has(path): bg.texture=bg_cache[path]
+ elif ResourceLoader.exists(path): bg.texture=load(path); bg_cache[path]=bg.texture
+# Precarica in background gli sfondi pesanti (interni edifici): al click sono gia' in cache,
+# niente decode sincrono sul main thread che svuota il buffer audio e blocca la musica.
+func preload_bgs(paths):
+ for path in paths:
+  if bg_cache.has(path) or bg_pending.has(path) or not ResourceLoader.exists(path): continue
+  if ResourceLoader.load_threaded_request(path)==OK: bg_pending.append(path)
+func _process(_delta):
+ if bg_pending.is_empty(): return
+ for path in bg_pending.duplicate():
+  var status=ResourceLoader.load_threaded_get_status(path)
+  if status==ResourceLoader.THREAD_LOAD_LOADED:
+   bg_cache[path]=ResourceLoader.load_threaded_get(path); bg_pending.erase(path)
+  elif status!=ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+   bg_pending.erase(path)
 func label(text,size=24):
  var l=Label.new(); l.text=text; l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.add_theme_font_size_override("font_size",size); content.add_child(l); return l
 func button(text,fn):
@@ -950,6 +965,7 @@ func city_hotspot(name,img_rect,norm,fn):
 func show_town():
  if state.get("expedition",false) and party.size()==3 and expedition_state().get("pact","")=="": show_pacts(); return
  screen=""; begin_overlay(city_bg(),.72); play_music("veyrath"); state.estus=state.estus_max
+ preload_bgs(["res://assets/backgrounds/blacksmith_interior.jpg","res://assets/backgrounds/alloggi_interior.jpg","res://assets/backgrounds/guild_hall_interior.jpg","res://assets/backgrounds/storage_interior.jpg","res://assets/backgrounds/merchant_interior.jpg","res://assets/backgrounds/portal_continents.jpg","res://assets/backgrounds/draft_portal.jpg"])
  var vs=get_viewport_rect().size
  var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
  overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-190,54),36,HORIZONTAL_ALIGNMENT_LEFT)
@@ -1790,10 +1806,10 @@ func confirm_expedition():
   state.expedition=true; state.revives=0; state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0,"pact":""}; selected_pact=""; pact_offers=[]; save_game(); show_pacts())
 func show_pacts():
  screen="pact"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.82); play_music("portal"); var vs=get_viewport_rect().size; var land=vs.x>vs.y
- if pact_offers.size()!=3:
-  var all=PACTS.keys(); all.shuffle(); pact_offers=all.slice(0,3)
+ if pact_offers.size()!=2:
+  var all=PACTS.keys(); all.shuffle(); pact_offers=all.slice(0,2)
  overlay_label("😈 PATTI COL DIAVOLO",Vector2(0,8),Vector2(vs.x,50),38 if land else 36)
- overlay_label("Il Diavolo ti offre 3 patti casuali: scegline esattamente 1. Dura tutta la spedizione, non occupa slot reliquia.",Vector2(20,58),Vector2(vs.x-40,46),20 if land else 19)
+ overlay_label("Il Diavolo ti offre 2 patti casuali, oppure nessun patto. Dura tutta la spedizione, non occupa slot reliquia.",Vector2(20,58),Vector2(vs.x-40,46),20 if land else 19)
  var gap=12.0; var grid_y=108.0; var grid_h=vs.y-grid_y-92.0
  var cw=(vs.x-32-gap*2)/3.0 if land else vs.x-32
  var ch=grid_h if land else (grid_h-gap*2)/3.0
@@ -1825,9 +1841,26 @@ func show_pacts():
   var b=Button.new(); b.position=Vector2(x,y); b.size=Vector2(cw,ch); b.tooltip_text=PACTS[id].name+" — "+PACTS[id].desc
   b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); b.add_theme_stylebox_override("hover",panel_style(Color(1,.15,.15,.14))); b.add_theme_stylebox_override("pressed",panel_style(Color(1,.15,.15,.28))); b.add_theme_stylebox_override("focus",panel_style(Color(1,.5,.2,.22)))
   b.pressed.connect(func(): selected_pact=id; play_sfx("click"); show_pacts()); overlay.add_child(b)
- var confirm=overlay_button("Firma il patto selezionato" if selected_pact!="" else "Seleziona uno dei 3 patti",Vector2(vs.x/2-minf(300,vs.x*.42),vs.y-80),Vector2(minf(600,vs.x*.84),64),confirm_pact,25)
+ var nx=16+2*(cw+gap) if land else 16
+ var ny=grid_y if land else grid_y+2*(ch+gap)
+ var nsel=selected_pact=="none"
+ var npanel=Panel.new(); npanel.position=Vector2(nx,ny); npanel.size=Vector2(cw,ch); npanel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var nps=gold_panel(Color(.10,.10,.12,.98) if nsel else Color(.05,.05,.07,.96)); nps.border_color=Color(.85,.85,.90,1) if nsel else Color(.45,.45,.52,.95); nps.set_border_width_all(5 if nsel else 3); npanel.add_theme_stylebox_override("panel",nps); overlay.add_child(npanel)
+ var ntx=nx+8 if land else nx+26
+ var ntw=cw-16 if land else cw-52
+ var nty=ny+14
+ var nname=overlay_label(("✓ " if nsel else "")+"NESSUN PATTO",Vector2(ntx,nty),Vector2(ntw,52),21 if land else 22)
+ nname.add_theme_color_override("font_color",Color(.92,.92,.96))
+ var ndesc=overlay_label("Rifiuta il Diavolo: nessun buff, nessun debuff per tutta la spedizione.",Vector2(ntx,nty+52),Vector2(ntw,ch-70),18)
+ ndesc.add_theme_color_override("font_color",Color(.80,.80,.86)); ndesc.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var nb=Button.new(); nb.position=Vector2(nx,ny); nb.size=Vector2(cw,ch); nb.tooltip_text="Nessun patto"
+ nb.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); nb.add_theme_stylebox_override("hover",panel_style(Color(.8,.8,.9,.12))); nb.add_theme_stylebox_override("pressed",panel_style(Color(.8,.8,.9,.25))); nb.add_theme_stylebox_override("focus",panel_style(Color(.9,.9,1,.2)))
+ nb.pressed.connect(func(): selected_pact="none"; play_sfx("click"); show_pacts()); overlay.add_child(nb)
+ var confirm=overlay_button("Parti senza patto" if selected_pact=="none" else ("Firma il patto selezionato" if selected_pact!="" else "Seleziona una delle 3 scelte"),Vector2(vs.x/2-minf(300,vs.x*.42),vs.y-80),Vector2(minf(600,vs.x*.84),64),confirm_pact,25)
  confirm.disabled=selected_pact==""
 func confirm_pact():
+ if selected_pact=="none":
+  expedition_state()["pact"]="none"; save_game(); play_sfx("click"); proceed_after_pact(); return
  if not PACTS.has(selected_pact): return
  expedition_state()["pact"]=selected_pact; sync_relic_maxhp(); save_game(); play_sfx("devour")
  screen="pact_seal"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.88); var vs=get_viewport_rect().size
@@ -1981,6 +2014,7 @@ const VILLAGE_BUILDINGS=[
  {"id":"chiesa","name":"Piccola chiesa","rect":Rect2(.64,.17,.21,.36),"img":"res://assets/backgrounds/village_church_interior.jpg","desc":"La piccola chiesa del villaggio. Dettagli in definizione."}]
 func show_village():
  screen="village"; village_prompt_suppress=""; begin_overlay("res://assets/backgrounds/lordran_village_ground.jpg",.10); play_music("lordran")
+ preload_bgs(["res://assets/backgrounds/village_blacksmith_interior.jpg","res://assets/backgrounds/village_house_interior.jpg","res://assets/backgrounds/village_abandoned_house_interior.jpg","res://assets/backgrounds/village_church_interior.jpg"])
  var vs=get_viewport_rect().size
  var iw=minf(vs.x,vs.y*4.0/3.0); var ih=iw*3.0/4.0; var rect=Rect2(Vector2((vs.x-iw)/2,(vs.y-ih)/2),Vector2(iw,ih))
  var img=TextureRect.new(); img.texture=load("res://assets/backgrounds/lordran_village.jpg"); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; img.position=rect.position; img.size=rect.size; overlay.add_child(img)
