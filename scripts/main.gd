@@ -1134,6 +1134,13 @@ func enemy_damage_factor(e):
  if has_relic("frost_crystal") and not combat_frost_used: m*=.70; combat_frost_used=true; log_lines.append("Cristallo di Gelo: primo attacco nemico -30% danni")
  return m
 func on_enemy_killed(e,killer=-1):
+ if e.hp<=0 and int(e.get("revives_left",0))>0:
+  e["revives_left"]=int(e.revives_left)-1
+  e.hp=e.maxhp; e.status={}; e["kill_healed"]=false; e["lightning_factor"]=1.0
+  var bar=int(e.get("lives_total",1))-int(e.revives_left)
+  queue_fx("enemy_%d"%enemies.find(e),"RINASCE! BARRA %d/%d"%[bar,int(e.lives_total)],Color(2,1.2,.35),"heal","",true)
+  log_lines.append("%s RINASCE a HP pieni: barra vita %d/%d%s."%[e.name,bar,int(e.lives_total),"" if int(e.revives_left)==0 else " (rinascerà ancora %d volt%s)"%[int(e.revives_left),"a" if int(e.revives_left)==1 else "e"]])
+  return
  if e.get("kill_healed",false): return
  e["kill_healed"]=true; var pct=0.0
  if has_relic("vampiric_crown"): pct+=.05
@@ -1253,7 +1260,22 @@ func apply_enemy_hit(hi,dmg,attacker,tank_absorb=false):
   var grefl=max(1,int(dealt*.25)); attacker.hp-=grefl; queue_fx("enemy_%d"%enemies.find(attacker),"-%d GUARDIANO"%grefl,Color(1.6,1.4,.6),"hit","hero_%d"%hi); log_lines.append("Dado del Guardiano: riflette %d danni a %s"%[grefl,attacker.name])
   if attacker.hp<=0: on_enemy_killed(attacker,hi)
  return dealt
+func boss_revives(e):
+ # Barre vita (Salvatore 29 dicembre): Campanaro rinasce 1 volta (2 barre),
+ # Sacerdotessa 2 volte (3 barre), Aurelian 3 volte (4 barre).
+ if e.get("campanaro",false): return 1
+ if e.get("sacerdotessa",false): return 2
+ if e.get("aurelian",false): return 3
+ return 0
 func start_combat_relics():
+ for h in party: h["heavy_poison_rounds"]=0
+ for e in enemies:
+  if e.get("sacerdotessa",false) or e.get("palude2",false):
+   log_lines.append("%s: Veleno Pesante — ogni suo colpo avvelena l'eroe colpito: -7%% HP max a round per 3 round (minimo 1 HP; Antidoto/Elisir lo rimuovono)."%e.name)
+  var revives=boss_revives(e)
+  if revives>0:
+   e["revives_left"]=revives; e["lives_total"]=revives+1
+   log_lines.append("%s ha %d barre vita: quando muore rinasce a HP pieni (%d rinascit%s). I danni in eccesso non passano alla barra successiva."%[e.name,revives+1,revives,"a" if revives==1 else "e"])
  combat_first_attack_used=false; combat_frost_used=false; combat_amulet_used=false; combat_loaded_used=0; combat_phoenix_used=false; combat_kills=0; resilience_stacks=0; phoenix_tear_used={}; immortal_used={}; kings_used=false; fate_bonus=0.0; last_wish_active=false; reality_pending=has_relic("reality_fracture")
  boss_heals_used=0; shield_rounds={}; antidote_rounds=0; item_used_round=-1; extra_rerolls=0; item_panel_open=false; phoenix_die_used=false; rune_survive_used=false; rune_revive_used=false; eternity_used=false; eternity_choosing=false; ensure_dice(); log_lines.append("Dadi equipaggiati: "+equipped_dice_text()); log_lines.append(rune_text())
  dante_style=0; dante_finale_used=false; malenia_parry_count=0; malenia_next_bonus=0.0; malenia_both100=false; malenia_guardia=false; malenia_ultima_used=false; malenia_ultima_rounds=0; malenia_ultima_trigger_round=-1; malenia_guaranteed_dead=false; servo_growth_used_fight=false
@@ -1856,7 +1878,7 @@ func heal_one_item(pct):
  var amount=mini(party[hi].maxhp-party[hi].hp,int(party[hi].maxhp*pct*heal_mult())); party[hi].hp+=amount
  queue_fx("hero_%d"%hi,"+%d"%amount,Color(.45,2,.45),"heal"); return hi
 func cleanse_party_poison():
- for h in party: h["poison_rounds"]=0; h["toxic_rounds"]=0
+ for h in party: h["poison_rounds"]=0; h["toxic_rounds"]=0; h["heavy_poison_rounds"]=0
 func use_item(id,context="combat"):
  var item=merchant_item(id)
  if item.is_empty() or item_count(id)<=0: return false
@@ -2668,9 +2690,11 @@ func show_combat():
   if enemies[0].get("campanaro",false): bh=minf(field.size.y*.86,field.size.x*.46); bw=bh*1.029 # canvas 720x700 (scudo+scia): box più larga, piedi a terra
   if enemies[0].get("aurelian",false): bh=minf(field.size.y*.86,field.size.x*.44); bw=bh*.947 # canvas 720x760 (trono+alone): box su misura, piedi a terra
   var ename=enemies[0].name
+  var boss_lives_total=int(enemies[0].get("lives_total",1)); var boss_lives_left=(int(enemies[0].get("revives_left",0))+1) if enemies[0].hp>0 else 0
+  if boss_lives_total>1 and not victory_active: ename+="\nBarra vita %d/%d"%[boss_lives_total-boss_lives_left+1,boss_lives_total]
   if combat_context=="palude":
    enemies[0]["pose"]=palude_pose(); ename+=("" if victory_active else "\n"+palude_intent()+" · Corazza -35% fisici")
-  add_combat_unit(overlay,enemy_combat_sprite(enemies[0]),Vector2(field.position.x+field.size.x*(.01 if (combat_context=="palude" and combat_round in [3,4]) or enemies[0].get("sacerdotessa",false) or enemies[0].get("campanaro",false) or enemies[0].get("aurelian",false) else .03),field.end.y-bh),Vector2(bw*(1.45 if combat_context=="palude" and combat_round in [3,4] else 1.0),bh),ename+enemy_status_text(enemies[0]),enemies[0].hp,enemies[0].maxhp,false if combat_context=="palude" and combat_round in [3,4] else enemies[0].get("flip",false),"enemy_0")
+  add_combat_unit(overlay,enemy_combat_sprite(enemies[0]),Vector2(field.position.x+field.size.x*(.01 if (combat_context=="palude" and combat_round in [3,4]) or enemies[0].get("sacerdotessa",false) or enemies[0].get("campanaro",false) or enemies[0].get("aurelian",false) else .03),field.end.y-bh),Vector2(bw*(1.45 if combat_context=="palude" and combat_round in [3,4] else 1.0),bh),ename+enemy_status_text(enemies[0]),enemies[0].hp,enemies[0].maxhp,false if combat_context=="palude" and combat_round in [3,4] else enemies[0].get("flip",false),"enemy_0",boss_lives_total,boss_lives_left)
   for i in range(1,enemies.size()):
    add_combat_unit(overlay,enemy_combat_sprite(enemies[i]),Vector2(field.position.x+field.size.x*.34,field.position.y+(i-1)*field.size.y*.48),Vector2(uw*.8,uh*.8),enemies[i].name+enemy_status_text(enemies[i]),enemies[i].hp,enemies[i].maxhp,enemies[i].get("flip",false),"enemy_%d"%i)
  else:
@@ -2696,7 +2720,7 @@ func show_combat():
  for i in party.size():
   var h=party[i]; var card=Label.new(); card.position=hud.position+Vector2(16+i*(card_w+8),10); card.size=Vector2(card_w,72 if land else 84); card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
   var action="ESTUS (niente dado)" if estus_users.has(i) else "Dado: "+(dice[assigned[i]] if assigned.has(i) else "—")
-  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s · %s%s\nHP %d/%d · %s"%[HEROES[h.id].role,HEROES[h.id].name," · Orso" if is_pharos_bear(h.id) else " · DEVIL" if is_dante_devil(h.id) else "",max(h.hp,0),h.maxhp,action])
+  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s · %s%s\nHP %d/%d · %s%s"%[HEROES[h.id].role,HEROES[h.id].name," · Orso" if is_pharos_bear(h.id) else " · DEVIL" if is_dante_devil(h.id) else "",max(h.hp,0),h.maxhp,action," · ☠ Veleno Pesante %d"%int(h.get("heavy_poison_rounds",0)) if int(h.get("heavy_poison_rounds",0))>0 else ""])
   card.add_theme_font_size_override("font_size",20); card.add_theme_stylebox_override("normal",gold_panel(Color(.10,.03,.04,.96) if h.hp<=0 else Color(.07,.07,.12,.96))); overlay.add_child(card)
   if assigned.has(i): ui_icon(face_icon_name(dice[assigned[i]]),card.position+Vector2(6,6),Vector2(34,34))
   elif estus_users.has(i): ui_icon("heal",card.position+Vector2(6,6),Vector2(34,34))
@@ -2824,7 +2848,7 @@ func add_arsene_unit(parent,hero_pos,hero_size):
  bt.tween_property(t,"scale",Vector2(1.008,1.026),1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  bt.tween_property(t,"scale",Vector2.ONE,1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  var plate=Label.new(); var pw=maxf(usize.x*.84,140); plate.position=Vector2(pos.x+usize.x/2-pw/2,pos.y+usize.y-58); plate.size=Vector2(pw,58); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="Arsené\n%d%% statistiche"%int(round(servo_pct()*100)); plate.add_theme_font_size_override("font_size",16); plate.add_theme_color_override("font_color",Color(.97,.94,.88)); var aps=gold_panel(Color(0,0,0,.72)); aps.set_corner_radius_all(10); plate.add_theme_stylebox_override("normal",aps); parent.add_child(plate)
-func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key=""):
+func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key="",lives_total=1,lives_left=1):
  var shadow=Polygon2D.new(); var pts=PackedVector2Array()
  for i in 24:
   var a=TAU*i/24.0; pts.append(Vector2(pos.x+unit_size.x*.5+cos(a)*unit_size.x*.38,pos.y+unit_size.y-12+sin(a)*13))
@@ -2845,6 +2869,12 @@ func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key=""):
  var bar_w=unit_size.x*.72; var bar_x=pos.x+unit_size.x/2-bar_w/2; var bar_y=pos.y+unit_size.y-68
  var bar_bg=Panel.new(); bar_bg.position=Vector2(bar_x,bar_y); bar_bg.size=Vector2(bar_w,12); var bbs=panel_style(Color(.08,.02,.02,.94)); bbs.set_corner_radius_all(6); bbs.border_color=Color(.55,.42,.20,.90); bbs.set_border_width_all(1); bbs.shadow_size=3; bar_bg.add_theme_stylebox_override("panel",bbs); parent.add_child(bar_bg)
  var bar_fill=Panel.new(); bar_fill.position=Vector2(bar_x+1,bar_y+1); bar_fill.size=Vector2(maxf(0,(bar_w-2)*clampf(float(hp)/maxf(1.0,float(maxhp)),0,1)),10); var bfs=panel_style(Color(.92,.14,.14,1)); bfs.set_corner_radius_all(5); bfs.shadow_size=0; bar_fill.add_theme_stylebox_override("panel",bfs); parent.add_child(bar_fill)
+ if lives_total>1:
+  var seg_w=minf(46.0,(bar_w-6*(lives_total-1))/float(lives_total)); var seg_x=pos.x+unit_size.x/2-(seg_w*lives_total+6*(lives_total-1))/2
+  for li in lives_total:
+   var seg=Panel.new(); seg.position=Vector2(seg_x+li*(seg_w+6),bar_y-16); seg.size=Vector2(seg_w,9)
+   var sgs=panel_style(Color(.92,.14,.14,1) if li<lives_left else Color(.12,.05,.05,.9)); sgs.set_corner_radius_all(4); sgs.border_color=Color(.85,.65,.25,.95); sgs.set_border_width_all(1); sgs.shadow_size=0
+   seg.add_theme_stylebox_override("panel",sgs); parent.add_child(seg)
  var plate=Label.new(); var pw=maxf(unit_size.x*.84,150); plate.position=Vector2(pos.x+unit_size.x/2-pw/2,pos.y+unit_size.y-58); plate.size=Vector2(pw,50); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; plate.clip_text=true; plate.custom_minimum_size=Vector2(pw,0); plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="%s\n%d/%d"%[unit_name,max(hp,0),maxhp]; plate.add_theme_font_size_override("font_size",15); plate.add_theme_color_override("font_color",Color(.97,.94,.88)); var pls=gold_panel(Color(0,0,0,.68)); pls.set_corner_radius_all(10); plate.add_theme_stylebox_override("normal",pls); parent.add_child(plate); plate.size=Vector2(pw,50); plate.set_deferred("size",plate.size)
 func add_sprite(parent,img,text):
  var v=VBoxContainer.new(); v.size_flags_horizontal=Control.SIZE_EXPAND_FILL; parent.add_child(v); var t=TextureRect.new(); t.custom_minimum_size=Vector2(180,230); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -2876,12 +2906,12 @@ func estus_choose_hero(idx):
   estus_pick_target=-1; save_game(); show_combat()
 func alive_enemies(): return enemies.filter(func(e): return e.hp>0)
 func maybe_boss_heal():
- # Boss: si cura HP x3 (Salvatore 28 dicembre): a 75%/50%/25% HP, una volta
- # per soglia, +10% HP max, dichiarato in log e a schermo. Mai da morto.
- if boss_heals_used>=3 or not (is_boss_combat() or combat_context=="palude"): return
+ # Cura a soglie: resta solo al Divoratore della Palude. Campanaro,
+ # Sacerdotessa e Aurelian usano invece le barre vita/rinascite (29 dicembre).
+ if boss_heals_used>=3 or combat_context!="palude": return
  for e in enemies:
   if e.hp<=0: continue
-  if not (e.get("palude",false) or e.get("campanaro",false) or e.get("sacerdotessa",false) or e.get("aurelian",false) or boss_index>=0): continue
+  if not e.get("palude",false): continue
   var threshold=.75-.25*boss_heals_used
   if float(e.hp)<=float(e.maxhp)*threshold:
    boss_heals_used+=1; var amount=int(ceil(e.maxhp*.10)); e.hp=mini(e.maxhp,e.hp+amount)
@@ -3000,6 +3030,11 @@ func resolve_round():
    else:
     var pdmg2=maxi(1,int(hh.maxhp*.03)); hh.hp=maxi(1,hh.hp-pdmg2); hh["poison_rounds"]=int(hh.poison_rounds)-1
     queue_fx("hero_%d"%hi2,"-%d veleno"%pdmg2,Color(1.3,.5,2),"hit"); log_lines.append("Veleno: %s perde %d HP (3%% HP max, minimo 1 HP)"%[HEROES[hh.id].name,pdmg2])
+  if hh.hp>0 and int(hh.get("heavy_poison_rounds",0))>0:
+   if antidote_rounds>0: hh["heavy_poison_rounds"]=0
+   else:
+    var hdmg=maxi(1,int(hh.maxhp*.07)); hh.hp=maxi(1,hh.hp-hdmg); hh["heavy_poison_rounds"]=int(hh.heavy_poison_rounds)-1
+    queue_fx("hero_%d"%hi2,"-%d VELENO PESANTE"%hdmg,Color(1.6,.35,2),"hit","",true); log_lines.append("Veleno Pesante: %s perde %d HP (7%% HP max, minimo 1 HP; restano %d round)"%[HEROES[hh.id].name,hdmg,int(hh.heavy_poison_rounds)])
  for e in alive_enemies():
   if e.status.get("ember",0)>0:
    var edmg=int(e.maxhp*.03); e.hp-=edmg
@@ -3040,14 +3075,20 @@ func resolve_round():
   var living=party.filter(func(h): return h.hp>0)
   if living.is_empty(): break
   var tank=party[0]; var dmg=int(e.atk*enemy_damage_factor(e))
-  var mi2=party_index("malenia")
+  var mi2=party_index("malenia"); var hit_idx=-1
   if mi2>=0 and party[mi2].hp>0 and malenia_ultima_rounds>0:
-   dmg=apply_enemy_hit(mi2,dmg,e); log_lines.append("Ultima Lama: %s può bersagliare solo Malenia (%d danni)"%[e.name,dmg])
+   hit_idx=mi2; dmg=apply_enemy_hit(mi2,dmg,e); log_lines.append("Ultima Lama: %s può bersagliare solo Malenia (%d danni)"%[e.name,dmg])
   elif tank.get("defend",false):
-   dmg=apply_enemy_hit(0,dmg,e,true); log_lines.append("Tank assorbe %d danni attenuati"%dmg)
+   hit_idx=0; dmg=apply_enemy_hit(0,dmg,e,true); log_lines.append("Tank assorbe %d danni attenuati"%dmg)
   else:
-   var target=living[randi()%living.size()]; var target_idx=party.find(target)
+   var target=living[randi()%living.size()]; var target_idx=party.find(target); hit_idx=target_idx
    dmg=apply_enemy_hit(target_idx,dmg,e); log_lines.append("%s colpisce %s per %d"%[e.name,HEROES[target.id].name,dmg])
+  if (e.get("sacerdotessa",false) or e.get("palude2",false)) and hit_idx>=0 and dmg>0 and party[hit_idx].hp>0:
+   if antidote_rounds>0: log_lines.append("Veleno Pesante: %s è immune (Antidoto attivo)"%HEROES[party[hit_idx].id].name)
+   else:
+    party[hit_idx]["heavy_poison_rounds"]=maxi(int(party[hit_idx].get("heavy_poison_rounds",0)),3)
+    queue_fx("hero_%d"%hit_idx,"VELENO PESANTE 7%",Color(1.6,.35,2),"hit","enemy_%d"%enemies.find(e),true)
+    log_lines.append("Veleno Pesante: %s avvelenato da %s (-7%% HP max a round per 3 round)"%[HEROES[party[hit_idx].id].name,e.name])
   grant_devil_immune_if_alone()
  if has_relic("candle") and combat_round%3==0 and party.any(func(h): return h.hp>0):
   heal_party(.03); log_lines.append("Candela: party cura 3% HP max")
@@ -3388,7 +3429,7 @@ func show_lordran_start_choice():
  var bw=minf(680,vs.x-48); var bx=(vs.x-bw)/2; var bh=104.0 if land else 128.0; var gap=18.0
  var y=(vs.y-(bh*3+gap*2))/2+30
  overlay_button("Macroarea 1\nPortale · Villaggio · Caverna · Palude · Castello dei Cavalieri",Vector2(bx,y),Vector2(bw,bh),func(): start_draft_world(1),24)
- overlay_button("Macroarea 2 ✓ sbloccata (Cavaliere Campanaro sconfitto)\nMostro della Palude · Castello Piccolo · Chiesa Grande · Ponte",Vector2(bx,y+bh+gap),Vector2(bw,bh),func(): start_draft_world(2),24)
+ overlay_button("Macroarea 2 ✓ sbloccata (Cavaliere Campanaro sconfitto)\nVerme Quadrupede · Castello Piccolo · Chiesa Grande · Ponte",Vector2(bx,y+bh+gap),Vector2(bw,bh),func(): start_draft_world(2),24)
  var m3=overlay_button("Macroarea 3 ✓ sbloccata (Sacerdotessa sconfitta)\nGiga Castello di Aurelian · 20 piani" if state.get("macro2_cleared",false) else "🔒 Macroarea 3\nSconfiggi la Sacerdotessa nella Chiesa Grande per partire da qui",Vector2(bx,y+(bh+gap)*2),Vector2(bw,bh),func(): start_draft_world(3),24)
  m3.disabled=not state.get("macro2_cleared",false)
  overlay_button("← Portale",Vector2((vs.x-260)/2,vs.y-82),Vector2(260,62),show_portal_continents,25)
@@ -3453,7 +3494,7 @@ const POIS=[
  {"id":"villaggio","dy":34,"name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
  {"id":"caverna","dy":34,"name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura. Consigliato Account Lv 1-3."},
  {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, mercante, stanza maledetta, elite e Cavaliere Campanaro in cima. Consigliato Account Lv 3-4, boss al Lv 4."},
- {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Il Divoratore della Palude · HP 380 · attacchi 34/30/40 · Corazza -35% danni fisici · si cura 3 volte (+10% HP max a 75/50/25% HP). 🔒 Richiede Account Lv 3: prima fai Caverna e quest del Villaggio."}]
+ {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Il Divoratore della Palude, il Rospo Gigante · HP 380 · attacchi 34/30/40 · Corazza -35% danni fisici · si cura 3 volte (+10% HP max a 75/50/25% HP). 🔒 Richiede Account Lv 3: prima fai Caverna e quest del Villaggio."}]
 func show_continent_map():
  if state.get("palude_cleared",false) and not state.get("teddy_found",false) and not state.get("teddy_returned",false): state.palude_cleared=false # save buggato v72: Palude segnata liberata senza averla combattuta (niente orsetto)
  screen="map"; begin_overlay("",0); play_music("lordran")
@@ -3515,9 +3556,9 @@ func show_continent_map():
 # Boss finale: Sacerdotessa (dadi unici solo da lei, come da canon).
 var selected_macro2_poi="palude_verde"; var macro2_node=""; var macro2_confirm=false
 const MACRO2_POIS=[
- {"id":"palude_verde","name":"Mostro della Palude","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: Mostro della Palude HP 320 · ATK 25 e i suoi accoliti. Consigliato Account Lv 6. Ricompensa 260 oro · 7 Schegge · reliquia. Ripetibile a ricompensa dimezzata."},
+ {"id":"palude_verde","name":"Verme Quadrupede","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: Verme Quadrupede, il mostro della Palude 2 · HP 320 · ATK 25 · Veleno Pesante: ogni suo colpo avvelena (-7% HP max a round per 3 round) e i suoi accoliti. Consigliato Account Lv 6. Ricompensa 260 oro · 7 Schegge · reliquia. Ripetibile a ricompensa dimezzata."},
  {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Castello a 7 piani da salire, un combattimento per piano, sempre più difficile. In cima (piano 7) la guarnigione elite: Guardiano, Inquisitore e Corista potenziati · reliquia EPICA. Consigliato Account Lv 5-6. Liberando la cima sblocchi la Chiesa Grande. Il progresso dei piani è salvato."},
- {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 15 piani: sali piano dopo piano, élite ai piani 5 e 10, Sacerdotessa al piano 15 · HP 540 · ATK 28 · consigliato Account Lv 6-7, boss al Lv 7. Ricompensa finale 600 oro · 16 Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."},
+ {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 15 piani: sali piano dopo piano, élite ai piani 5 e 10, Sacerdotessa al piano 15 · HP 540 x3 barre vita (rinasce 2 volte a HP pieni) · ATK 28 · consigliato Account Lv 6-7, boss al Lv 7. Ricompensa finale 600 oro · 16 Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."},
  {"id":"ponte","name":"Ponte per la Macroarea 3","icon":"⚔","pos":Vector2(.615,.07),"desc":"⚠ BLOCCO: 2 élite sbarrano il ponte per la Macroarea 3 — Guardiano del Ponte HP 300 · ATK 27 e Inquisitore del Ponte HP 270 · ATK 25. Combattimento molto difficile: consigliato Account Lv 8. Ricompensa 500 oro · 12 Schegge · reliquia EPICA. Vincendo apri il passaggio alla Macroarea 3."}]
 const MACRO2_REWARDS={"palude_verde":[260,7],"citta":[320,9],"cattedrale":[600,16],"ponte":[500,12]}
 func macro2_poi_done(id):
@@ -3667,7 +3708,7 @@ func show_church():
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-188); panel.size=Vector2(vs.x,188); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.82))); overlay.add_child(panel)
  var r=church_reward(church_selected)
  var desc="Piano %d — %s\n"%[church_selected,CHURCH_FLOOR_NAMES[church_selected-1]]
- if church_selected==15: desc+="Boss finale Macroarea 2 (consigliato Account Lv 7): Sacerdotessa · HP 540 · ATK 28 · Marea Nera/Veleno, Confessione, Prosciugamento, +20% danni magici sotto il 40% HP. Ricompensa %d oro · %d Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."%r
+ if church_selected==15: desc+="Boss finale Macroarea 2 (consigliato Account Lv 7): Sacerdotessa · HP 540 x3 barre vita (rinasce 2 volte) · ATK 28 · Marea Nera (Veleno Pesante: ogni colpo -7% HP max a round per 3 round), Confessione, Prosciugamento, +20% danni magici sotto il 40% HP. Ricompensa %d oro · %d Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."%r
  elif church_selected in [5,10]: desc+="Piano élite: ricompensa %d oro · %d Schegge · reliquia EPICA · 0 Stelle Nere."%r
  else: desc+="Combattimento crescente: ricompensa %d oro · %d Schegge non assicurati."%r
  if church_selected<=cleared: desc+=" Già liberato: ripetizione a ricompensa/XP dimezzate."
@@ -3679,7 +3720,7 @@ func start_church_combat(f):
  church_floor=f; church_selected=f; macro2_node="cattedrale"; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
  if f==15:
   boss_index=1; combat_is_miniboss=true; var b=BOSSES[1].duplicate(); b.maxhp=b.hp; b.status={}; b["sacerdotessa"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss2")
-  log_lines=["Piano 15 — Sacerdotessa · HP 540 · ATK 28 · Marea Nera/Veleno, Confessione, Prosciugamento, +20% danni magici sotto il 40% HP · dadi unici solo da lei"]
+  log_lines=["Piano 15 — Sacerdotessa · HP 540 x3 barre vita (rinasce 2 volte) · ATK 28 · Marea Nera (Veleno Pesante: ogni colpo -7% HP max a round per 3 round), Confessione, Prosciugamento, +20% danni magici sotto il 40% HP · dadi unici solo da lei"]
  else:
   boss_index=-1; combat_is_miniboss=false; state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   var patterns=[[0,1],[1,3],[0,4],[3,5],[6,5],[4,5,0],[3,4,5],[2,5],[4,6],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4]]
@@ -3694,14 +3735,14 @@ func start_macro2_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
  if macro2_node=="cattedrale":
   boss_index=1; combat_is_miniboss=true; var b=BOSSES[1].duplicate(); b.maxhp=b.hp; b.status={}; b["sacerdotessa"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss2")
-  log_lines=["Sacerdotessa · HP 540 · ATK 28 · ricompensa 600 oro · 16 Schegge · dadi unici solo da lei"]
+  log_lines=["Sacerdotessa · HP 540 x3 barre vita (rinasce 2 volte) · ATK 28 · ricompensa 600 oro · 16 Schegge · dadi unici solo da lei"]
  else:
   boss_index=-1; combat_is_miniboss=macro2_node=="palude_verde"
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   var picks=[2,5,0] if macro2_node=="palude_verde" else [7,6] if macro2_node=="ponte" else [7,6,5]
   for idx in picks:
    var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*.95); e.atk-=1
-   if macro2_node=="palude_verde" and idx==2: e.name="Mostro della Palude"; e.hp=320; e.atk=25; e["palude2"]=true; e["pose"]="idle"; e.img="palude2_monster_idle.png"
+   if macro2_node=="palude_verde" and idx==2: e.name="Verme Quadrupede"; e.hp=320; e.atk=25; e["palude2"]=true; e["pose"]="idle"; e.img="palude2_monster_idle.png"
    if macro2_node=="citta": e.name="Elite "+e.name; e.hp=int(e.hp*1.20); e.atk+=2
    if macro2_node=="ponte": e.name=("Guardiano del Ponte" if idx==7 else "Inquisitore del Ponte"); e.hp=300 if idx==7 else 270; e.atk=27 if idx==7 else 25
    e.maxhp=e.hp; e.status={}; enemies.append(e)
@@ -3718,7 +3759,7 @@ func aurelian_reward(f): return [1000,25] if f==20 else [120+f*20,3+f/3]
 func aurelian_cleared_upto():
  return maxi(int(state.get("macro3_floor_cleared",0)),20 if state.get("macro3_cleared",false) else 0)
 func aurelian_enemy_text(f):
- if f==20: return "Aurelian, il Papa · HP 680 · ATK 30"
+ if f==20: return "Aurelian, il Papa · HP 680 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 30"
  var patterns=[[0,1],[1,4],[3,5],[4,6],[7,6],[5,6,0],[3,4,5],[2,5,6],[4,6,7],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4],[7,6,5],[6,5,4],[7,4,6],[7,6,3],[7,6,5]]
  var parts=[]; var hp=0; var atk=0
  for idx in patterns[f-1]:
@@ -3745,7 +3786,7 @@ func show_macro3_map():
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
  overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(152,54),func(): item_panel_open=true; show_macro3_map(),23)
  overlay_button("← Macroarea 2",Vector2(16,100),Vector2(220,54),show_macro2_map,21)
- var desc="Unico POI della Macroarea 3. Dungeon verticale di 20 piani: élite ai piani 5, 10 e 15, Aurelian, il Papa al piano 20 · HP 680 · ATK 30 · consigliato Account Lv 8-9, boss al Lv 9. Ricompensa finale 1000 oro · 25 Schegge · reliquia LEGGENDARIA · dadi unici solo da lui. Piani liberati: %d/20."%aurelian_cleared_upto()
+ var desc="Unico POI della Macroarea 3. Dungeon verticale di 20 piani: élite ai piani 5, 10 e 15, Aurelian, il Papa al piano 20 · HP 680 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 30 · consigliato Account Lv 8-9, boss al Lv 9. Ricompensa finale 1000 oro · 25 Schegge · reliquia LEGGENDARIA · dadi unici solo da lui. Piani liberati: %d/20."%aurelian_cleared_upto()
  if state.get("macro3_cleared",false): desc="✓ Completato. "+desc
  overlay_label("Giga Castello di Aurelian\n"+(map_item_message if map_item_message!="" else desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),20)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
@@ -3793,7 +3834,7 @@ func start_aurelian_combat(f):
  aurelian_floor=f; aurelian_selected=f; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro3"; reset_devil(); enemies=[]
  if f==20:
   boss_index=2; combat_is_miniboss=false; var b=BOSSES[2].duplicate(); b.maxhp=b.hp; b.status={}; b["aurelian"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss3")
-  log_lines=["Piano 20 — Aurelian, il Papa · HP 680 · ATK 30 · ricompensa 1000 oro · 25 Schegge · dadi unici solo da lui"]
+  log_lines=["Piano 20 — Aurelian, il Papa · HP 680 x4 barre vita (rinasce 3 volte) · ATK 30 · ricompensa 1000 oro · 25 Schegge · dadi unici solo da lui"]
  else:
   boss_index=-1; combat_is_miniboss=false; state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   var patterns=[[0,1],[1,4],[3,5],[4,6],[7,6],[5,6,0],[3,4,5],[2,5,6],[4,6,7],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4],[7,6,5],[6,5,4],[7,4,6],[7,6,3],[7,6,5]]
@@ -3860,7 +3901,7 @@ func start_palude_combat():
  palude_confirm=false; combat_round=1; victory_active=false; victory_loot=[]; combat_context="palude"; boss_index=-1; combat_is_miniboss=true; reset_devil()
  palude_music="palude_boss"; play_music(palude_music)
  enemies=[{"name":"Il Divoratore della Palude","hp":380,"maxhp":380,"atk":34,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"attack","flip":true}]
- log_lines=["Il Divoratore della Palude · HP 380 · Corazza Naturale -35% danni fisici · Account Lv 3","Turno 1: Morso Devastante 34"]
+ log_lines=["Il Divoratore della Palude, il Rospo Gigante · HP 380 · Corazza Naturale -35% danni fisici · Account Lv 3","Turno 1: Morso Devastante 34"]
  start_combat_relics(); roll_dice(); show_combat()
 func confirm_return_veyrath():
  portal_confirm=false; var got=extract_loot(); save_game(); show_town()
@@ -3924,7 +3965,7 @@ const CASTLE_NODES={
  "elite":{"name":"Elite","type":"elite","icon":"☠","pos":Vector2(.24,.34),"next":["combat3"],"desc":"Guardiano + Inquisitore potenziati · 220 oro · 6 Schegge · reliquia"},
  "cursed1":{"name":"Stanza Maledetta","type":"cursed","icon":"","pos":Vector2(.79,.29),"next":["combat3"],"desc":"Potere in cambio di sangue."},
  "combat3":{"name":"Anticamera","type":"combat","icon":"⚔","pos":Vector2(.50,.20),"next":["boss"],"desc":"3 nemici · ricompensa 170 oro · 4 Schegge"},
- "boss":{"name":"Cavaliere Campanaro","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss Macroarea 1 · HP 430 · ATK 26 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge · reliquia"}}
+ "boss":{"name":"Cavaliere Campanaro","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss Macroarea 1 · HP 430 x2 barre vita (rinasce 1 volta a HP pieni) · ATK 26 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge · reliquia"}}
 const CASTLE_REWARDS={"combat1":[90,2],"combat2":[130,3],"elite":[220,6],"combat3":[170,4],"boss":[400,10]}
 func castle_state():
  var es=expedition_state()
@@ -4016,7 +4057,7 @@ func start_castle_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="castle"; reset_devil(); enemies=[]
  if castle_node=="boss":
   boss_index=0; combat_is_miniboss=true; var b=BOSSES[0].duplicate(); b.maxhp=b.hp; b.status={}; b["campanaro"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss1")
-  log_lines=["Cavaliere Campanaro · HP 430 · ATK 26 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge"]
+  log_lines=["Cavaliere Campanaro · HP 430 x2 barre vita (rinasce 1 volta) · ATK 26 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge"]
  else:
   boss_index=-1; combat_is_miniboss=castle_node=="elite"
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
