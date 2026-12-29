@@ -20,7 +20,7 @@ var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
-var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0; var vehra_portal_step=0; var garron_first_step=0; var restore_dialogue_step=0; var restore_dialogue_id="lordran"; var guild_message="" # ripresa da dove la playlist hub era stata interrotta
+var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0; var vehra_portal_step=0; var garron_first_step=0; var family_dialogue_id="madre_first_meeting"; var family_dialogue_step=0; var restore_dialogue_step=0; var restore_dialogue_id="lordran"; var guild_message="" # ripresa da dove la playlist hub era stata interrotta
 const RELICS={
  "vampiric_crown":{"name":"Corona Vampirica","icon":"👑","desc":"Quando un nemico muore, il party cura 5% HP max."},
  "broken_hourglass":{"name":"Clessidra Rotta","icon":"⏳","desc":"Ogni 3° round: +20% danni degli eroi."},
@@ -495,6 +495,7 @@ func _on_resize():
  elif screen=="castle_event": show_castle_event()
  elif screen=="vehra_portal_dialogue": show_vehra_portal_dialogue(vehra_portal_step)
  elif screen=="garron_first_dialogue": show_garron_welcome(garron_first_step)
+ elif screen=="family_dialogue": show_family_dialogue(family_dialogue_id,family_dialogue_step)
  elif screen=="portal": show_portal()
  elif screen=="portal_continents": show_portal_continents()
  elif screen=="lordran_start": show_lordran_start_choice()
@@ -1809,15 +1810,105 @@ func show_garron_welcome(step=0):
  overlay_button(line.button,Vector2(px+28,py+ph-88),Vector2(pw-56,68),next_fn,27)
 func show_garron_talk():
  npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro.\n\nE prendete questa: è la mia Estus, ve la regalo. Un eroe la beve al posto del suo dado e cura il 75% degli HP di UN compagno, anche rianimandolo. Si ricarica solo a Veyrath.\n\nRicompensa: Estus ottenuta (3 cariche) · il Fabbro di Veyrath sarà disponibile.\n\n+25 XP account (quest completata).","Consegna il martello",func(): state.garron_in_veyrath=true; grant_estus_gift(); gain_account_xp(25,"quest: martello di Garron"); save_game(); show_village(),"res://assets/npc/garron_ironhand_front.png","hammer"),"res://assets/npc/garron_ironhand_front.png","hammer")
-func show_family_welcome():
- garron_dialog("La famiglia povera","Benvenuti... perdonate la casa, non ci è rimasto quasi nulla.\n\nMio marito è stato ucciso da poco dai cavalieri del Papa. Da allora siamo rimasti solo noi tre.\n\nMio figlio non parla più: da quel giorno è rimasto muto.","Continua",func(): state.family_met=true; save_game(); show_village_interior(),"res://assets/npc/poor_family.png")
-func show_girl_teddy():
- garron_dialog("La bambina","I cavalieri sono passati da poco. Hanno ucciso papà... e mi hanno rubato il mio orso di pezza.\n\nSe lo trovate, per favore, riportatemelo. Dicono che un mostro enorme nella Palude abbia inghiottito le cose dei cavalieri... Era l'unica cosa che mi faceva dormire tranquilla.","Ho capito",func(): state.teddy_asked=true; village_prompt_suppress="casa"; save_game(); show_village_interior(),"res://assets/npc/poor_girl.png","teddy_bear")
-func show_family_talk():
- if state.get("teddy_returned",false):
-  garron_dialog("La bambina","Grazie ancora per avermi riportato il mio orsetto.","Indietro",show_village_interior,"res://assets/npc/poor_girl.png","teddy_bear")
+# Dialoghi canonici famiglia/bambina (JSON di Salvatore, 29 dicembre 2026).
+# Tono SERIO, testo ESATTO; scelte e azioni come da JSON. La ricompensa
+# esistente (+15 XP) resta, dichiarata sul pulsante finale di consegna.
+const FAMILY_DIALOGUES={
+ "madre_first_meeting":{"lines":[
+  {"speaker":"Madre","text":"Benvenuto. Perdonate la casa. Non ci è rimasto quasi nulla."},
+  {"speaker":"Madre","text":"Mio marito è stato ucciso dai cavalieri del Papa. Poco fa. Non molto tempo fa. Da allora siamo rimasti solo noi tre."},
+  {"speaker":"Madre","text":"Mio figlio non parla più. Da quel giorno è rimasto muto. Non per paura. Per scelta. Ha deciso che le parole non servono. Non lo correggo. Forse ha ragione."},
+  {"speaker":"Madre","text":"Non so perché siete qui. Se cercate qualcosa, non c'è. Se cercate informazioni, posso darvi quelle. Ma non ho niente da offrire. Niente di valore. Solo loro. E loro non si toccano."}],
+  "choices":[{"text":"Cosa è successo esattamente?","next":"madre_what_happened"},{"text":"Posso parlare con la bambina?","next":"madre_allow_daughter"},{"text":"Non vi disturbo oltre.","next":"END"}]},
+ "madre_what_happened":{"lines":[
+  {"speaker":"Madre","text":"I cavalieri sono passati per il villaggio. Cercavano qualcosa. Non so cosa. Non lo sanno nemmeno loro, credo. Hanno preso mio marito. Hanno detto che doveva 'rispondere'. Lui non aveva niente da dire. Lui non sapeva niente. Lui faceva il contadino."},
+  {"speaker":"Madre","text":"Non l'ho più rivisto. Mi hanno detto che è morto. Non mi hanno detto dove. Non mi hanno detto come. Non mi hanno lasciato seppellirlo. Non c'è una tomba. Non c'è un posto dove andare. Non c'è niente."},
+  {"speaker":"Madre","text":"Se avete altro da chiedere, chiedete. Ma non a lei. Non alla bambina. Non oggi."}],
+  "next":"madre_first_meeting"},
+ "madre_allow_daughter":{"lines":[
+  {"speaker":"Madre","text":"Parlate piano. E ascoltatela. Se vi chiede qualcosa, non promettete se non potete mantenere. Qui, le promesse non si mantengono. Non più."}],
+  "next":"bambina_first_meeting"},
+ "bambina_first_meeting":{"lines":[
+  {"speaker":"Bambina","text":"I cavalieri sono passati da poco. Hanno ucciso papà. E mi hanno rubato il mio orso di pezza."},
+  {"speaker":"Bambina","text":"Se lo trovate, per favore, riportatemelo. Dicono che un mostro enorme nella Palude abbia inghiottito le cose dei cavalieri. Il mio orso era tra le loro cose, credo. Non lo so. Ma lo dicono."},
+  {"speaker":"Bambina","text":"Era l'unica cosa che mi faceva dormire tranquilla. Senza l'orso, la notte non riesco a chiudere gli occhi. Perché quando li chiudo... vedo delle cose."},
+  {"speaker":"Bambina","text":"Se lo trovate, riportatemelo. Per favore. Non ho altro da chiedervi. Non ho altro da dare in cambio. Ma se lo trovate... io... vi sarò grata. Per sempre."}],
+  "choices":[{"text":"Lo troverò.","next":"accept_quest"},{"text":"Non prometto niente.","next":"no_promise"}]},
+ "accept_quest":{"lines":[{"speaker":"Bambina","text":"Grazie. Grazie. Non dimenticherò. Non dimentico mai."}],"action":"start_quest_bear","next":"END"},
+ "no_promise":{"lines":[{"speaker":"Bambina","text":"Va bene. Grazie lo stesso. È più di quanto facciano gli altri."}],"next":"END"},
+ "bambina_return_empty":{"lines":[
+  {"speaker":"Bambina","text":"Allora? Hai trovato il mio orsacchiotto?"},
+  {"speaker":"Bambina","text":"Non importa. Ci avete provato. È più di quanto abbiano fatto gli altri."}],
+  "next":"END"},
+ "bambina_delivery":{"lines":[
+  {"speaker":"Bambina","text":"Il mio orsetto... grazie. Grazie davvero."},
+  {"speaker":"Bambina","text":"Uno dei cavalieri me l'aveva preso. Prima di portarmelo via. Prima di andarsene."},
+  {"speaker":"Bambina","text":"Mi ha fatto del male. Una cosa che fanno solo i cattivi. Mi ha toccata... dove non si tocca. E io non l'ho detto a nessuno. Solo a mamma. Non l'ho detto a papà. Non ho fatto in tempo a dirlo a papà."},
+  {"speaker":"Bambina","text":"Da allora non riesco a dimenticare la sua faccia. La vedo quando chiudo gli occhi. La vedo quando sono sveglia. La vedo sempre. Ma ora ho il mio orso. E quando lo stringo... la faccia si allontana un po'. Non sparisce. Ma si allontana."},
+  {"speaker":"Bambina","text":"Ora, almeno, potrò stringere di nuovo il mio orso. E forse stanotte riuscirò a dormire. Forse."},
+  {"speaker":"Madre","text":"Grazie. Non so cos'altro dirvi. Grazie."},
+  {"speaker":"Madre","text":"Se passate di nuovo da qui... la porta è aperta. Non abbiamo molto. Ma la porta è aperta."}],
+  "action":"complete_quest_bear","next":"END"},
+ "madre_post_quest":{"lines":[
+  {"speaker":"Madre","text":"Sta dormendo. È la prima volta da settimane. Non so se sia per l'orso. O per voi. O per il fatto che qualcuno, finalmente, ha fatto qualcosa di buono. Non importa. Dorme. Questo basta."},
+  {"speaker":"Madre","text":"I cavalieri torneranno. Lo so. Non so quando. Ma torneranno. Prendono sempre. È quello che fanno. E io non potrò fermarli. Non ho niente per fermarli. Non ho niente."},
+  {"speaker":"Madre","text":"Ma voi sì. Voi avete qualcosa. Non so cosa. Non so chi siete. Ma avete qualcosa. E io vi ho visto tornare dalla Palude con l'orso di mia figlia. Questo mi basta per credervi."},
+  {"speaker":"Madre","text":"Se i cavalieri torneranno... e se voi sarete qui... non vi chiedo di combattere per noi. Non vi chiedo niente. Ma se sarete qui... forse loro non torneranno. O forse torneranno e andrà diversamente. Non lo so. Non so niente. Ma so che voi siete qui. E questo, per oggi, basta."}],
+  "next":"END"}}
+func family_dialogue_end(id):
+ village_prompt_suppress="casa"
+ if id in ["accept_quest","no_promise"]:
+  state.family_met=true; state.teddy_asked=true; save_game(); show_village_interior()
+ elif id=="bambina_delivery":
+  if not state.get("teddy_returned",false):
+   state.teddy_returned=true; gain_account_xp(15,"miniquest: orsetto di pezza")
+  save_game(); show_village()
+ elif id=="madre_first_meeting":
+  # "Non vi disturbo oltre": la famiglia è incontrata, la bambina resta da sentire.
+  state.family_met=true; save_game(); show_village_interior()
+ else: show_village_interior()
+func show_family_dialogue(id,step=0):
+ if not FAMILY_DIALOGUES.has(id): show_village_interior(); return
+ family_dialogue_id=id; var entry=FAMILY_DIALOGUES[id]
+ family_dialogue_step=clampi(step,0,entry.lines.size()-1); screen="family_dialogue"
+ begin_overlay("res://assets/backgrounds/village_house_interior.jpg",.30); play_music("lordran")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ var line=entry.lines[family_dialogue_step]
+ var sprite="res://assets/npc/poor_girl.png" if line.speaker=="Bambina" else "res://assets/npc/poor_family.png"
+ var bh=vs.y*(.58 if land else .50); var bw2=bh*.72
+ npc_sprite(sprite,Vector2((vs.x-bw2)/2,4),Vector2(bw2,bh))
+ var choices=entry.get("choices",[])
+ var last=family_dialogue_step>=entry.lines.size()-1
+ var nbtn=choices.size() if last and not choices.is_empty() else 1
+ var pw=minf(920,vs.x-32); var ph=minf((430+nbtn*76) if land else (470+nbtn*76),vs.y*(.72 if land else .58)); var px=(vs.x-pw)/2; var py=vs.y-ph-18
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.96))); overlay.add_child(panel)
+ overlay_label(line.speaker,Vector2(px+28,py+14),Vector2(pw-140,52),32,HORIZONTAL_ALIGNMENT_LEFT)
+ ui_icon("teddy_bear",Vector2(px+pw-96,py+10),Vector2(72,72),Color.WHITE if state.get("teddy_found",false) or state.get("teddy_returned",false) else Color(1,1,1,.4))
+ var body=overlay_label(line.text,Vector2(px+28,py+72),Vector2(pw-56,ph-92-nbtn*76),23 if land else 24,HORIZONTAL_ALIGNMENT_LEFT); body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var by=py+ph-16-nbtn*76
+ if last and not choices.is_empty():
+  for i in choices.size():
+   var ch=choices[i]; var nxt=str(ch.next)
+   overlay_button(ch.text,Vector2(px+28,by+i*76),Vector2(pw-56,68),func():
+    if nxt=="END": family_dialogue_end(id)
+    else: show_family_dialogue(nxt,0),25)
  else:
-  npc_choice_dialog("La bambina","Allora? Hai trovato il mio orsacchiotto?",state.get("teddy_found",false),func(): garron_dialog("La bambina","Il mio orsetto... grazie. Grazie davvero.\n\nUno dei cavalieri me lo aveva preso dopo avermi fatto del male, in un modo che non riesco a dire. Da allora non riesco a dimenticare la sua faccia.\n\nOra, almeno, potrò stringere di nuovo il mio orso.\n\n+15 XP account (miniquest completata).","Dalle l'orsetto",func(): state.teddy_returned=true; gain_account_xp(15,"miniquest: orsetto di pezza"); save_game(); show_village(),"res://assets/npc/poor_girl.png","teddy_bear"),"res://assets/npc/poor_girl.png","teddy_bear")
+  var btn="Continua"
+  if last: btn="Concludi dialogo · +15 XP" if id=="bambina_delivery" else "Concludi dialogo"
+  overlay_button(btn,Vector2(px+28,by),Vector2(pw-56,68),func():
+   if not last: show_family_dialogue(id,family_dialogue_step+1)
+   elif str(entry.get("next","END"))=="END": family_dialogue_end(id)
+   elif id=="madre_what_happened": show_family_dialogue("madre_first_meeting",FAMILY_DIALOGUES.madre_first_meeting.lines.size()-1)
+   else: show_family_dialogue(str(entry.next),0),27)
+func show_family_welcome(): show_family_dialogue("madre_first_meeting",0)
+func show_girl_teddy(): show_family_dialogue("bambina_first_meeting",0)
+func show_family_talk():
+ if state.get("teddy_returned",false): show_family_dialogue("madre_post_quest",0)
+ elif not state.get("family_met",false): show_family_welcome()
+ elif not state.get("teddy_asked",false): show_girl_teddy()
+ elif state.get("teddy_found",false):
+  npc_choice_dialog("Bambina","Allora? Hai trovato il mio orsacchiotto?",true,func(): show_family_dialogue("bambina_delivery",0),"res://assets/npc/poor_girl.png","teddy_bear")
+ else: show_family_dialogue("bambina_return_empty",0)
 func show_blacksmith():
  if not state.get("garron_in_veyrath",false):
   var r=building_screen("Fabbro","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran: i cavalieri del Castello gli hanno preso il martello e lo hanno portato nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
@@ -3983,7 +4074,7 @@ func show_village_interior():
   overlay_button("Parla con Garron Ironhand",Vector2(px+(pw-440)/2,py+ph-164),Vector2(440,64),show_garron_talk,24)
  overlay_button("← Indietro al Villaggio",Vector2(px+(pw-360)/2,py+ph-84),Vector2(360,64),show_village,23)
  if bld.id=="casa" and state.get("garron_met",false) and not state.get("family_met",false): show_family_welcome()
- elif bld.id=="casa" and state.get("family_met",false) and not state.get("teddy_asked",false): show_girl_teddy()
+ elif bld.id=="casa" and state.get("family_met",false) and not state.get("teddy_asked",false) and village_prompt_suppress!="casa": show_girl_teddy()
  elif bld.id=="casa" and state.get("teddy_asked",false) and not state.get("teddy_returned",false) and village_prompt_suppress!="casa": show_family_talk()
  elif bld.id=="fabbro" and state.get("garron_met",false) and not state.get("garron_in_veyrath",false): show_garron_talk()
 func start_palude_combat():
