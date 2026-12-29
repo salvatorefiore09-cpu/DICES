@@ -1268,10 +1268,13 @@ func boss_revives(e):
  if e.get("aurelian",false): return 3
  return 0
 func start_combat_relics():
- for h in party: h["heavy_poison_rounds"]=0
+ for h in party: h["poison_rounds"]=0; h["heavy_poison_rounds"]=0
  for e in enemies:
-  if e.get("sacerdotessa",false) or e.get("palude2",false):
+  if e.get("sacerdotessa",false):
    log_lines.append("%s: Veleno Pesante — ogni suo colpo avvelena l'eroe colpito: -7%% HP max a round per 3 round (minimo 1 HP; Antidoto/Elisir lo rimuovono)."%e.name)
+  if e.get("palude2",false):
+   e["heavy_spit_cooldown"]=0
+   log_lines.append("%s combatte in solitaria: Sputo Velenoso pronto al turno 1 e poi ogni 5 round (turni 1, 6, 11...): 2 eroi ricevono Veleno normale (-3%% HP max a round per 3 round), 1 eroe a caso Veleno Pesante (-7%% HP max a round per 3 round; minimo 1 HP). Negli altri turni Morso 25. Antidoto/Elisir rimuovono entrambi i veleni."%e.name)
   var revives=boss_revives(e)
   if revives>0:
    e["revives_left"]=revives; e["lives_total"]=revives+1
@@ -2590,12 +2593,16 @@ func reset_devil():
  dante_devil=false; dante_devil_used=false; dante_devil_immune=0; dante_devil_immune_used=false; dante_devil_immune_round=-1; swallowed_idx=-1; swallowed_until_round=-1; devour_used=false
 func palude_intent():
  if combat_round==3: return "⚠ DIVORAMENTO al prossimo turno!"
- if combat_round==4: return "DIVORAMENTO!"
+ if combat_round==4 and not devour_used: return "DIVORAMENTO: ingoia 1 eroe fino a fine fight"
  var cycle=(combat_round-1)%3 if combat_round<3 else (combat_round-5)%3
  return ["Morso Devastante 34","Colpo di Zampa 30 (HP più bassi)","Carica Brutale 40"][cycle]
 func palude_pose():
- if combat_round in [3,4]: return "devour"
+ if combat_round in [3,4] and not devour_used: return "devour"
  return "attack"
+func palude2_intent(e):
+ var cooldown=int(e.get("heavy_spit_cooldown",0))
+ if cooldown<=0: return "☠ SPUTO: 2 Veleno · 1 Pesante"
+ return "Morso 25 · Sputo tra %d turn%s"%[cooldown,"o" if cooldown==1 else "i"]
 func is_dante_devil(id):
  return id=="dante" and dante_devil
 func face_pose(face):
@@ -2619,7 +2626,9 @@ func maybe_trigger_devil(h):
  play_music("devil"); grant_devil_immune_if_alone()
 func grant_devil_immune_if_alone():
  if not dante_devil or dante_devil_immune_used: return
- var living=party.filter(func(x): return x.hp>0)
+ var living=[]
+ for i in party.size():
+  if party[i].hp>0 and i!=swallowed_idx: living.append(party[i])
  if living.size()==1 and living[0].id=="dante":
   dante_devil_immune=3; dante_devil_immune_used=true; dante_devil_immune_round=combat_round
   log_lines.append("Dante è l'ultimo eroe: immune per 3 turni")
@@ -2684,7 +2693,7 @@ func show_combat():
  var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
  var ground=Polygon2D.new(); ground.polygon=PackedVector2Array([field.position+Vector2(field.size.x*.08,field.size.y*.32),field.position+Vector2(field.size.x*.92,field.size.y*.32),field.end,Vector2(field.position.x,field.end.y)]); ground.color=Color(.03,.025,.06,.20); overlay.add_child(ground)
  var uw=field.size.x*(.15 if land else .22); var uh=minf(field.size.y*.46,uw*1.55)
- if boss_index>=0 or combat_context=="palude":
+ if boss_index>=0 or combat_context=="palude" or (combat_context=="macro2" and macro2_node=="palude_verde"):
   var bw=field.size.x*.34; var bh=minf(field.size.y*.86,bw*1.35)
   if enemies[0].get("sacerdotessa",false): bh=minf(field.size.y*.86,field.size.x*.475); bw=bh*1.054 # sprite largo (spirale viola): box più larga, piedi a terra
   if enemies[0].get("campanaro",false): bh=minf(field.size.y*.86,field.size.x*.46); bw=bh*1.029 # canvas 720x700 (scudo+scia): box più larga, piedi a terra
@@ -2694,6 +2703,8 @@ func show_combat():
   if boss_lives_total>1 and not victory_active: ename+="\nBarra vita %d/%d"%[boss_lives_total-boss_lives_left+1,boss_lives_total]
   if combat_context=="palude":
    enemies[0]["pose"]=palude_pose(); ename+=("" if victory_active else "\n"+palude_intent()+" · Corazza -35% fisici")
+  if enemies[0].get("palude2",false) and not victory_active:
+   ename+="\n"+palude2_intent(enemies[0])
   add_combat_unit(overlay,enemy_combat_sprite(enemies[0]),Vector2(field.position.x+field.size.x*(.01 if (combat_context=="palude" and combat_round in [3,4]) or enemies[0].get("sacerdotessa",false) or enemies[0].get("campanaro",false) or enemies[0].get("aurelian",false) else .03),field.end.y-bh),Vector2(bw*(1.45 if combat_context=="palude" and combat_round in [3,4] else 1.0),bh),ename+enemy_status_text(enemies[0]),enemies[0].hp,enemies[0].maxhp,false if combat_context=="palude" and combat_round in [3,4] else enemies[0].get("flip",false),"enemy_0",boss_lives_total,boss_lives_left)
   for i in range(1,enemies.size()):
    add_combat_unit(overlay,enemy_combat_sprite(enemies[i]),Vector2(field.position.x+field.size.x*.34,field.position.y+(i-1)*field.size.y*.48),Vector2(uw*.8,uh*.8),enemies[i].name+enemy_status_text(enemies[i]),enemies[i].hp,enemies[i].maxhp,enemies[i].get("flip",false),"enemy_%d"%i)
@@ -2709,7 +2720,7 @@ func show_combat():
  for i in party.size():
   var h=party[i]; var pos=field.position+Vector2(hs[i].x*field.size.x,hs[i].y*(field.size.y-uh))
   if i==swallowed_idx:
-   overlay_label("🌀 %s\nINGHIOTTITO · torna al turno %d\n-12%% HP max/round"%[HEROES[h.id].name,swallowed_until_round+1],pos+Vector2(0,uh*.30),Vector2(uw,110),20)
+   overlay_label("🌀 %s\nINGHIOTTITO\nfuori fino a fine fight · nessun danno"%HEROES[h.id].name,pos+Vector2(0,uh*.30),Vector2(uw,110),20)
    var dummy=Control.new(); dummy.position=pos; dummy.size=Vector2(uw,uh); dummy.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(dummy); dummy.set_meta("base_pos",pos); dummy.set_meta("base_modulate",Color.WHITE); fx_units["hero_%d"%i]=dummy
   else:
    if h.id=="julian" and servo_pct()>0 and h.hp>0: add_arsene_unit(overlay,pos,Vector2(uw,uh))
@@ -2720,7 +2731,10 @@ func show_combat():
  for i in party.size():
   var h=party[i]; var card=Label.new(); card.position=hud.position+Vector2(16+i*(card_w+8),10); card.size=Vector2(card_w,72 if land else 84); card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
   var action="ESTUS (niente dado)" if estus_users.has(i) else "Dado: "+(dice[assigned[i]] if assigned.has(i) else "—")
-  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · torna turno %d"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_until_round+1]) if i==swallowed_idx else ("%s · %s%s\nHP %d/%d · %s%s"%[HEROES[h.id].role,HEROES[h.id].name," · Orso" if is_pharos_bear(h.id) else " · DEVIL" if is_dante_devil(h.id) else "",max(h.hp,0),h.maxhp,action," · ☠ Veleno Pesante %d"%int(h.get("heavy_poison_rounds",0)) if int(h.get("heavy_poison_rounds",0))>0 else ""])
+  var poison_text=""
+  if int(h.get("poison_rounds",0))>0: poison_text+=" · ☠ Veleno %d"%int(h.get("poison_rounds",0))
+  if int(h.get("heavy_poison_rounds",0))>0: poison_text+=" · ☠☠ Pesante %d"%int(h.get("heavy_poison_rounds",0))
+  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · fuori fino a fine fight"%[HEROES[h.id].name,max(h.hp,0),h.maxhp]) if i==swallowed_idx else ("%s · %s%s\nHP %d/%d · %s%s"%[HEROES[h.id].role,HEROES[h.id].name," · Orso" if is_pharos_bear(h.id) else " · DEVIL" if is_dante_devil(h.id) else "",max(h.hp,0),h.maxhp,action,poison_text])
   card.add_theme_font_size_override("font_size",20); card.add_theme_stylebox_override("normal",gold_panel(Color(.10,.03,.04,.96) if h.hp<=0 else Color(.07,.07,.12,.96))); overlay.add_child(card)
   if assigned.has(i): ui_icon(face_icon_name(dice[assigned[i]]),card.position+Vector2(6,6),Vector2(34,34))
   elif estus_users.has(i): ui_icon("heal",card.position+Vector2(6,6),Vector2(34,34))
@@ -2905,6 +2919,10 @@ func estus_choose_hero(idx):
   log_lines.append("Estus: %s la usa (niente dado questo round) e %s %s per %d HP (75%% HP max, 1 solo eroe). Cariche rimaste %d"%[HEROES[party[user].id].name,"rianima" if was_dead else "cura",HEROES[party[idx].id].name,amount,int(state.estus)])
   estus_pick_target=-1; save_game(); show_combat()
 func alive_enemies(): return enemies.filter(func(e): return e.hp>0)
+func party_can_fight():
+ for i in party.size():
+  if party[i].hp>0 and i!=swallowed_idx: return true
+ return false
 func maybe_boss_heal():
  # Cura a soglie: resta solo al Divoratore della Palude. Campanaro,
  # Sacerdotessa e Aurelian usano invece le barre vita/rinascite (29 dicembre).
@@ -3011,7 +3029,7 @@ func resolve_round():
    if h.id=="malenia": malenia_next_bonus=0.0; malenia_both100=false
  if tris[1]!="" and has_relic("spiral"): expedition_state().tris_count+=1; log_lines.append("Spirale: prossimo Tris +%d%% danni extra"%(expedition_state().tris_count*10))
  var ji=party_index("julian")
- if ji>=0 and party[ji].hp>0 and servo_pct()>0 and firma("julian",3):
+ if ji>=0 and ji!=swallowed_idx and party[ji].hp>0 and servo_pct()>0 and firma("julian",3):
   var marked=alive_enemies().filter(func(e): return mark_stacks(e)>0)
   if marked.size()>0:
    var st=marked[0]
@@ -3025,11 +3043,12 @@ func resolve_round():
  if alive_enemies().is_empty(): combat_won(); return
  for hi2 in party.size():
   var hh=party[hi2]
+  if hi2==swallowed_idx: continue
   if hh.hp>0 and int(hh.get("poison_rounds",0))>0:
    if antidote_rounds>0: hh["poison_rounds"]=0
    else:
     var pdmg2=maxi(1,int(hh.maxhp*.03)); hh.hp=maxi(1,hh.hp-pdmg2); hh["poison_rounds"]=int(hh.poison_rounds)-1
-    queue_fx("hero_%d"%hi2,"-%d veleno"%pdmg2,Color(1.3,.5,2),"hit"); log_lines.append("Veleno: %s perde %d HP (3%% HP max, minimo 1 HP)"%[HEROES[hh.id].name,pdmg2])
+    queue_fx("hero_%d"%hi2,"-%d veleno"%pdmg2,Color(1.3,.5,2),"hit"); log_lines.append("Veleno: %s perde %d HP (3%% HP max, minimo 1 HP; restano %d round)"%[HEROES[hh.id].name,pdmg2,int(hh.poison_rounds)])
   if hh.hp>0 and int(hh.get("heavy_poison_rounds",0))>0:
    if antidote_rounds>0: hh["heavy_poison_rounds"]=0
    else:
@@ -3061,6 +3080,8 @@ func resolve_round():
    log_lines.append("Orologio Rotto: %s salta il primo round"%e.name); continue
   if e.get("palude",false):
    palude_enemy_turn(e); grant_devil_immune_if_alone(); continue
+  if e.get("palude2",false) and int(e.get("heavy_spit_cooldown",0))<=0:
+   palude2_spit(e); grant_devil_immune_if_alone(); continue
   if e.status.get("frozen",0)>0:
    e.status.frozen-=1
    if is_boss_combat() or combat_is_miniboss or e.get("palude",false):
@@ -3072,29 +3093,33 @@ func resolve_round():
     e["lightning_factor"]=.60 if firma("nix",3) and party_index("nix")>=0 else .70
     log_lines.append("Fulmine su boss/miniboss: %s infligge -%d%% danni questo turno"%[e.name,40 if firma("nix",3) and party_index("nix")>=0 else 30])
    else: log_lines.append(e.name+" interrotto dal Fulmine"); continue
-  var living=party.filter(func(h): return h.hp>0)
+  var living=[]
+  for li in party.size():
+   if party[li].hp>0 and li!=swallowed_idx: living.append(li)
   if living.is_empty(): break
   var tank=party[0]; var dmg=int(e.atk*enemy_damage_factor(e))
   var mi2=party_index("malenia"); var hit_idx=-1
-  if mi2>=0 and party[mi2].hp>0 and malenia_ultima_rounds>0:
+  if mi2>=0 and mi2!=swallowed_idx and party[mi2].hp>0 and malenia_ultima_rounds>0:
    hit_idx=mi2; dmg=apply_enemy_hit(mi2,dmg,e); log_lines.append("Ultima Lama: %s può bersagliare solo Malenia (%d danni)"%[e.name,dmg])
-  elif tank.get("defend",false):
+  elif swallowed_idx!=0 and tank.hp>0 and tank.get("defend",false):
    hit_idx=0; dmg=apply_enemy_hit(0,dmg,e,true); log_lines.append("Tank assorbe %d danni attenuati"%dmg)
   else:
-   var target=living[randi()%living.size()]; var target_idx=party.find(target); hit_idx=target_idx
-   dmg=apply_enemy_hit(target_idx,dmg,e); log_lines.append("%s colpisce %s per %d"%[e.name,HEROES[target.id].name,dmg])
-  if (e.get("sacerdotessa",false) or e.get("palude2",false)) and hit_idx>=0 and dmg>0 and party[hit_idx].hp>0:
+   var target_idx=living[randi()%living.size()]; hit_idx=target_idx
+   dmg=apply_enemy_hit(target_idx,dmg,e); log_lines.append("%s colpisce %s per %d"%[e.name,HEROES[party[target_idx].id].name,dmg])
+  if e.get("palude2",false):
+   e["heavy_spit_cooldown"]=maxi(0,int(e.get("heavy_spit_cooldown",0))-1)
+  if e.get("sacerdotessa",false) and hit_idx>=0 and dmg>0 and party[hit_idx].hp>0:
    if antidote_rounds>0: log_lines.append("Veleno Pesante: %s è immune (Antidoto attivo)"%HEROES[party[hit_idx].id].name)
    else:
     party[hit_idx]["heavy_poison_rounds"]=maxi(int(party[hit_idx].get("heavy_poison_rounds",0)),3)
     queue_fx("hero_%d"%hit_idx,"VELENO PESANTE 7%",Color(1.6,.35,2),"hit","enemy_%d"%enemies.find(e),true)
     log_lines.append("Veleno Pesante: %s avvelenato da %s (-7%% HP max a round per 3 round)"%[HEROES[party[hit_idx].id].name,e.name])
   grant_devil_immune_if_alone()
- if has_relic("candle") and combat_round%3==0 and party.any(func(h): return h.hp>0):
+ if has_relic("candle") and combat_round%3==0 and party_can_fight():
   heal_party(.03); log_lines.append("Candela: party cura 3% HP max")
- if party_talent_sum("regen")>0 and party.any(func(h): return h.hp>0):
+ if party_talent_sum("regen")>0 and party_can_fight():
   heal_party(party_talent_sum("regen")); log_lines.append("Talenti: party cura %s%% HP max"%str(party_talent_sum("regen")*100))
- if has_relic("regenerative_blood") and party.any(func(h): return h.hp>0):
+ if has_relic("regenerative_blood") and party_can_fight():
   heal_party(.01); log_lines.append("Regenerative Blood: party cura 1% HP max")
  for h in party: h["defend"]=false
  for shi in shield_rounds.keys(): shield_rounds[shi]=maxi(0,int(shield_rounds[shi])-1)
@@ -3115,41 +3140,41 @@ func resolve_round():
   elif combat_context=="palude": play_music(palude_music)
  if dante_devil_immune>0 and combat_round>dante_devil_immune_round: dante_devil_immune-=1
  maybe_boss_heal()
- if party.all(func(h): return h.hp<=0): defeat(); return
  if alive_enemies().is_empty(): combat_won(); return
+ if not party_can_fight():
+  if swallowed_idx>=0: log_lines.append("Fuori dallo stomaco non resta nessun eroe in grado di combattere: sconfitta.")
+  defeat(); return
  combat_round+=1
  if has_relic("blood_of_the_ancient_god"):
-  for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.03))
+  for i in party.size():
+   if party[i].hp>0 and i!=swallowed_idx: party[i].hp=max(1,party[i].hp-int(party[i].maxhp*.03))
   log_lines.append("Blood of the Ancient God: party -3% HP max · danni +%d%%"%int(min(.50,combat_round*.10)*100))
- if swallowed_idx>=0 and combat_round>swallowed_until_round:
-  log_lines.append("%s viene rigurgitato e torna in combattimento!"%HEROES[party[swallowed_idx].id].name); swallowed_idx=-1; swallowed_until_round=-1
  if combat_context=="palude" and enemies.size()>0:
   enemies[0]["pose"]=palude_pose()
   log_lines.append("Il Divoratore della Palude: "+palude_intent())
  roll_dice(); show_combat()
 func palude_enemy_turn(e):
- # Stomach damage on each of the 2 swallowed rounds; never kills by itself (min 1 HP).
- if swallowed_idx>=0 and combat_round<=swallowed_until_round:
-  var sh=party[swallowed_idx]; var sdmg=int(sh.maxhp*.12*(.8 if has_relic("talisman") else 1.0)); sh.hp=max(1,sh.hp-sdmg)
-  queue_fx("hero_%d"%swallowed_idx,"-%d stomaco"%sdmg,Color(1.4,.5,2),"enemy_hit"); log_lines.append("Nello stomaco: %s subisce %d danni (12%% HP max), HP %d/%d"%[HEROES[sh.id].name,sdmg,sh.hp,sh.maxhp])
+ # Rospo Gigante (Salvatore 29 dicembre): combatte in solitaria e ingoia
+ # UN solo eroe fino a fine fight. L'eroe inghiottito non perde HP, ma
+ # resta fuori dal combattimento: niente dado, cure, bersagli o veleni.
  var lightning_factor=1.0
  if e.status.get("frozen",0)>0:
   e.status.frozen-=1; lightning_factor*=.70; log_lines.append("Congelato: danni del Divoratore -30% questo turno (boss)")
  if e.status.get("lightning",0)>0:
   e.status.lightning-=1; lightning_factor*=(.60 if firma("nix",3) and party_index("nix")>=0 else .70); log_lines.append("Fulmine sul boss: danni del Divoratore -%d%% questo turno"%(40 if firma("nix",3) and party_index("nix")>=0 else 30))
  if combat_round==3:
-  queue_fx("enemy_0","⚠ DIVORAMENTO!",Color(2,.7,.25),"devour","",true); log_lines.append("⚠ Il Divoratore spalanca le fauci: DIVORAMENTO al prossimo turno! Difendi non lo impedisce"); return
+  queue_fx("enemy_0","⚠ DIVORAMENTO!",Color(2,.7,.25),"devour","",true); log_lines.append("⚠ Il Rospo Gigante spalanca le fauci: al prossimo turno ingoia 1 eroe fino a fine fight (nessun danno, ma fuori dal combattimento). Difendi non lo impedisce"); return
  if combat_round==4 and not devour_used:
   devour_used=true
   var candidates=[]
   for i in party.size():
-   if party[i].hp>0 and not (is_dante_devil(party[i].id) and dante_devil_immune>0): candidates.append(i)
+   if party[i].hp>0 and not (is_dante_devil(party[i].id) and dante_devil_immune>0) and not (party[i].id=="malenia" and malenia_ultima_rounds>0): candidates.append(i)
   if candidates.is_empty():
    log_lines.append("DIVORAMENTO fallisce: nessun eroe inghiottibile"); return
   if has_relic("talisman") and randf()<.20:
    queue_fx("enemy_0","TALISMANO!",Color(.7,1.6,2),"defend","",true); log_lines.append("Talismano: DIVORAMENTO evitato (20%)"); return
-  swallowed_idx=candidates[randi()%candidates.size()]; swallowed_until_round=combat_round+2; assigned.erase(swallowed_idx); party[swallowed_idx]["defend"]=false
-  queue_fx("hero_%d"%swallowed_idx,"INGHIOTTITO!",Color(2,.6,.25),"devour","enemy_0",true); log_lines.append("DIVORAMENTO! %s viene inghiottito per 2 round (-12%% HP max/round, minimo 1 HP)"%HEROES[party[swallowed_idx].id].name); return
+  swallowed_idx=candidates[randi()%candidates.size()]; swallowed_until_round=999999; assigned.erase(swallowed_idx); party[swallowed_idx]["defend"]=false; party[swallowed_idx]["poison_rounds"]=0; party[swallowed_idx]["heavy_poison_rounds"]=0; party[swallowed_idx]["toxic_rounds"]=0
+  queue_fx("hero_%d"%swallowed_idx,"INGHIOTTITO!",Color(2,.6,.25),"devour","enemy_0",true); log_lines.append("DIVORAMENTO! %s viene inghiottito fino a fine fight: non perde HP, ma resta fuori dal combattimento (niente dado, cure o bersagli)"%HEROES[party[swallowed_idx].id].name); return
  var cycle=(combat_round-1)%3 if combat_round<3 else (combat_round-5)%3
  var atk_name=["Morso Devastante","Colpo di Zampa","Carica Brutale"][cycle]
  var dmg=int([34,30,40][cycle]*lightning_factor*enemy_damage_factor(e))
@@ -3168,6 +3193,36 @@ func palude_enemy_turn(e):
   target_idx=0; tank_absorb=true
  var target=party[target_idx]
  dmg=apply_enemy_hit(target_idx,dmg,e,tank_absorb); log_lines.append("%s: %s colpisce %s per %d"%[e.name,atk_name,HEROES[target.id].name,dmg])
+func palude2_spit(e):
+ # Verme Quadrupede (Salvatore 29 dicembre): combatte in solitaria. Sputo
+ # Velenoso pronto al turno 1, poi ricarica 5 round (turni 1, 6, 11...):
+ # 1 eroe a caso Veleno Pesante 7% x3 round, gli altri Veleno normale
+ # 3% x3 round. Niente danno diretto; Antidoto/Elisir e immunita' bloccano.
+ e["heavy_spit_cooldown"]=4
+ var living=[]
+ for i in party.size():
+  if party[i].hp>0 and i!=swallowed_idx: living.append(i)
+ if living.is_empty():
+  log_lines.append("Sputo Velenoso: nessun eroe bersagliabile"); return
+ var candidates=[]
+ for i in living:
+  if not (is_dante_devil(party[i].id) and dante_devil_immune>0): candidates.append(i)
+ var heavy_idx=candidates[randi()%candidates.size()] if not candidates.is_empty() else -1
+ queue_fx("enemy_%d"%enemies.find(e),"☠ SPUTO VELENOSO!",Color(1.5,.45,2),"heavy","",true)
+ log_lines.append("SPUTO VELENOSO! %s sputa veleno su tutto il party: 1 Veleno Pesante, gli altri Veleno normale (prossimo sputo tra 5 round)"%e.name)
+ for i in living:
+  if antidote_rounds>0:
+   log_lines.append("Sputo Velenoso: %s è immune (Antidoto attivo)"%HEROES[party[i].id].name); continue
+  if is_dante_devil(party[i].id) and dante_devil_immune>0:
+   log_lines.append("Sputo Velenoso: Dante è immune (Devil Trigger)"); continue
+  if i==heavy_idx:
+   party[i]["heavy_poison_rounds"]=maxi(int(party[i].get("heavy_poison_rounds",0)),3)
+   queue_fx("hero_%d"%i,"VELENO PESANTE 7%",Color(1.6,.35,2),"hit","enemy_%d"%enemies.find(e),true)
+   log_lines.append("Veleno Pesante: %s avvelenato (-7%% HP max a round per 3 round, minimo 1 HP)"%HEROES[party[i].id].name)
+  else:
+   party[i]["poison_rounds"]=maxi(int(party[i].get("poison_rounds",0)),3)
+   queue_fx("hero_%d"%i,"VELENO 3%",Color(1.3,.5,2),"hit","enemy_%d"%enemies.find(e),true)
+   log_lines.append("Veleno: %s avvelenato (-3%% HP max a round per 3 round, minimo 1 HP)"%HEROES[party[i].id].name)
 func nix_charge(amount):
  var es=expedition_state(); es["nix_catalyst"]=int(es.get("nix_catalyst",0))+amount
  while int(es.nix_catalyst)>=5:
@@ -3494,7 +3549,7 @@ const POIS=[
  {"id":"villaggio","dy":34,"name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
  {"id":"caverna","dy":34,"name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura. Consigliato Account Lv 1-3."},
  {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, mercante, stanza maledetta, elite e Cavaliere Campanaro in cima. Consigliato Account Lv 3-4, boss al Lv 4."},
- {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Il Divoratore della Palude, il Rospo Gigante · HP 380 · attacchi 34/30/40 · Corazza -35% danni fisici · si cura 3 volte (+10% HP max a 75/50/25% HP). 🔒 Richiede Account Lv 3: prima fai Caverna e quest del Villaggio."}]
+ {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Il Divoratore della Palude, il Rospo Gigante · combatte in solitaria · HP 380 · attacchi 34/30/40 · Corazza -35% danni fisici · si cura 3 volte (+10% HP max a 75/50/25% HP) · al turno 4 ingoia 1 eroe fino a fine fight: nessun danno, ma resta fuori dal combattimento. 🔒 Richiede Account Lv 3: prima fai Caverna e quest del Villaggio."}]
 func show_continent_map():
  if state.get("palude_cleared",false) and not state.get("teddy_found",false) and not state.get("teddy_returned",false): state.palude_cleared=false # save buggato v72: Palude segnata liberata senza averla combattuta (niente orsetto)
  screen="map"; begin_overlay("",0); play_music("lordran")
@@ -3556,7 +3611,7 @@ func show_continent_map():
 # Boss finale: Sacerdotessa (dadi unici solo da lei, come da canon).
 var selected_macro2_poi="palude_verde"; var macro2_node=""; var macro2_confirm=false
 const MACRO2_POIS=[
- {"id":"palude_verde","name":"Verme Quadrupede","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: Verme Quadrupede, il mostro della Palude 2 · HP 320 · ATK 25 · Veleno Pesante: ogni suo colpo avvelena (-7% HP max a round per 3 round) e i suoi accoliti. Consigliato Account Lv 6. Ricompensa 260 oro · 7 Schegge · reliquia. Ripetibile a ricompensa dimezzata."},
+ {"id":"palude_verde","name":"Verme Quadrupede","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: Verme Quadrupede, il mostro della Palude 2 · combatte in solitaria · HP 320 · Morso 25 · Sputo Velenoso ai turni 1, 6, 11...: 2 eroi Veleno normale (-3% HP max a round per 3 round), 1 eroe a caso Veleno Pesante (-7% HP max a round per 3 round). Consigliato Account Lv 6. Ricompensa 260 oro · 7 Schegge · reliquia. Ripetibile a ricompensa dimezzata."},
  {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Castello a 7 piani da salire, un combattimento per piano, sempre più difficile. In cima (piano 7) la guarnigione elite: Guardiano, Inquisitore e Corista potenziati · reliquia EPICA. Consigliato Account Lv 5-6. Liberando la cima sblocchi la Chiesa Grande. Il progresso dei piani è salvato."},
  {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 15 piani: sali piano dopo piano, élite ai piani 5 e 10, Sacerdotessa al piano 15 · HP 540 x3 barre vita (rinasce 2 volte a HP pieni) · ATK 28 · consigliato Account Lv 6-7, boss al Lv 7. Ricompensa finale 600 oro · 16 Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."},
  {"id":"ponte","name":"Ponte per la Macroarea 3","icon":"⚔","pos":Vector2(.615,.07),"desc":"⚠ BLOCCO: 2 élite sbarrano il ponte per la Macroarea 3 — Guardiano del Ponte HP 300 · ATK 27 e Inquisitore del Ponte HP 270 · ATK 25. Combattimento molto difficile: consigliato Account Lv 8. Ricompensa 500 oro · 12 Schegge · reliquia EPICA. Vincendo apri il passaggio alla Macroarea 3."}]
@@ -3739,10 +3794,10 @@ func start_macro2_combat():
  else:
   boss_index=-1; combat_is_miniboss=macro2_node=="palude_verde"
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
-  var picks=[2,5,0] if macro2_node=="palude_verde" else [7,6] if macro2_node=="ponte" else [7,6,5]
+  var picks=[2] if macro2_node=="palude_verde" else [7,6] if macro2_node=="ponte" else [7,6,5]
   for idx in picks:
    var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*.95); e.atk-=1
-   if macro2_node=="palude_verde" and idx==2: e.name="Verme Quadrupede"; e.hp=320; e.atk=25; e["palude2"]=true; e["pose"]="idle"; e.img="palude2_monster_idle.png"
+   if macro2_node=="palude_verde" and idx==2: e.name="Verme Quadrupede"; e.hp=320; e.atk=25; e["palude2"]=true; e["heavy_spit_cooldown"]=0; e["pose"]="idle"; e.img="palude2_monster_idle.png"
    if macro2_node=="citta": e.name="Elite "+e.name; e.hp=int(e.hp*1.20); e.atk+=2
    if macro2_node=="ponte": e.name=("Guardiano del Ponte" if idx==7 else "Inquisitore del Ponte"); e.hp=300 if idx==7 else 270; e.atk=27 if idx==7 else 25
    e.maxhp=e.hp; e.status={}; enemies.append(e)
@@ -3901,7 +3956,7 @@ func start_palude_combat():
  palude_confirm=false; combat_round=1; victory_active=false; victory_loot=[]; combat_context="palude"; boss_index=-1; combat_is_miniboss=true; reset_devil()
  palude_music="palude_boss"; play_music(palude_music)
  enemies=[{"name":"Il Divoratore della Palude","hp":380,"maxhp":380,"atk":34,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"attack","flip":true}]
- log_lines=["Il Divoratore della Palude, il Rospo Gigante · HP 380 · Corazza Naturale -35% danni fisici · Account Lv 3","Turno 1: Morso Devastante 34"]
+ log_lines=["Il Divoratore della Palude, il Rospo Gigante · combatte in solitaria · HP 380 · Corazza Naturale -35% danni fisici · Account Lv 3","Al turno 4 ingoia 1 eroe fino a fine fight: nessun danno, ma resta fuori dal combattimento","Turno 1: Morso Devastante 34"]
  start_combat_relics(); roll_dice(); show_combat()
 func confirm_return_veyrath():
  portal_confirm=false; var got=extract_loot(); save_game(); show_town()
