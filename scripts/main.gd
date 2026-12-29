@@ -2736,10 +2736,12 @@ func hero_pose(idx):
  # Selection phase always shows idle; action poses appear only while resolving.
  return "idle"
 func hero_combat_flip(id,idx,pose="idle"):
- # Enemies are on the left: heroes must face left. Source poses mostly attack/shield
- # toward the right, so they are mirrored; exceptions already face left.
+ # Enemies are on the left: heroes must face left. New hero sprites (29 Dec)
+ # already attack toward the left, so they are not mirrored; Dante Devil
+ # Trigger poses are the old right-facing set and stay mirrored.
  if is_pharos_bear(id): return false
- if id=="tyrande" and pose=="attack": return false
+ if is_dante_devil(id): return true
+ if id in ["altair","cassia","dante","deathwing","julian","malenia","nix","pharos","tribilion","tyrande","vesper","wraith"]: return false
  return true
 func maybe_trigger_devil(h):
  if h.id!="dante" or dante_devil_used: return
