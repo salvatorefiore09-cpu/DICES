@@ -13,9 +13,9 @@ const ENEMIES=[
  {"name":"Inquisitore","hp":132,"atk":19,"img":"enemy_lordran_inquisitor_front.webp"},
  {"name":"Guardiano della Cattedrale","hp":160,"atk":21,"img":"enemy_lordran_guardian_cathedral_front.webp"}]
 const BOSSES=[
- {"name":"Cavaliere Campanaro","hp":430,"atk":26,"img":"campanaro_idle.png","music":"boss1"},
- {"name":"Sacerdotessa","hp":540,"atk":28,"img":"sacerdotessa_idle.png","music":"boss2"},
- {"name":"Aurelian, il Papa","hp":680,"atk":30,"img":"aurelian_idle.png","music":"boss3"}]
+ {"name":"Cavaliere Campanaro","hp":300,"atk":26,"img":"campanaro_idle.png","music":"boss1"},
+ {"name":"Sacerdotessa","hp":280,"atk":28,"img":"sacerdotessa_idle.png","music":"boss2"},
+ {"name":"Aurelian, il Papa","hp":260,"atk":30,"img":"aurelian_idle.png","music":"boss3"}]
 var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var desired_music="veyrath"; var audio_unlocked=false; var has_save=false; var bg_cache={}; var bg_pending=[]
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
@@ -1265,6 +1265,7 @@ func apply_enemy_hit(hi,dmg,attacker,tank_absorb=false):
 func boss_revives(e):
  # Barre vita (Salvatore 29 dicembre): Campanaro rinasce 1 volta (2 barre),
  # Sacerdotessa 2 volte (3 barre), Aurelian 3 volte (4 barre).
+ # Barre corte (29 dicembre, scelta Salvatore): 2x300 / 3x280 / 4x260 HP, ATK invariato.
  if e.get("campanaro",false): return 1
  if e.get("sacerdotessa",false): return 2
  if e.get("aurelian",false): return 3
@@ -3738,7 +3739,7 @@ var selected_macro2_poi="palude_verde"; var macro2_node=""; var macro2_confirm=f
 const MACRO2_POIS=[
  {"id":"palude_verde","name":"Verme Quadrupede","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: Verme Quadrupede, il mostro della Palude 2 · combatte in solitaria · HP 320 · Morso 25 · Sputo Velenoso ai turni 1, 6, 11...: 2 eroi Veleno normale (-3% HP max a round per 3 round), 1 eroe a caso Veleno Pesante (-7% HP max a round per 3 round). Consigliato Account Lv 6. Ricompensa 260 oro · 7 Schegge · reliquia. Ripetibile a ricompensa dimezzata."},
  {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Castello a 7 piani da salire, un combattimento per piano, sempre più difficile. In cima (piano 7) la guarnigione elite: Guardiano, Inquisitore e Corista potenziati · reliquia EPICA. Consigliato Account Lv 5-6. Liberando la cima sblocchi la Chiesa Grande. Il progresso dei piani è salvato."},
- {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 15 piani: sali piano dopo piano, élite ai piani 5 e 10, Sacerdotessa al piano 15 · HP 540 x3 barre vita (rinasce 2 volte a HP pieni) · ATK 28 · consigliato Account Lv 6-7, boss al Lv 7. Ricompensa finale 600 oro · 16 Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."},
+ {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 15 piani: sali piano dopo piano, élite ai piani 5 e 10, Sacerdotessa al piano 15 · HP 280 x3 barre vita (rinasce 2 volte a HP pieni) · ATK 28 · consigliato Account Lv 6-7, boss al Lv 7. Ricompensa finale 600 oro · 16 Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."},
  {"id":"ponte","name":"Ponte per la Macroarea 3","icon":"⚔","pos":Vector2(.615,.07),"desc":"⚠ BLOCCO: 2 élite sbarrano il ponte per la Macroarea 3 — Guardiano del Ponte HP 300 · ATK 27 e Inquisitore del Ponte HP 270 · ATK 25. Combattimento molto difficile: consigliato Account Lv 8. Ricompensa 500 oro · 12 Schegge · reliquia EPICA. Vincendo apri il passaggio alla Macroarea 3."}]
 const MACRO2_REWARDS={"palude_verde":[260,7],"citta":[320,9],"cattedrale":[600,16],"ponte":[500,12]}
 func macro2_poi_done(id):
@@ -3888,7 +3889,7 @@ func show_church():
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-188); panel.size=Vector2(vs.x,188); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.82))); overlay.add_child(panel)
  var r=church_reward(church_selected)
  var desc="Piano %d — %s\n"%[church_selected,CHURCH_FLOOR_NAMES[church_selected-1]]
- if church_selected==15: desc+="Boss finale Macroarea 2 (consigliato Account Lv 7): Sacerdotessa · HP 540 x3 barre vita (rinasce 2 volte) · ATK 28 · Marea Nera (Veleno Pesante: ogni colpo -7% HP max a round per 3 round), Confessione, Prosciugamento, +20% danni magici sotto il 40% HP. Ricompensa %d oro · %d Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."%r
+ if church_selected==15: desc+="Boss finale Macroarea 2 (consigliato Account Lv 7): Sacerdotessa · HP 280 x3 barre vita (rinasce 2 volte) · ATK 28 · Marea Nera (Veleno Pesante: ogni colpo -7% HP max a round per 3 round), Confessione, Prosciugamento, +20% danni magici sotto il 40% HP. Ricompensa %d oro · %d Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."%r
  elif church_selected in [5,10]: desc+="Piano élite: ricompensa %d oro · %d Schegge · reliquia EPICA · 0 Stelle Nere."%r
  else: desc+="Combattimento crescente: ricompensa %d oro · %d Schegge non assicurati."%r
  if church_selected<=cleared: desc+=" Già liberato: ripetizione a ricompensa/XP dimezzate."
@@ -3900,7 +3901,7 @@ func start_church_combat(f):
  church_floor=f; church_selected=f; macro2_node="cattedrale"; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
  if f==15:
   boss_index=1; combat_is_miniboss=true; var b=BOSSES[1].duplicate(); b.maxhp=b.hp; b.status={}; b["sacerdotessa"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss2")
-  log_lines=["Piano 15 — Sacerdotessa · HP 540 x3 barre vita (rinasce 2 volte) · ATK 28 · Marea Nera (Veleno Pesante: ogni colpo -7% HP max a round per 3 round), Confessione, Prosciugamento, +20% danni magici sotto il 40% HP · dadi unici solo da lei"]
+  log_lines=["Piano 15 — Sacerdotessa · HP 280 x3 barre vita (rinasce 2 volte) · ATK 28 · Marea Nera (Veleno Pesante: ogni colpo -7% HP max a round per 3 round), Confessione, Prosciugamento, +20% danni magici sotto il 40% HP · dadi unici solo da lei"]
  else:
   boss_index=-1; combat_is_miniboss=false; state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   var patterns=[[0,1],[1,3],[0,4],[3,5],[6,5],[4,5,0],[3,4,5],[2,5],[4,6],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4]]
@@ -3915,7 +3916,7 @@ func start_macro2_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
  if macro2_node=="cattedrale":
   boss_index=1; combat_is_miniboss=true; var b=BOSSES[1].duplicate(); b.maxhp=b.hp; b.status={}; b["sacerdotessa"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss2")
-  log_lines=["Sacerdotessa · HP 540 x3 barre vita (rinasce 2 volte) · ATK 28 · ricompensa 600 oro · 16 Schegge · dadi unici solo da lei"]
+  log_lines=["Sacerdotessa · HP 280 x3 barre vita (rinasce 2 volte) · ATK 28 · ricompensa 600 oro · 16 Schegge · dadi unici solo da lei"]
  else:
   boss_index=-1; combat_is_miniboss=macro2_node=="palude_verde"
   if macro2_node=="palude_verde": play_music("palude2_boss") # OST Verme Quadrupede (beneath_the_peat, Salvatore 29 dicembre)
@@ -3940,7 +3941,7 @@ func aurelian_reward(f): return [1000,25] if f==20 else [120+f*20,3+f/3]
 func aurelian_cleared_upto():
  return maxi(int(state.get("macro3_floor_cleared",0)),20 if state.get("macro3_cleared",false) else 0)
 func aurelian_enemy_text(f):
- if f==20: return "Aurelian, il Papa · HP 680 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 30"
+ if f==20: return "Aurelian, il Papa · HP 260 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 30"
  var patterns=[[0,1],[1,4],[3,5],[4,6],[7,6],[5,6,0],[3,4,5],[2,5,6],[4,6,7],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4],[7,6,5],[6,5,4],[7,4,6],[7,6,3],[7,6,5]]
  var parts=[]; var hp=0; var atk=0
  for idx in patterns[f-1]:
@@ -3967,7 +3968,7 @@ func show_macro3_map():
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
  overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(152,54),func(): item_panel_open=true; show_macro3_map(),23)
  overlay_button("← Macroarea 2",Vector2(16,100),Vector2(220,54),show_macro2_map,21)
- var desc="Unico POI della Macroarea 3. Dungeon verticale di 20 piani: élite ai piani 5, 10 e 15, Aurelian, il Papa al piano 20 · HP 680 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 30 · consigliato Account Lv 8-9, boss al Lv 9. Ricompensa finale 1000 oro · 25 Schegge · reliquia LEGGENDARIA · dadi unici solo da lui. Piani liberati: %d/20."%aurelian_cleared_upto()
+ var desc="Unico POI della Macroarea 3. Dungeon verticale di 20 piani: élite ai piani 5, 10 e 15, Aurelian, il Papa al piano 20 · HP 260 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 30 · consigliato Account Lv 8-9, boss al Lv 9. Ricompensa finale 1000 oro · 25 Schegge · reliquia LEGGENDARIA · dadi unici solo da lui. Piani liberati: %d/20."%aurelian_cleared_upto()
  if state.get("macro3_cleared",false): desc="✓ Completato. "+desc
  overlay_label("Giga Castello di Aurelian\n"+(map_item_message if map_item_message!="" else desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),20)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
@@ -4015,7 +4016,7 @@ func start_aurelian_combat(f):
  aurelian_floor=f; aurelian_selected=f; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro3"; reset_devil(); enemies=[]
  if f==20:
   boss_index=2; combat_is_miniboss=false; var b=BOSSES[2].duplicate(); b.maxhp=b.hp; b.status={}; b["aurelian"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss3")
-  log_lines=["Piano 20 — Aurelian, il Papa · HP 680 x4 barre vita (rinasce 3 volte) · ATK 30 · ricompensa 1000 oro · 25 Schegge · dadi unici solo da lui"]
+  log_lines=["Piano 20 — Aurelian, il Papa · HP 260 x4 barre vita (rinasce 3 volte) · ATK 30 · ricompensa 1000 oro · 25 Schegge · dadi unici solo da lui"]
  else:
   boss_index=-1; combat_is_miniboss=false; state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   var patterns=[[0,1],[1,4],[3,5],[4,6],[7,6],[5,6,0],[3,4,5],[2,5,6],[4,6,7],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4],[7,6,5],[6,5,4],[7,4,6],[7,6,3],[7,6,5]]
@@ -4146,7 +4147,7 @@ const CASTLE_NODES={
  "elite":{"name":"Elite","type":"elite","icon":"☠","pos":Vector2(.24,.34),"next":["combat3"],"desc":"Guardiano + Inquisitore potenziati · 220 oro · 6 Schegge · reliquia"},
  "cursed1":{"name":"Stanza Maledetta","type":"cursed","icon":"","pos":Vector2(.79,.29),"next":["combat3"],"desc":"Potere in cambio di sangue."},
  "combat3":{"name":"Anticamera","type":"combat","icon":"⚔","pos":Vector2(.50,.20),"next":["boss"],"desc":"3 nemici · ricompensa 170 oro · 4 Schegge"},
- "boss":{"name":"Cavaliere Campanaro","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss Macroarea 1 · HP 430 x2 barre vita (rinasce 1 volta a HP pieni) · ATK 26 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge · reliquia"}}
+ "boss":{"name":"Cavaliere Campanaro","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss Macroarea 1 · HP 300 x2 barre vita (rinasce 1 volta a HP pieni) · ATK 26 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge · reliquia"}}
 const CASTLE_REWARDS={"combat1":[90,2],"combat2":[130,3],"elite":[220,6],"combat3":[170,4],"boss":[400,10]}
 func castle_state():
  var es=expedition_state()
@@ -4238,7 +4239,7 @@ func start_castle_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="castle"; reset_devil(); enemies=[]
  if castle_node=="boss":
   boss_index=0; combat_is_miniboss=true; var b=BOSSES[0].duplicate(); b.maxhp=b.hp; b.status={}; b["campanaro"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss1")
-  log_lines=["Cavaliere Campanaro · HP 430 x2 barre vita (rinasce 1 volta) · ATK 26 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge"]
+  log_lines=["Cavaliere Campanaro · HP 300 x2 barre vita (rinasce 1 volta) · ATK 26 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge"]
  else:
   boss_index=-1; combat_is_miniboss=castle_node=="elite"
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
@@ -4328,7 +4329,7 @@ func start_world_combat(count,is_boss,is_miniboss=false):
  if combat_context=="dungeon": combat_context="world"
  enemies=[]; boss_index=0 if is_boss else -1; state.floor=5
  if is_boss:
-  var b=BOSSES[0].duplicate(); b.maxhp=b.hp; b.status={}; enemies=[b]; play_music("boss1")
+  var b=BOSSES[0].duplicate(); b.hp=430; b.maxhp=430; b.status={}; enemies=[b]; play_music("boss1") # Guardiano di Cenere: HP invariati, barre corte solo per Campanaro/Sacerdotessa/Aurelian
  else:
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   for i in count:
