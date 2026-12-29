@@ -2736,11 +2736,11 @@ func hero_pose(idx):
  # Selection phase always shows idle; action poses appear only while resolving.
  return "idle"
 func hero_combat_flip(id,idx,pose="idle"):
- # Enemies are on the left: heroes must face left. New hero sprites (29 Dec)
- # already attack toward the left, so they are not mirrored; Dante Devil
- # Trigger poses are the old right-facing set and stay mirrored.
+ # Enemies are on the left: heroes must face left. New hero sprites (29 Dec),
+ # Dante Devil Trigger included, already attack toward the left, so they
+ # are not mirrored.
  if is_pharos_bear(id): return false
- if is_dante_devil(id): return true
+ if is_dante_devil(id): return false
  if id in ["altair","cassia","dante","deathwing","julian","malenia","nix","pharos","tribilion","tyrande","vesper","wraith"]: return false
  return true
 func maybe_trigger_devil(h):
@@ -2974,13 +2974,14 @@ func gold_panel(c):
  var st=panel_style(c); st.border_color=Color(.82,.62,.25,.98); st.set_border_width_all(2); st.set_corner_radius_all(16); st.shadow_color=Color(0,0,0,.75); st.shadow_size=12; return st
 func add_arsene_unit(parent,hero_pos,hero_size):
  # Arsené, il servo di Julian: sta davanti a lui, verso i nemici (sinistra).
+ # Sprite nuovo (29 dic): attacca già verso sinistra, niente specchio.
  var usize=Vector2(hero_size.x*1.02,hero_size.y*.96)
  var pos=hero_pos+Vector2(-hero_size.x*.62,hero_size.y*.04)
  var shadow=Polygon2D.new(); var pts=PackedVector2Array()
  for i in 24:
   var a=TAU*i/24.0; pts.append(Vector2(pos.x+usize.x*.5+cos(a)*usize.x*.36,pos.y+usize.y-12+sin(a)*12))
  shadow.polygon=pts; shadow.color=Color(0,0,0,.55); parent.add_child(shadow)
- var t=TextureRect.new(); t.position=pos; t.size=usize; t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.flip_h=true
+ var t=TextureRect.new(); t.position=pos; t.size=usize; t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.flip_h=false
  if ResourceLoader.exists("res://assets/heroes/arsene_idle.png"): t.texture=load("res://assets/heroes/arsene_idle.png")
  parent.add_child(t)
  t.set_meta("base_pos",pos); t.set_meta("base_modulate",Color.WHITE); fx_units["arsene"]=t
