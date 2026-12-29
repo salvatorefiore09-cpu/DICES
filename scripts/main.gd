@@ -20,7 +20,7 @@ var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
-var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0; var vehra_portal_step=0; var restore_dialogue_step=0; var restore_dialogue_id="lordran"; var guild_message="" # ripresa da dove la playlist hub era stata interrotta
+var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0; var vehra_portal_step=0; var garron_first_step=0; var restore_dialogue_step=0; var restore_dialogue_id="lordran"; var guild_message="" # ripresa da dove la playlist hub era stata interrotta
 const RELICS={
  "vampiric_crown":{"name":"Corona Vampirica","icon":"👑","desc":"Quando un nemico muore, il party cura 5% HP max."},
  "broken_hourglass":{"name":"Clessidra Rotta","icon":"⏳","desc":"Ogni 3° round: +20% danni degli eroi."},
@@ -432,7 +432,7 @@ const MERCHANT_ITEMS=[
  {"id":"protective_seal","name":"Sigillo Protettivo","category":"tattici","price":130,"desc":"L'eroe con meno HP subisce -40% danni per 3 round.","pitch":"Un sigillo, tre round di dignita'. Poi tornano i lividi."}]
 var merchant_category="pozioni"; var merchant_qty=1; var merchant_message=""; var item_panel_open=false; var item_panel_context="combat"; var map_item_message=""
 var shield_rounds={}; var antidote_rounds=0; var item_used_round=-1; var extra_rerolls=0
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"garron_first_dialogue_seen":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -494,6 +494,7 @@ func _on_resize():
  elif screen=="castle2": show_castle2()
  elif screen=="castle_event": show_castle_event()
  elif screen=="vehra_portal_dialogue": show_vehra_portal_dialogue(vehra_portal_step)
+ elif screen=="garron_first_dialogue": show_garron_welcome(garron_first_step)
  elif screen=="portal": show_portal()
  elif screen=="portal_continents": show_portal_continents()
  elif screen=="lordran_start": show_lordran_start_choice()
@@ -1435,7 +1436,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"garron_first_dialogue_seen":false,"hammer_found":false,"garron_in_veyrath":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1772,8 +1773,40 @@ func npc_choice_dialog(title_text,body,has_item,yes_fn,sprite="res://assets/npc/
  var yes=overlay_button("Sì" if has_item else "Sì\n(oggetto non disponibile)",Vector2(tx,dp.y+dh-104),Vector2(bw,72),yes_fn,22 if not has_item else 27)
  yes.disabled=not has_item
  overlay_button("No",Vector2(tx+bw+16,dp.y+dh-104),Vector2(bw,72),show_village,27)
-func show_garron_welcome():
- garron_dialog("Garron Ironhand","Benvenuti nel villaggio, viaggiatori. Sono Garron Ironhand, il fabbro.\n\nLordran è governata da un Papa cattivo: manda i suoi accoliti a razziare e distruggere i villaggi, come hanno fatto qui.\n\nHo perso il mio martello: si trova alla fine della Caverna. Senza, non posso aiutarvi. Ritrovatelo e portatemelo.","Ho capito",func(): state.garron_met=true; save_game(); show_village(),"res://assets/npc/garron_ironhand_front.png","hammer")
+# Dialogo canonico di Salvatore (29 dicembre 2026): primo incontro con
+# Garron Ironhand davanti alla forgia devastata del Villaggio di Lordran.
+# Testo ESATTO, narrazione e didascalie incluse; le pagine raggruppano
+# didascalia + battuta seguente senza cambiare una parola. Le due domande
+# del giocatore sono i pulsanti che portano alle risposte di Garron.
+const GARRON_FIRST_DIALOGUE=[
+ {"text":"[NARRAZIONE]\nVillaggio di Lordran. Davanti a una fucina spenta e devastata: mattoni rotti, incudine capovolta, carbone sparso. Garron Ironhand è in piedi davanti al disastro. Pipa spenta in bocca. Grembiule nero pulito, in contrasto con la cenere. Guarda la forgia senza espressione. Non si volta subito quando il giocatore si avvicina.]","button":"Continua"},
+ {"text":"GARRON:\n\"Non ho niente da vendere. La bottega è chiusa. Come vedi.\"\n\n[Pausa. Si volta lentamente. Ha gli occhi di chi non dorme da giorni.]\n\n\"Mi chiamo Garron Ironhand. Sono il fabbro di questo villaggio. O lo ero. Fino a tre giorni fa.\"","button":"Continua"},
+ {"text":"[Indica la forgia con un cenno del capo. Non con la mano. La mano resta sulla cintura.]\n\n\"Questa era la mia forgia. L'ho costruita io, quarant'anni fa. Mattone per mattone. Condotto del soffio, rivestimento, incudine, tutto. Ci ho forgiato le armi di tre generazioni di questo villaggio. Cavalieri, contadini, guardie. Tutti.\"","button":"Continua"},
+ {"text":"[Pausa. Toglie la pipa. La guarda. La rimette in bocca senza accenderla.]\n\n\"Tre giorni fa sono arrivati i cavalieri del Castello. Quelli con l'armatura buona. Hanno detto che dovevano 'ispezionare'. Non so cosa cercassero. Non so se cercassero qualcosa. So che sono entrati, hanno preso il mio martello dall'incudine, e poi hanno distrutto la forgia. A calci. Metodicamente. Come se fosse un lavoro.\"","button":"Continua"},
+ {"text":"[Pausa più lunga. Il vento muove la cenere.]\n\n\"Poi sono andati nella Caverna. Con il mio martello. E ci sono ancora. Non so cosa ci facciano. Non so perché. So che il mio martello è là dentro, e che loro sono là dentro, e che io sono qui, senza niente.\"","button":"Continua"},
+ {"text":"[Guarda il giocatore. Voce piatta, senza autocommiserazione.]\n\n\"Non ti sto chiedendo niente. Ti sto spiegando perché non posso aiutarti. Se sei qui per un'arma, vai al Castello. Hanno armi. Hanno anche il mio martello. Ma non te lo daranno. Non danno niente a nessuno. Prendono. È quello che fanno.\"","button":"Perché non vai tu nella Caverna?"},
+ {"text":"GARRON:\n\"Perché sono un fabbro, non un guerriero. Non ho l'armatura. Non ho la spada. Non ho nemmeno il martello, che è l'unico attrezzo che so usare per difendermi. E perché nella Caverna non ci sono solo i cavalieri. Ci sono le creature. E le creature non ragionano. I cavalieri almeno hanno un motivo, per quanto idiota. Le creature uccidono perché esistono. Io non sono fatto per quel posto.\"","button":"Cosa farai adesso?"},
+ {"text":"GARRON:\n\"Me ne vado. Non posso restare. Senza forgia non sono un fabbro. Sono un uomo con un grembiule. E un uomo con un grembiule, in un villaggio di contadini, è un peso.\"\n\n[Pausa.]\n\n\"Ho sentito che a Veyrath la Gilda cerca un fabbro. Un fabbro vero. Non un ciarlatano. Io ho quarant'anni di lavoro alle spalle. Posso fare il loro fabbro. Posso potenziare le loro fiale, i loro dadi, quello che serve. Ma non è una scelta. È l'unica cosa che mi resta. Vado perché non ho alternative. Non perché Veyrath mi piaccia. Non so nemmeno come sia.\"","button":"Continua"},
+ {"text":"[Si sistema il grembiule. Gesto meccanico, da chi lo fa da una vita.]\n\n\"Se trovi il mio martello nella Caverna, portamelo. Non è una richiesta. È un favore. Ti darò quello che posso. Ho una fiala di Estus. Funziona. È l'unica cosa di valore che mi è rimasta. Se mi riporti il martello, è tua.\"","button":"Continua"},
+ {"text":"[Pausa. Si volta di nuovo verso la forgia.]\n\n\"Se non lo trovi, pazienza. Me ne vado lo stesso. Ma con il martello è meglio. Per tutti.\"\n\n[Non aggiunge altro. Resta a guardare la forgia.]","button":"Concludi dialogo"}]
+func show_garron_welcome(step=0):
+ garron_first_step=clampi(step,0,GARRON_FIRST_DIALOGUE.size()-1); screen="garron_first_dialogue"; begin_overlay("res://assets/backgrounds/village_blacksmith_interior.jpg",.30); play_music("lordran")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ # Garron grande davanti alla forgia del Villaggio, pannello dialogo in basso.
+ var bh=vs.y*(.58 if land else .50); var bw2=bh*.66
+ npc_sprite("res://assets/npc/garron_ironhand_front.png",Vector2((vs.x-bw2)/2,4),Vector2(bw2,bh))
+ var pw=minf(920,vs.x-32); var ph=minf(520 if land else 600,vs.y*(.64 if land else .50)); var px=(vs.x-pw)/2; var py=vs.y-ph-18
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.96))); overlay.add_child(panel)
+ overlay_label("Garron Ironhand",Vector2(px+28,py+14),Vector2(pw-140,52),32,HORIZONTAL_ALIGNMENT_LEFT)
+ ui_icon("hammer",Vector2(px+pw-96,py+10),Vector2(72,72),Color.WHITE if state.get("hammer_found",false) else Color(1,1,1,.4))
+ var line=GARRON_FIRST_DIALOGUE[garron_first_step]
+ var body=overlay_label(line.text,Vector2(px+28,py+72),Vector2(pw-56,ph-168),23 if land else 24,HORIZONTAL_ALIGNMENT_LEFT); body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var last=garron_first_step>=GARRON_FIRST_DIALOGUE.size()-1
+ var next_fn=func():
+  if last:
+   state.garron_met=true; state["garron_first_dialogue_seen"]=true; save_game(); show_village()
+  else: show_garron_welcome(garron_first_step+1)
+ overlay_button(line.button,Vector2(px+28,py+ph-88),Vector2(pw-56,68),next_fn,27)
 func show_garron_talk():
  npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): garron_dialog("Garron Ironhand","Il mio martello! Grazie, viaggiatori.\n\nMa ormai qui nessuno vuole più usufruire dei miei servigi. Mi sposterò a Veyrath: mi troverete al Fabbro.\n\nE prendete questa: è la mia Estus, ve la regalo. Un eroe la beve al posto del suo dado e cura il 75% degli HP di UN compagno, anche rianimandolo. Si ricarica solo a Veyrath.\n\nRicompensa: Estus ottenuta (3 cariche) · il Fabbro di Veyrath sarà disponibile.\n\n+25 XP account (quest completata).","Consegna il martello",func(): state.garron_in_veyrath=true; grant_estus_gift(); gain_account_xp(25,"quest: martello di Garron"); save_game(); show_village(),"res://assets/npc/garron_ironhand_front.png","hammer"),"res://assets/npc/garron_ironhand_front.png","hammer")
 func show_family_welcome():
@@ -1787,7 +1820,7 @@ func show_family_talk():
   npc_choice_dialog("La bambina","Allora? Hai trovato il mio orsacchiotto?",state.get("teddy_found",false),func(): garron_dialog("La bambina","Il mio orsetto... grazie. Grazie davvero.\n\nUno dei cavalieri me lo aveva preso dopo avermi fatto del male, in un modo che non riesco a dire. Da allora non riesco a dimenticare la sua faccia.\n\nOra, almeno, potrò stringere di nuovo il mio orso.\n\n+15 XP account (miniquest completata).","Dalle l'orsetto",func(): state.teddy_returned=true; gain_account_xp(15,"miniquest: orsetto di pezza"); save_game(); show_village(),"res://assets/npc/poor_girl.png","teddy_bear"),"res://assets/npc/poor_girl.png","teddy_bear")
 func show_blacksmith():
  if not state.get("garron_in_veyrath",false):
-  var r=building_screen("Fabbro","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran e ha perso il suo martello nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
+  var r=building_screen("Fabbro","Il fabbro non è disponibile: non c'è nessun fabbro a Veyrath.\n\nGarron Ironhand si trova nel villaggio di Lordran: i cavalieri del Castello gli hanno preso il martello e lo hanno portato nella Caverna. Aiutalo e si sposterà qui.","res://assets/backgrounds/blacksmith_interior.jpg")
   ui_icon("hammer",Vector2(r.position.x+r.size.x-96,r.position.y+14),Vector2(80,80),Color(1,1,1,.45))
   var b=building_button("Fabbro non disponibile",r,0,func(): pass); b.disabled=true; building_back(r); return
  ensure_estus(); ensure_dice(); var r=building_screen("Fabbro","Garron Ironhand è arrivato a Veyrath.\nEstus (regalo di Garron): cura 75%% di 1 eroe, anche rianimando; chi la usa non usa un dado quel round. Ricarica solo a Veyrath. Cariche %d/%d · Schegge di Estus %d · Upgrade %d · Continenti completati %d.\nDadi: %s.\nCollezione dadi unici: %d/%d (solo da boss)." % [state.estus,state.estus_max,int(state.estus_shards),int(state.estus_upgrades),continents_completed_count(),equipped_dice_text(),state.dice_collection.size(),UNIQUE_DICE.size()],"res://assets/backgrounds/blacksmith_interior.jpg")
@@ -3924,7 +3957,7 @@ func show_village():
  var qx=vs.x-84
  if state.get("hammer_found",false) and not state.get("garron_in_veyrath",false): ui_icon("hammer",Vector2(qx,92),Vector2(68,68)); qx-=76
  if state.get("teddy_found",false) and not state.get("teddy_returned",false): ui_icon("teddy_bear",Vector2(qx,92),Vector2(68,68))
- if not state.get("garron_met",false): show_garron_welcome()
+ if not bool(state.get("garron_first_dialogue_seen",false)) and not state.get("garron_in_veyrath",false): show_garron_welcome(0)
 func show_village_interior():
  screen="village_interior"
  var bld=VILLAGE_BUILDINGS[0]
@@ -3938,7 +3971,7 @@ func show_village_interior():
  overlay_label(bld.name,Vector2(px+24,py+10),Vector2(pw-48,54),36)
  var desc=bld.desc
  if bld.id=="casa": desc="La famiglia povera vive qui. La madre ha perso il marito, ucciso dai cavalieri del Papa; il bambino è muto."
- if bld.id=="fabbro": desc="Garron Ironhand è qui. Senza il suo martello, perso alla fine della Caverna, non può aiutarvi." if not state.get("garron_in_veyrath",false) else "Garron si è spostato a Veyrath: lo trovi al Fabbro."
+ if bld.id=="fabbro": desc="Garron Ironhand è qui, davanti alla forgia devastata. I cavalieri del Castello gli hanno preso il martello e lo hanno portato nella Caverna: senza, non può aiutarvi." if not state.get("garron_in_veyrath",false) else "Garron si è spostato a Veyrath: lo trovi al Fabbro."
  overlay_label(desc,Vector2(px+34,py+66),Vector2(pw-68,64),22)
  if bld.id=="fabbro" and state.get("hammer_found",false) and not state.get("garron_in_veyrath",false): ui_icon("hammer",Vector2(px+pw-92,py+12),Vector2(76,76))
  if bld.id=="casa" and state.get("teddy_found",false) and not state.get("teddy_returned",false): ui_icon("teddy_bear",Vector2(px+pw-92,py+12),Vector2(76,76))
