@@ -3138,6 +3138,7 @@ func resolve_round():
   dante_devil=false; dante_devil_immune=0
   if boss_index>=0: play_music(BOSSES[boss_index].music)
   elif combat_context=="palude": play_music(palude_music)
+  elif combat_context=="macro2" and macro2_node=="palude_verde": play_music("palude2_boss")
  if dante_devil_immune>0 and combat_round>dante_devil_immune_round: dante_devil_immune-=1
  maybe_boss_heal()
  if alive_enemies().is_empty(): combat_won(); return
@@ -3793,7 +3794,8 @@ func start_macro2_combat():
   log_lines=["Sacerdotessa · HP 540 x3 barre vita (rinasce 2 volte) · ATK 28 · ricompensa 600 oro · 16 Schegge · dadi unici solo da lei"]
  else:
   boss_index=-1; combat_is_miniboss=macro2_node=="palude_verde"
-  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
+  if macro2_node=="palude_verde": play_music("palude2_boss") # OST Verme Quadrupede (beneath_the_peat, Salvatore 29 dicembre)
+  else: state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   var picks=[2] if macro2_node=="palude_verde" else [7,6] if macro2_node=="ponte" else [7,6,5]
   for idx in picks:
    var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*.95); e.atk-=1
