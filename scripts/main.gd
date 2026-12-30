@@ -1,4 +1,13 @@
 extends Control
+# Sprite eroi/nemici a palette scura su fondi quasi neri: resa schiarita
+# ovunque vengono mostrati (Draft, Alloggi, combattimento). 1.35 e non
+# oltre: a 1.45 ali di Tribilion e colori chiari di Tyrande bruciano.
+const SPRITE_BRIGHT=Color(1.35,1.35,1.35)
+func sprite_backdrop(pos,size):
+ # Alone chiaro tenue dietro lo sprite: contrasto senza redesign.
+ var halo=Panel.new(); halo.position=pos; halo.size=size; halo.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var hs=panel_style(Color(.62,.54,.36,.16)); hs.set_corner_radius_all(18); hs.border_color=Color(.85,.68,.34,.28); hs.set_border_width_all(1); hs.shadow_size=0
+ halo.add_theme_stylebox_override("panel",hs); overlay.add_child(halo); return halo
 const HEROES={
  "julian":{"name":"Julian","role":"DPS","hp":95,"atk":22},"altair":{"name":"Altair","role":"DPS","hp":90,"atk":24},"dante":{"name":"Dante","role":"DPS","hp":110,"atk":23},"nix":{"name":"Nix Calder","role":"DPS","hp":88,"atk":21},"malenia":{"name":"Malenia","role":"DPS","hp":105,"atk":24},
  "deathwing":{"name":"DeathWing","role":"Tank","hp":165,"atk":20},"cassia":{"name":"Cassia Vey","role":"Tank","hp":140,"atk":18},"wraith":{"name":"Wraith","role":"Tank","hp":130,"atk":19},
@@ -2199,8 +2208,9 @@ func show_lodgings_classes(vs,land):
   lodgings_label(" · ".join(names),pos+Vector2(pad,158),Vector2(inner_w,58),18,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
   # Ritagli degli eroi della classe lungo il fondo della scheda.
   var strip_h=minf(240.0,maxf(104.0,ch-250.0)); var strip_y=pos.y+ch-strip_h-14.0; var sw=inner_w/float(ids.size())
+  sprite_backdrop(Vector2(pos.x+pad-6,strip_y-4),Vector2(inner_w+12,strip_h+8))
   for j in ids.size():
-   var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%ids[j]); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
+   var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%ids[j]); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE; sprite.modulate=SPRITE_BRIGHT
    sprite.position=Vector2(pos.x+pad+j*sw,strip_y); sprite.size=Vector2(sw,strip_h); overlay.add_child(sprite)
   var hit=Button.new(); hit.position=pos; hit.size=Vector2(cw,ch); hit.focus_mode=Control.FOCUS_ALL; hit.tooltip_text=lodgings_class_title(role)
   hit.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); hit.add_theme_stylebox_override("hover",panel_style(Color(col.r,col.g,col.b,.14))); hit.add_theme_stylebox_override("pressed",panel_style(Color(col.r,col.g,col.b,.26))); hit.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.18)))
@@ -2240,7 +2250,8 @@ func show_lodgings_heroes(vs,land):
    var style=panel.get_theme_stylebox("panel").duplicate(); style.set_border_width_all(5); panel.add_theme_stylebox_override("panel",style)
   var member=lodgings_party_member(id)
   var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%id); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  sprite.position=pos+Vector2(4,4); sprite.size=Vector2(cw*.36,ch-8); overlay.add_child(sprite)
+  sprite_backdrop(pos+Vector2(2,2),Vector2(cw*.36+4,ch-4))
+  sprite.modulate=SPRITE_BRIGHT; sprite.position=pos+Vector2(4,4); sprite.size=Vector2(cw*.36,ch-8); overlay.add_child(sprite)
   var tx=pos.x+cw*.385; var tw2=cw*.60
   lodgings_label(hero.name,Vector2(tx,pos.y+8),Vector2(tw2,34),21,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.92,.72))
   lodgings_label(HERO_DETAILS[id].class+" · Lv %d"%hero_level(id),Vector2(tx,pos.y+42),Vector2(tw2,28),16,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
@@ -2261,7 +2272,8 @@ func show_lodgings_detail(rect,land):
  var pad=18.0
  var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%id); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var head_h=158.0
- sprite.position=rect.position+Vector2(pad,10); sprite.size=Vector2(150,head_h-16); overlay.add_child(sprite)
+ sprite_backdrop(rect.position+Vector2(pad-4,6),Vector2(158,head_h-8))
+ sprite.modulate=SPRITE_BRIGHT; sprite.position=rect.position+Vector2(pad,10); sprite.size=Vector2(150,head_h-16); overlay.add_child(sprite)
  var x=rect.position.x+pad+162; var w=rect.size.x-pad*2-162
  lodgings_label(hero.name,Vector2(x,rect.position.y+12),Vector2(w-132,42),32,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
  overlay_button("Scheda ›",Vector2(rect.position.x+rect.size.x-140,rect.position.y+12),Vector2(122,48),func(): lodgings_view="sheet"; play_sfx("click"); show_heroes(),21)
@@ -2311,7 +2323,8 @@ func show_hero_sheet(vs,land):
  # Intestazione fissa: sprite, nome, ruolo, livello, HP/ATK attuali.
  lodgings_panel(Vector2(14,12),Vector2(vs.x-28,150),role_col)
  var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%id); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
- sprite.position=Vector2(26,18); sprite.size=Vector2(120,138); overlay.add_child(sprite)
+ sprite_backdrop(Vector2(20,14),Vector2(132,146))
+ sprite.modulate=SPRITE_BRIGHT; sprite.position=Vector2(26,18); sprite.size=Vector2(120,138); overlay.add_child(sprite)
  var hx=160.0; var hw=vs.x-hx-196
  lodgings_label(hero.name,Vector2(hx,20),Vector2(hw,44),34,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
  lodgings_label("Scheda personaggio · %s · %s"%[hero.role,detail.class],Vector2(hx,66),Vector2(hw,32),20,HORIZONTAL_ALIGNMENT_LEFT,role_col)
@@ -2361,7 +2374,9 @@ func show_hero_sheet(vs,land):
  var arow=HBoxContainer.new(); arow.add_theme_constant_override("separation",14); arow.mouse_filter=Control.MOUSE_FILTER_IGNORE; ability.add_child(arow)
  var ability_icon_path="res://assets/icons/ability_%s.png"%id
  var aicon=TextureRect.new(); aicon.texture=load(ability_icon_path if ResourceLoader.exists(ability_icon_path) else "res://assets/heroes/%s_front.webp"%id); aicon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; aicon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
- aicon.custom_minimum_size=Vector2(92,92); aicon.mouse_filter=Control.MOUSE_FILTER_IGNORE; arow.add_child(aicon)
+ aicon.custom_minimum_size=Vector2(92,92); aicon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ if not ResourceLoader.exists(ability_icon_path): aicon.modulate=SPRITE_BRIGHT
+ arow.add_child(aicon)
  sheet_label(arow,sheet.ability_long,20)
  sheet_label(ability,detail.ability,19,Color(.84,.86,.92))
  var tips=sheet_card(body,"CONSIGLI",Color(.85,.85,.95))
@@ -2581,7 +2596,8 @@ func show_draft(new_choices=true):
   var id=party[i].id if confirming else draft_choices[i]; var cx=img_rect.position.x+pedestal_x[i]*img_rect.size.x
   var card_w=minf(img_rect.size.x*.30,360); var hero_h=img_rect.size.y*.48; var hero_w=card_w*.82
   var hero=TextureRect.new(); hero.texture=load("res://assets/heroes/%s_front.webp"%id); hero.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; hero.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; hero.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  hero.position=Vector2(cx-hero_w/2,img_rect.position.y+img_rect.size.y*.16); hero.size=Vector2(hero_w,hero_h); overlay.add_child(hero)
+  sprite_backdrop(Vector2(cx-hero_w/2-8,img_rect.position.y+img_rect.size.y*.14),Vector2(hero_w+16,hero_h+14))
+  hero.modulate=SPRITE_BRIGHT; hero.position=Vector2(cx-hero_w/2,img_rect.position.y+img_rect.size.y*.16); hero.size=Vector2(hero_w,hero_h); overlay.add_child(hero)
   var info_y=img_rect.position.y+img_rect.size.y*.665
   var panel=Panel.new(); panel.position=Vector2(cx-card_w/2,info_y); panel.size=Vector2(card_w,maxf(126,img_rect.size.y*.24)); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_theme_stylebox_override("panel",panel_style(Color(.02,.02,.05,.88))); overlay.add_child(panel)
   overlay_label(HEROES[id].name,Vector2(cx-card_w/2+8,info_y+4),Vector2(card_w-16,44),30 if land else 25)
@@ -3058,7 +3074,7 @@ func add_arsene_unit(parent,hero_pos,hero_size):
  var t=TextureRect.new(); t.position=pos; t.size=usize; t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.flip_h=false
  if ResourceLoader.exists("res://assets/heroes/arsene_idle.png"): t.texture=load("res://assets/heroes/arsene_idle.png")
  parent.add_child(t)
- t.set_meta("base_pos",pos); t.set_meta("base_modulate",Color.WHITE); fx_units["arsene"]=t
+ t.modulate=SPRITE_BRIGHT; t.set_meta("base_pos",pos); t.set_meta("base_modulate",SPRITE_BRIGHT); fx_units["arsene"]=t
  t.pivot_offset=Vector2(usize.x*.5,usize.y)
  var bt=create_tween(); bt.bind_node(t); bt.set_loops()
  bt.tween_property(t,"scale",Vector2(1.008,1.026),1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -3069,7 +3085,7 @@ func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key="",liv
  for i in 24:
   var a=TAU*i/24.0; pts.append(Vector2(pos.x+unit_size.x*.5+cos(a)*unit_size.x*.38,pos.y+unit_size.y-12+sin(a)*13))
  shadow.polygon=pts; shadow.color=Color(0,0,0,.55); parent.add_child(shadow)
- var t=TextureRect.new(); t.position=pos; t.size=unit_size; t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.flip_h=flip; t.modulate=Color(.55,.75,1.25,.55) if hp<=0 and unit_name.begins_with("Eco di ") else Color(.55,.78,1.30,1) if unit_name.begins_with("Eco di ") else Color(1,1,1,.35) if hp<=0 else Color.WHITE
+ var t=TextureRect.new(); t.position=pos; t.size=unit_size; t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.flip_h=flip; t.modulate=Color(.55,.75,1.25,.55) if hp<=0 and unit_name.begins_with("Eco di ") else Color(.55,.78,1.30,1) if unit_name.begins_with("Eco di ") else Color(1,1,1,.35) if hp<=0 else SPRITE_BRIGHT
  if ResourceLoader.exists(img): t.texture=load(img)
  parent.add_child(t)
  if key!="": t.set_meta("base_pos",pos); t.set_meta("base_modulate",t.modulate); fx_units[key]=t
@@ -3095,7 +3111,7 @@ func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key="",liv
 func add_sprite(parent,img,text):
  var v=VBoxContainer.new(); v.size_flags_horizontal=Control.SIZE_EXPAND_FILL; parent.add_child(v); var t=TextureRect.new(); t.custom_minimum_size=Vector2(180,230); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  if ResourceLoader.exists(img): t.texture=load(img)
- v.add_child(t); var l=Label.new(); l.text=text; l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size",20); v.add_child(l)
+ t.modulate=SPRITE_BRIGHT; v.add_child(t); var l=Label.new(); l.text=text; l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size",20); v.add_child(l)
 func use_heal_combat(kind):
  # Estus (Salvatore 28 dicembre): la usa UN eroe, che quel round NON usa un
  # dado; cura 75% HP di UN solo compagno e puo' rianimarlo.
