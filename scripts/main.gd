@@ -1,13 +1,29 @@
 extends Control
-# Sprite eroi/nemici a palette scura su fondi quasi neri: resa schiarita
-# ovunque vengono mostrati (Draft, Alloggi, combattimento). 1.35 e non
-# oltre: a 1.45 ali di Tribilion e colori chiari di Tyrande bruciano.
-const SPRITE_BRIGHT=Color(1.35,1.35,1.35)
+# Sprite eroi/nemici a palette scura su fondi quasi neri (30 dicembre 2026,
+# "continuano ad essere scuri"): i FILE sprite sono stati schiariti con gamma
+# 0.62 (alpha invariata), perche' il solo modulate lineare bruciava i chiari
+# (Tribilion/Tyrande: 25-31% pixel saturi gia' a 1.35) senza sollevare gli
+# scuri (Dante/Nix). Con gamma la luminanza media sale ~+70% sugli scuri e
+# ~+28% sui chiari, con <2% di canali quasi bianchi. Qui resta solo un
+# piccolo gain finale; l'alone dietro e' piu' presente e i pannelli meno neri.
+const SPRITE_BRIGHT=Color(1.50,1.50,1.50) # provvisorio finche gli sprite schiariti a gamma non sono caricati nel repo
+const PACT_BRIGHT=Color(1.60,1.60,1.60) # icone Patti: gamma 0.58 sui file + questo gain
 func sprite_backdrop(pos,size):
  # Alone chiaro tenue dietro lo sprite: contrasto senza redesign.
  var halo=Panel.new(); halo.position=pos; halo.size=size; halo.mouse_filter=Control.MOUSE_FILTER_IGNORE
- var hs=panel_style(Color(.62,.54,.36,.16)); hs.set_corner_radius_all(18); hs.border_color=Color(.85,.68,.34,.28); hs.set_border_width_all(1); hs.shadow_size=0
+ var hs=panel_style(Color(.74,.63,.42,.32)); hs.set_corner_radius_all(18); hs.border_color=Color(.92,.74,.40,.50); hs.set_border_width_all(1); hs.shadow_size=0
  halo.add_theme_stylebox_override("panel",hs); overlay.add_child(halo); return halo
+# Porzione occupata (bbox alpha misurata) degli sprite frontali 820x820:
+# ritagliando su questa, la figura riempie davvero il suo spazio invece di
+# galleggiare piccola in un canvas quadrato quasi vuoto.
+const HERO_FRONT_BBOX={"julian":Rect2(25,50,770,760),"altair":Rect2(112,50,596,760),"dante":Rect2(114,50,592,760),"nix":Rect2(51,50,717,760),"malenia":Rect2(44,50,731,760),"deathwing":Rect2(77,50,666,760),"cassia":Rect2(10,128,800,682),"wraith":Rect2(126,50,568,760),"pharos":Rect2(10,50,800,760),"tribilion":Rect2(10,105,800,705),"tyrande":Rect2(60,50,699,760),"vesper":Rect2(81,50,658,760)}
+func hero_front_texture(id):
+ var path="res://assets/heroes/%s_front.webp"%id
+ if not HERO_FRONT_BBOX.has(id) or not ResourceLoader.exists(path): return load(path)
+ var atlas=AtlasTexture.new(); atlas.atlas=load(path); atlas.region=HERO_FRONT_BBOX[id]; return atlas
+func hero_front_sprite(id,pos,size):
+ # Sprite frontale ritagliato che riempie pos/size (aspect mantenuto, ancorato in basso).
+ var t=TextureRect.new(); t.texture=hero_front_texture(id); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; t.modulate=SPRITE_BRIGHT; t.position=pos; t.size=size; overlay.add_child(t); return t
 const HEROES={
  "julian":{"name":"Julian","role":"DPS","hp":95,"atk":22},"altair":{"name":"Altair","role":"DPS","hp":90,"atk":24},"dante":{"name":"Dante","role":"DPS","hp":110,"atk":23},"nix":{"name":"Nix Calder","role":"DPS","hp":88,"atk":21},"malenia":{"name":"Malenia","role":"DPS","hp":105,"atk":24},
  "deathwing":{"name":"DeathWing","role":"Tank","hp":165,"atk":20},"cassia":{"name":"Cassia Vey","role":"Tank","hp":140,"atk":18},"wraith":{"name":"Wraith","role":"Tank","hp":130,"atk":19},
@@ -29,7 +45,7 @@ var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
 const VEYRATH_PLAYLIST=["veyrath","veyrath_hub2","veyrath_hub3"] # 1=vecchia OST hub, poi hub2, hub3, loop A-B-C
-var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0; var vehra_portal_step=0; var garron_first_step=0; var garron_hammer_step=0; var garron_veyrath_step=0; var family_dialogue_id="madre_first_meeting"; var family_dialogue_step=0; var restore_dialogue_step=0; var restore_dialogue_id="lordran"; var guild_message="" # ripresa da dove la playlist hub era stata interrotta
+var veyrath_index=0; var veyrath_pos=0.0; var bob_welcome_step=0; var vehra_portal_step=0; var vehra_river_step=0; var garron_first_step=0; var garron_hammer_step=0; var garron_veyrath_step=0; var family_dialogue_id="madre_first_meeting"; var family_dialogue_step=0; var restore_dialogue_step=0; var restore_dialogue_id="lordran"; var guild_message="" # ripresa da dove la playlist hub era stata interrotta
 const RELICS={
  "vampiric_crown":{"name":"Corona Vampirica","icon":"👑","desc":"Quando un nemico muore, il party cura 5% HP max."},
  "broken_hourglass":{"name":"Clessidra Rotta","icon":"⏳","desc":"Ogni 3° round: +20% danni degli eroi."},
@@ -316,7 +332,7 @@ func show_dice_screen():
 
 # --- Rune Party: catalogo vecchio Salvatore (60: 30 Comuni, 20 Rare, 10 Epiche),
 # adattato a effetti per tutto il party. 5 slot, equipaggiate al Portale.
-# Drop solo dal Fiume della Vita: Normale=Comune, Difficile=Rara, Mortale=Epica.
+# Drop solo dal Fiume della Vita (100 piani): Comune piani 3-45, Rara 48-75, Epica 78-100, prima volta nel ciclo.
 const PARTY_RUNES=[
 ["marchio_cremisi","Marchio Cremisi","comune","dmg",.05,"Party: +5% danni."],
 ["zanna_predatore","Zanna del Predatore","comune","dmg_full",.08,"Party: +8% danni contro nemici sopra il 75% HP."],
@@ -378,11 +394,13 @@ const PARTY_RUNES=[
 ["trinita_dei","Trinità degli Dei","epica","tris",.25,"Tris: ulteriori +25% danni del party."],
 ["dominio_sei","Dominio del Sei","epica","tris6",.50,"Tris di 6: ulteriori +50% danni del party."],
 ["volonta_destino","Volontà del Destino","epica","face6",1,"Un dado numerico tirato diventa 6."]]
-const RIVER_DIFFICULTIES=[
- {"id":"normale","name":"Normale","req":15,"enemy_level":20,"rune_rarity":"comune","rune_label":"Comune","gold":250,"shards":4,"xp":160},
- {"id":"difficile","name":"Difficile","req":35,"enemy_level":40,"rune_rarity":"rara","rune_label":"Rara","gold":600,"shards":10,"xp":320},
- {"id":"mortale","name":"Mortale","req":65,"enemy_level":70,"rune_rarity":"epica","rune_label":"Epica","gold":1500,"shards":25,"xp":600}]
-var rune_slot_selected=0; var rune_page=0; var rune_filter="tutte"; var draft_mode="expedition"; var expedition_start_macro=1; var river_difficulty=0; var rune_survive_used=false; var rune_revive_used=false
+var rune_slot_selected=0; var rune_page=0; var rune_filter="tutte"; var draft_mode="expedition"; var expedition_start_macro=1; var rune_survive_used=false; var rune_revive_used=false
+# River of Life (30 dicembre 2026, punto 15): discesa 100 piani, niente
+# difficolta'/requisiti. Stato persistente in state: river_record,
+# river_completions, river_cycle, river_cycle_cleared (piano max del ciclo),
+# river_rune_claimed (piani runa gia' riscossi nel ciclo), river_run
+# {active,floor,phase,last_cleared,last_loot,last_messages,estus,runes}.
+var river_combat_floor=1; var river_combat_first=true; var river_preview=[]; var river_preview_floor=0; var river_relic_page=0; var river_relics_open=false; var river_relics_back=Callable()
 func rune_by_id(id):
  for r in PARTY_RUNES:
   if r[0]==id: return r
@@ -441,7 +459,7 @@ const MERCHANT_ITEMS=[
  {"id":"protective_seal","name":"Sigillo Protettivo","category":"tattici","price":130,"desc":"L'eroe con meno HP subisce -40% danni per 3 round.","pitch":"Un sigillo, tre round di dignita'. Poi tornano i lividi."}]
 var merchant_category="pozioni"; var merchant_qty=1; var merchant_message=""; var item_panel_open=false; var item_panel_context="combat"; var map_item_message=""
 var shield_rounds={}; var antidote_rounds=0; var item_used_round=-1; var extra_rerolls=0
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"garron_first_dialogue_seen":false,"hammer_found":false,"garron_in_veyrath":false,"garron_veyrath_dialogue_seen":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"garron_first_dialogue_seen":false,"hammer_found":false,"garron_in_veyrath":false,"garron_veyrath_dialogue_seen":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"vehra_river_dialogue_seen":false,"river_record":0,"river_completions":0,"river_cycle":1,"river_cycle_cleared":0,"river_rune_claimed":[],"river_run":{"active":false,"floor":1,"phase":"floor","last_cleared":0,"last_loot":[],"last_messages":[],"estus":0,"runes":[]},"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -458,7 +476,7 @@ const PATHS=[
  ["ruins","fortress","open"],["hollowwood","fortress","open"],["ruins","mine","open"],["hollowwood","temple","open"],
  ["fortress","depths","blocked"],["mine","depths","open"],["temple","depths","open"],["depths","boss","open"],["fields","boss","hidden"]]
 var world_restored=false; var draft_role=0; var combat_context="dungeon"; var current_location="outpost"; var selected_location="outpost"; var marker_pos=Vector2(520,1085); var travel_route=[]; var travel_index=0; var travel_event_done=false
-var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var intro_player:VideoStreamPlayer; var intro_skip:Button; var transitioning=false; var draft_choices=[]; var party=[]; var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var swallowed_pct=0; var swallow_action_round=-1; var spit_action_round=-1; var palude_attack_count=0; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_icons=[]; var victory_continue=Callable(); var combat_first_attack_used=false; var combat_frost_used=false; var combat_amulet_used=false; var combat_loaded_used=0; var combat_phoenix_used=false; var last_debt_paid=0; var combat_kills=0; var resilience_stacks=0; var phoenix_tear_used={}; var immortal_used={}; var kings_used=false; var fate_bonus=0.0; var last_wish_active=false; var reality_pending=false
+var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var intro_player:VideoStreamPlayer; var intro_skip:Button; var transitioning=false; var draft_choices=[]; var draft_saved_choices={}; var party=[]; var estus_menu_open=false; var estus_return=Callable(); var estus_message=""; var advance_confirm=Callable(); var advance_confirm_text=""; var advance_return=Callable(); var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var swallowed_pct=0; var swallow_action_round=-1; var spit_action_round=-1; var palude_attack_count=0; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_icons=[]; var victory_continue=Callable(); var combat_first_attack_used=false; var combat_frost_used=false; var combat_amulet_used=false; var combat_loaded_used=0; var combat_phoenix_used=false; var last_debt_paid=0; var combat_kills=0; var resilience_stacks=0; var phoenix_tear_used={}; var immortal_used={}; var kings_used=false; var fate_bonus=0.0; var last_wish_active=false; var reality_pending=false
 var estus_users={}; var estus_pick_user=false; var estus_pick_target=-1; var dice_panel_open=false; var boss_heals_used=0
 # Kit reali DPS (Firma veri): stato combattimento
 var dante_style=0; var dante_finale_used=false; var malenia_parry_count=0; var malenia_next_bonus=0.0; var malenia_both100=false; var malenia_guardia=false; var malenia_ultima_used=false; var malenia_ultima_rounds=0; var malenia_ultima_trigger_round=-1; var malenia_guaranteed_dead=false; var servo_growth_used_fight=false
@@ -490,7 +508,8 @@ func _ready():
  fade_rect=ColorRect.new(); fade_rect.color=Color(0,0,0,0); fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT); fade_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(fade_rect)
  music=AudioStreamPlayer.new(); music.playback_type=AudioServer.PLAYBACK_TYPE_STREAM; music.bus="Master"; music.volume_db=0; add_child(music); setup_sfx(); music.finished.connect(_on_music_finished); get_viewport().size_changed.connect(_on_resize); load_game(); ensure_world(); show_menu()
 func _on_resize():
- if screen=="combat": show_combat()
+ if screen=="town": show_town()
+ elif screen=="combat": show_combat()
  elif screen=="map": show_continent_map()
  elif screen=="map2": show_macro2_map()
  elif screen=="map3": show_macro3_map()
@@ -503,6 +522,7 @@ func _on_resize():
  elif screen=="castle2": show_castle2()
  elif screen=="castle_event": show_castle_event()
  elif screen=="vehra_portal_dialogue": show_vehra_portal_dialogue(vehra_portal_step)
+ elif screen=="vehra_river_dialogue": show_vehra_river_dialogue(vehra_river_step)
  elif screen=="garron_first_dialogue": show_garron_welcome(garron_first_step)
  elif screen=="garron_hammer_dialogue": show_garron_hammer_dialogue(garron_hammer_step)
  elif screen=="garron_veyrath_dialogue": show_garron_veyrath_dialogue(garron_veyrath_step)
@@ -512,6 +532,11 @@ func _on_resize():
  elif screen=="lordran_start": show_lordran_start_choice()
  elif screen=="runes": show_runes()
  elif screen=="river": show_river()
+ elif screen=="river_floor": show_river_floor()
+ elif screen=="river_cleared": show_river_cleared()
+ elif screen=="river_relics": show_river_relics(river_relics_back)
+ elif screen=="river_finish": show_river_finish()
+ elif screen=="river_defeat": show_river_defeat()
  elif screen in ["draft","draft_confirm"]: show_draft(false)
  elif screen=="pact": show_pacts()
  elif screen=="lodgings": show_heroes()
@@ -523,9 +548,7 @@ func _on_resize():
  elif screen=="guild": show_guild()
  elif screen=="guild_restore": show_guild_restore()
  elif screen=="restore_dialogue": show_restore_dialogue(restore_dialogue_id,restore_dialogue_step)
- elif screen=="relic":
-  if relic_replace_id!="": show_relic_replace()
-  else: show_relic_choice()
+ elif screen=="relic": show_relic_choice()
 func clear_screen(t,img):
  screen=""; overlay.visible=false; margin.visible=true; shade.color=Color(0,0,0,.45)
  title.text=t; title.add_theme_font_size_override("font_size",42 if t.length()<24 else 32)
@@ -735,8 +758,14 @@ func expedition_state():
  if not state.expedition_state.has("active"): state.expedition_state["active"]=state.get("expedition",false)
  if not PACTS.has(state.expedition_state.get("pact","")): state.expedition_state["pact"]=""
  return state.expedition_state
-func has_relic(id): return expedition_state().relics.has(id)
-func has_pact(id): return expedition_state().get("pact","")==id
+# Reliquie temporanee (30 dicembre 2026): NON piu' nelle spedizioni Lordran
+# ("non funzionano: rimuovile dalle spedizioni"). Catalogo RELICS ed effetti
+# restano intatti per il River of Life (100 piani): li' combat_context=="river"
+# e le reliquie tornano attive. In Lordran has_relic e' sempre falso, quindi
+# nessun effetto (danni, cure, loot, HP max) anche con vecchi salvataggi.
+func relics_active_here(): return combat_context=="river"
+func has_relic(id): return relics_active_here() and expedition_state().relics.has(id)
+func has_pact(id): return combat_context!="river" and expedition_state().get("pact","")==id # nel Fiume niente Patto col Diavolo
 func pact_name(): return "Patto: "+PACTS[expedition_state().pact].name if PACTS.has(expedition_state().get("pact","")) else "Patto: nessuno"
 func pact_text(): return "Patto: "+PACTS[expedition_state().pact].name+" ("+PACTS[expedition_state().pact].buff+" / "+PACTS[expedition_state().pact].debuff+")" if PACTS.has(expedition_state().get("pact","")) else "Patto: nessuno"
 func has_tris():
@@ -746,11 +775,13 @@ func has_tris():
   if counts[f]>=3: return true
  return false
 func relic_text():
+ # HUD spedizione: niente slot reliquie a Lordran (solo River).
+ if not relics_active_here(): return "Reliquie: solo nel Fiume della Vita"
  var r=expedition_state().relics
- if r.is_empty(): return "Reliquie 0/3: nessuna"
+ if r.is_empty(): return "Reliquie temporanee: nessuna"
  var names=[]
  for id in r: names.append(RELICS[id].name)
- return "Reliquie %d/3: %s"%[r.size(),", ".join(names)]
+ return "Reliquie temporanee (%d): %s"%[r.size(),", ".join(names)]
 func loot_text(): return "Non assicurato: %d oro · %d Schegge (estratto al Portale)"%[expedition_state().unsecured_gold,expedition_state().unsecured_shards]
 func add_loot(gold,shards,combat=false,boss=false,elite=false):
  if has_relic("greedy_goblet"): gold=int(ceil(gold*1.5))
@@ -761,7 +792,11 @@ func add_loot(gold,shards,combat=false,boss=false,elite=false):
  if elite and has_relic("treasure_chest"): gold=int(ceil(gold*1.2)); shards=int(ceil(shards*1.2))
  if has_relic("golden_bone"): shards=int(ceil(shards*1.5))
  if boss and has_relic("diamond"): shards=int(ceil(shards*1.25))
- if state.get("expedition",false) or expedition_state().active:
+ if combat_context=="river":
+  # Nel Fiume oro/Schegge sono subito permanenti: niente non-assicurato,
+  # niente penalita' da spedizione. gold_collected alimenta Moneta Antica.
+  state.gold+=gold; state.shards+=shards; expedition_state().gold_collected+=gold
+ elif state.get("expedition",false) or expedition_state().active:
   expedition_state().unsecured_gold+=gold; expedition_state().unsecured_shards+=shards; expedition_state().gold_collected+=gold
  else: state.gold+=gold; state.shards+=shards
  return [gold,shards]
@@ -1019,7 +1054,7 @@ func heal_mult():
    if h.hp>0: hpct+=float(h.hp)/maxf(1.0,float(h.maxhp)); living+=1
   if living>0 and hpct/living<.5: m*=1.0+rune_sum("heal_low")
  return m
-func is_boss_combat(): return boss_index>=0 or combat_context=="palude"
+func is_boss_combat(): return boss_index>=0 or combat_context=="palude" or (combat_context=="river" and river_combat_floor%10==0)
 func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
  var m=action_mult
  if has_relic("glass_heart"): m+=.25
@@ -1281,8 +1316,10 @@ func boss_revives(e):
  if e.get("campanaro",false): return 1
  if e.get("sacerdotessa",false): return 2
  if e.get("aurelian",false): return 3
+ if e.get("river_boss",false): return maxi(0,int(e.get("river_boss_bars",1))-1) # Eco Boss River: 1 barra piani 10-30, 2 barre 40-70, 3 barre 80-100
  return 0
 func start_combat_relics():
+ estus_menu_open=false; advance_confirm_text=""
  for h in party: h["poison_rounds"]=0; h["heavy_poison_rounds"]=0
  for e in enemies:
   if e.get("sacerdotessa",false):
@@ -1300,7 +1337,7 @@ func start_combat_relics():
  for h in party:
   if h.id in ["julian","dante","nix","malenia"]: log_lines.append("%s: %s"%[HEROES[h.id].name,kit_text(h)])
  if betrayal_active: betrayal_active=false; betrayal_heroes=[]; sync_relic_maxhp()
- if PACTS.has(expedition_state().get("pact","")): log_lines.append(pact_text())
+ if combat_context!="river" and PACTS.has(expedition_state().get("pact","")): log_lines.append(pact_text())
  if has_relic("eclipse"):
   for e in enemies: e.maxhp=int(ceil(e.maxhp*1.10)); e.hp=int(ceil(e.hp*1.10))
   log_lines.append("Eclissi: eroi +20% danni · nemici +10% HP massimi")
@@ -1347,7 +1384,7 @@ func start_combat_relics():
 func relic_rarity(id): return RELICS[id].get("rarity","base")
 func relic_rarity_label(id):
  var r=relic_rarity(id)
- return "EPICA · solo elite" if r=="epic" else "LEGGENDARIA · solo boss" if r=="legendary" else "Reliquia temporanea"
+ return "Reliquia temporanea EPICA" if r=="epic" else "Reliquia temporanea LEGGENDARIA" if r=="legendary" else "Reliquia temporanea BASE"
 func relic_rarity_color(id):
  var r=relic_rarity(id)
  return Color(.62,.25,.95,.98) if r=="epic" else Color(.95,.72,.16,.98) if r=="legendary" else Color(.78,.58,.22,.95)
@@ -1359,6 +1396,8 @@ func add_relic_icon(id,pos,size):
   var l=overlay_label(RELICS[id].get("icon","◆"),pos,size,minf(120,size.y*.72))
   l.add_theme_color_override("font_color",relic_rarity_color(id))
 func offer_relic(then,rarity="base"):
+ # Fuori dal River nessuna offerta: si prosegue subito. Nel River usa river_offer_relic.
+ if not relics_active_here(): then.call(); return
  var pool=[]
  for id in RELICS:
   if relic_rarity(id)==rarity and not has_relic(id) and not (id=="debt" and expedition_state().debt_count>0): pool.append(id)
@@ -1366,8 +1405,8 @@ func offer_relic(then,rarity="base"):
  pool.shuffle(); relic_choices=pool.slice(0,min(3,pool.size())); relic_pending_continue=then; relic_replace_id=""; show_relic_choice()
 func show_relic_choice():
  screen="relic"; begin_overlay(combat_bg(),.72); var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("Scegli una reliquia temporanea"+(" EPICA" if relic_choices.size()>0 and relic_rarity(relic_choices[0])=="epic" else " LEGGENDARIA" if relic_choices.size()>0 and relic_rarity(relic_choices[0])=="legendary" else ""),Vector2(0,12),Vector2(vs.x,54),36)
- overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text()+"\nLe reliquie durano solo questa spedizione.",Vector2(20,68),Vector2(vs.x-40,64),20)
+ overlay_label(("Piano %d completato: scegli 1 reliquia temporanea"%river_run().last_cleared) if combat_context=="river" else "Scegli una reliquia temporanea",Vector2(0,12),Vector2(vs.x,54),36)
+ overlay_label(("Reliquie temporanee raccolte: %d (illimitate, attive solo nel Fiume, perse a fine discesa)"%expedition_state().relics.size()) if combat_context=="river" else relic_text()+" · "+loot_text(),Vector2(20,68),Vector2(vs.x-40,64),20)
  var cw=minf(360,(vs.x-64)/3.0); var ch=minf(vs.y-300,520.0); var x0=(vs.x-(cw*3+32))/2; var y0=142.0
  for i in relic_choices.size():
   var id=relic_choices[i]; var x=x0+i*(cw+16)
@@ -1377,30 +1416,23 @@ func show_relic_choice():
   overlay_label(RELICS[id].name,Vector2(x+10,y0+ch*.52),Vector2(cw-20,58),25)
   overlay_label(RELICS[id].desc,Vector2(x+16,y0+ch*.52+60),Vector2(cw-32,ch*.30),20)
   overlay_button("Prendi",Vector2(x+18,y0+ch-74),Vector2(cw-36,58),choose_relic.bind(id),24)
- overlay_button("Salta reliquia",Vector2(vs.x/2-180,y0+ch+18),Vector2(360,62),func(): var then=relic_pending_continue; relic_choices=[]; then.call(),24)
+ overlay_button("Salta reliquia (nessuna)",Vector2(vs.x/2-180,y0+ch+18),Vector2(360,62),skip_relic,24)
+func skip_relic():
+ var then=relic_pending_continue; relic_choices=[]
+ if combat_context=="river" and river_run_active(): river_run().last_messages.append("Reliquia saltata: nessuna presa a questo piano.")
+ then.call()
 func on_relic_acquired(id):
  if id=="debt":
   var es=expedition_state(); es.debt_count+=1; es.unsecured_gold+=200; es.gold_collected+=200
  sync_relic_maxhp()
 func choose_relic(id):
  var es=expedition_state()
- if es.relics.size()<3:
-  es.relics.append(id); on_relic_acquired(id); save_game(); var then=relic_pending_continue; relic_choices=[]; then.call(); return
- relic_replace_id=id; show_relic_replace()
-func show_relic_replace():
- screen="relic"; begin_overlay(combat_bg(),.78); var vs=get_viewport_rect().size
- overlay_label("Slot pieni 3/3: sostituisci una reliquia",Vector2(0,18),Vector2(vs.x,56),34)
- overlay_label("Nuova: %s — %s"%[RELICS[relic_replace_id].name,RELICS[relic_replace_id].desc],Vector2(24,80),Vector2(vs.x-48,76),23)
- var cw=minf(360,(vs.x-64)/3.0); var ch=minf(vs.y-330,460.0); var x0=(vs.x-(cw*3+32))/2; var y0=170.0
- for i in expedition_state().relics.size():
-  var old=expedition_state().relics[i]; var x=x0+i*(cw+16)
-  var panel=Panel.new(); panel.position=Vector2(x,y0); panel.size=Vector2(cw,ch); var ps=gold_panel(Color(.04,.035,.07,.96)); ps.border_color=relic_rarity_color(old); ps.set_border_width_all(4); panel.add_theme_stylebox_override("panel",ps); overlay.add_child(panel)
-  add_relic_icon(old,Vector2(x+18,y0+14),Vector2(cw-36,ch*.40))
-  overlay_label(relic_rarity_label(old),Vector2(x+10,y0+ch*.43),Vector2(cw-20,32),17)
-  overlay_label(RELICS[old].name,Vector2(x+10,y0+ch*.50),Vector2(cw-20,54),24)
-  overlay_label(RELICS[old].desc,Vector2(x+16,y0+ch*.50+56),Vector2(cw-32,ch*.28),19)
-  overlay_button("Sostituisci",Vector2(x+18,y0+ch-72),Vector2(cw-36,56),func(): expedition_state().relics[i]=relic_replace_id; on_relic_acquired(relic_replace_id); save_game(); var then=relic_pending_continue; relic_choices=[]; then.call(),23)
- overlay_button("Tieni le attuali",Vector2(vs.x/2-190,y0+ch+18),Vector2(380,62),func(): var then=relic_pending_continue; relic_choices=[]; then.call(),24)
+ # Nel River le reliquie temporanee sono illimitate (30 dicembre 2026):
+ # nessuno slot 3/3, nessuna sostituzione. A Lordran non si arriva qui.
+ if not es.relics.has(id): es.relics.append(id)
+ on_relic_acquired(id)
+ if combat_context=="river" and river_run_active(): river_run().last_messages.append("Reliquia presa: %s (%s) — %s Totale reliquie: %d."%[RELICS[id].name,relic_rarity_label(id),RELICS[id].desc,es.relics.size()])
+ save_game(); var then=relic_pending_continue; relic_choices=[]; then.call()
 func save_game():
  state["party"]=party
  if state.has("world") and state.world is Dictionary: state.world["current"]=current_location
@@ -1432,7 +1464,16 @@ func load_game():
      for tid in ["deathwing","cassia","wraith"]:
       if not party.any(func(x): return x.get("id","")==tid): h["id"]=tid; break
      h["maxhp"]=hero_base_maxhp(h.id); h["hp"]=clampi(int(round(h.maxhp*frac)),1,h.maxhp); h["relic_maxhp_bonus"]=0
-   ensure_dice(); ensure_runes(); ensure_inventory(); expedition_state(); sync_relic_maxhp(); state["save_version"]=6
+   ensure_dice(); ensure_runes(); ensure_inventory(); expedition_state(); ensure_river()
+   # Vecchi salvataggi: reliquie temporanee di una spedizione Lordran in corso
+   # vengono rimosse (niente effetti, niente slot); sync_relic_maxhp qui sotto
+   # ricalcola gli HP max senza il loro bonus. Patti/rune/talenti restano.
+   # ECCEZIONE River: se una discesa e' attiva, reliquie/party/HP restano e
+   # la discesa si riprende dal Portale (piano/fase salvati in river_run).
+   if river_run_active() and party.size()==3: combat_context="river"
+   elif river_run_active(): river_run()["active"]=false; state.expedition_state["relics"]=[]
+   elif combat_context!="river": state.expedition_state["relics"]=[]
+   sync_relic_maxhp(); state["save_version"]=6
 func show_menu():
  screen=""; begin_overlay("",.98); play_music("veyrath")
  var vs=get_viewport_rect().size
@@ -1450,7 +1491,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"garron_first_dialogue_seen":false,"hammer_found":false,"garron_in_veyrath":false,"garron_veyrath_dialogue_seen":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"garron_first_dialogue_seen":false,"hammer_found":false,"garron_in_veyrath":false,"garron_veyrath_dialogue_seen":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"vehra_river_dialogue_seen":false,"river_record":0,"river_completions":0,"river_cycle":1,"river_cycle_cleared":0,"river_rune_claimed":[],"river_run":{"active":false,"floor":1,"phase":"floor","last_cleared":0,"last_loot":[],"last_messages":[],"estus":0,"runes":[]},"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1491,7 +1532,7 @@ func city_stage():
  var v=int(state.get("city_stage",state.get("city_level",state.get("restoration",1))))
  return clampi(v,1,7)
 func city_bg(): return "res://assets/backgrounds/veyrath_stage%d.jpg"%city_stage()
-func city_hotspot(name,img_rect,norm,fn):
+func city_hotspot(name,img_rect,norm,fn,pill_font=15,pill_h=30):
  # Area cliccabile grande quanto l'edificio, ma INVISIBILE: si vede solo una
  # piccola etichetta sul palazzo, niente scatoloni scuri sopra la città.
  var rect=Rect2(img_rect.position+Vector2(norm.position.x*img_rect.size.x,norm.position.y*img_rect.size.y),Vector2(norm.size.x*img_rect.size.x,norm.size.y*img_rect.size.y))
@@ -1500,31 +1541,52 @@ func city_hotspot(name,img_rect,norm,fn):
  var hh=panel_style(Color(1,.75,.25,.16)); hh.shadow_size=0; hh.border_color=Color(1,.85,.40,.80); hh.set_border_width_all(2); b.add_theme_stylebox_override("hover",hh); b.add_theme_stylebox_override("focus",hh)
  var hp=panel_style(Color(1,.75,.25,.30)); hp.shadow_size=0; hp.border_color=Color(1,.85,.40,.95); hp.set_border_width_all(2); b.add_theme_stylebox_override("pressed",hp)
  b.tooltip_text=name; b.pressed.connect(fn); overlay.add_child(b)
- var pw=clampf(name.length()*11.0+30,96,158); var pill=Label.new(); pill.text=name; pill.position=Vector2(rect.position.x+rect.size.x/2-pw/2,rect.position.y+rect.size.y/2-19); pill.size=Vector2(pw,38); pill.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; pill.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; pill.clip_text=true; pill.mouse_filter=Control.MOUSE_FILTER_IGNORE; pill.add_theme_font_size_override("font_size",18); pill.add_theme_color_override("font_color",Color(1,.92,.72)); pill.add_theme_color_override("font_outline_color",Color(0,0,0,.9)); pill.add_theme_constant_override("outline_size",4)
- var ps=panel_style(Color(0,0,0,.72)); ps.set_corner_radius_all(19); ps.shadow_size=4; ps.border_color=Color(.78,.58,.22,.85); ps.set_border_width_all(1); pill.add_theme_stylebox_override("normal",ps); overlay.add_child(pill)
+ # Etichetta PICCOLA e leggibile sul palazzo (Salvatore: "troppo grosse,
+ # non si capisce un cazzo"): font 15, pillola bassa, sempre dentro lo schermo.
+ var vs=get_viewport_rect().size
+ var pw=clampf(name.length()*(pill_font*.62)+26,76,170); var pill=Label.new(); pill.text=name; pill.position=Vector2(clampf(rect.position.x+rect.size.x/2-pw/2,4,vs.x-pw-4),clampf(rect.position.y+rect.size.y/2-pill_h/2,4,vs.y-pill_h-4)); pill.size=Vector2(pw,pill_h); pill.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; pill.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; pill.clip_text=true; pill.mouse_filter=Control.MOUSE_FILTER_IGNORE; pill.add_theme_font_size_override("font_size",pill_font); pill.add_theme_color_override("font_color",Color(1,.94,.78)); pill.add_theme_color_override("font_outline_color",Color(0,0,0,.95)); pill.add_theme_constant_override("outline_size",4)
+ var ps=panel_style(Color(0,0,0,.66)); ps.set_corner_radius_all(int(pill_h/2)); ps.shadow_size=4; ps.border_color=Color(.85,.66,.28,.9); ps.set_border_width_all(1); pill.add_theme_stylebox_override("normal",ps); overlay.add_child(pill)
  return b
 func show_town():
  if state.get("expedition",false) and party.size()==3 and expedition_state().get("pact","")=="": show_pacts(); return
- screen=""; begin_overlay("",1.0); play_music("veyrath"); ensure_estus() # sfondo nero: la città è solo la banda centrale, niente doppia immagine scura sopra/sotto
+ screen="town"; play_music("veyrath"); ensure_estus()
  if state.get("estus_unlocked",false): state.estus=state.estus_max
  preload_bgs(["res://assets/backgrounds/blacksmith_interior.jpg","res://assets/backgrounds/alloggi_interior.jpg","res://assets/backgrounds/guild_hall_interior.jpg","res://assets/backgrounds/storage_interior.jpg","res://assets/backgrounds/merchant_interior.jpg","res://assets/backgrounds/portal_continents.jpg","res://assets/backgrounds/draft_portal.jpg","res://assets/backgrounds/river_of_life.jpg","res://assets/backgrounds/river_of_life_combat.jpg","res://assets/backgrounds/cave_combat_topdown.jpg","res://assets/backgrounds/castle_combat_topdown.jpg","res://assets/backgrounds/palude_combat_topdown.jpg","res://assets/backgrounds/bridge_combat_topdown.jpg","res://assets/backgrounds/lordran_macro3.jpg"])
- var vs=get_viewport_rect().size
- var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,118); top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.78))); overlay.add_child(top)
- overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,8),Vector2(vs.x-370,54),36,HORIZONTAL_ALIGNMENT_LEFT)
- ensure_progression(); ensure_estus(); overlay_label("Account Lv %d/70 · Oro %d · Schegge %d · %s\n%s · %s · %s"%[account_level(),state.gold,state.shards,("Estus %d/%d (cura 75%%, 1 eroe)"%[state.estus,state.estus_max]) if state.get("estus_unlocked",false) else "Estus: non ancora ottenuta",pact_name(),relic_text(),loot_text()],Vector2(24,58),Vector2(vs.x-190,56),18,HORIZONTAL_ALIGNMENT_LEFT)
- ui_icon("yellow_star",Vector2(vs.x-342,10),Vector2(44,44)); overlay_label("%d"%int(state.yellow_stars),Vector2(vs.x-296,14),Vector2(52,38),24,HORIZONTAL_ALIGNMENT_LEFT)
- ui_icon("black_star",Vector2(vs.x-242,10),Vector2(44,44)); overlay_label("%d"%int(state.black_stars),Vector2(vs.x-196,14),Vector2(44,38),24,HORIZONTAL_ALIGNMENT_LEFT)
- overlay_button("Menu",Vector2(vs.x-150,24),Vector2(126,70),show_menu,24)
- if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2((vs.x-480)/2,128),Vector2(480,64),show_dungeon,24)
- var iw=minf(vs.x,(vs.y-250)*16.0/9.0); var ih=iw*9.0/16.0; var img_rect=Rect2(Vector2((vs.x-iw)/2,118+maxf(0,(vs.y-210-ih)/2)),Vector2(iw,ih))
- var city=TextureRect.new(); city.texture=load(city_bg()); city.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; city.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; city.position=img_rect.position; city.size=img_rect.size; overlay.add_child(city)
+ var vs=get_viewport_rect().size; var land=vs.x>=vs.y
+ # Veyrath a TUTTO SCHERMO (30 dicembre 2026), niente bande vuote.
+ # Immagine citta' 16:9. Landscape (es. 1280x720): cover esatto, riempie
+ # tutto, hotspots sulle posizioni reali. Portrait (es. 720x1280): un cover
+ # vero mostrerebbe solo la fascia centrale x 34%-66% dell'immagine e
+ # taglierebbe fuori Fabbro/Alloggi/Magazzino/Portale/Mercante, quindi
+ # l'immagine intera sta a tutta larghezza al centro e lo spazio sopra/sotto
+ # e' riempito dalla stessa citta' in cover scurita (estensione sfondo),
+ # non da bande nere vuote.
+ begin_overlay(city_bg(),.10 if land else .42)
+ var img_rect:Rect2
+ if land:
+  var sc=maxf(vs.x/16.0,vs.y/9.0); var drawn=Vector2(16,9)*sc
+  img_rect=Rect2((vs-drawn)/2,drawn)
+ else:
+  var iw=vs.x; var ih=iw*9.0/16.0
+  img_rect=Rect2(Vector2(0,118+maxf(0,(vs.y-118-58-ih)/2)),Vector2(iw,ih))
+  var city=TextureRect.new(); city.texture=load(city_bg()); city.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; city.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; city.position=img_rect.position; city.size=img_rect.size; city.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(city)
+  var frame=Panel.new(); frame.position=img_rect.position-Vector2(0,3); frame.size=img_rect.size+Vector2(0,6); frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  var fs=panel_style(Color(0,0,0,0)); fs.shadow_size=0; fs.border_color=Color(.85,.66,.28,.85); fs.set_border_width_all(3); frame.add_theme_stylebox_override("panel",fs); overlay.add_child(frame)
  city_hotspot("Fabbro",img_rect,Rect2(0,.27,.175,.55),show_blacksmith)
  city_hotspot("Alloggi",img_rect,Rect2(.155,.16,.165,.47),enter_lodgings)
  city_hotspot("Guild Hall",img_rect,Rect2(.315,.09,.365,.60),show_guild)
  city_hotspot("Magazzino",img_rect,Rect2(.675,.16,.15,.25),show_storage)
  city_hotspot("Portale",img_rect,Rect2(.705,.40,.12,.31),show_portal)
  city_hotspot("Mercante",img_rect,Rect2(.82,.39,.18,.47),show_merchant)
- overlay_label("Tocca un edificio · dentro trovi gli NPC di Veyrath",Vector2(0,img_rect.end.y+18),Vector2(vs.x,48),25)
+ var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,112); top.mouse_filter=Control.MOUSE_FILTER_IGNORE; top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(top)
+ overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,6),Vector2(vs.x-370,50),34,HORIZONTAL_ALIGNMENT_LEFT)
+ ensure_progression(); ensure_estus(); overlay_label("Account Lv %d/70 · Oro %d · Schegge %d · %s\n%s · %s"%[account_level(),state.gold,state.shards,("Estus %d/%d (cura 75%%, 1 eroe)"%[state.estus,state.estus_max]) if state.get("estus_unlocked",false) else "Estus: non ancora ottenuta",pact_name(),loot_text()],Vector2(24,54),Vector2(vs.x-190,52),17,HORIZONTAL_ALIGNMENT_LEFT)
+ ui_icon("yellow_star",Vector2(vs.x-342,10),Vector2(42,42)); overlay_label("%d"%int(state.yellow_stars),Vector2(vs.x-296,14),Vector2(52,38),24,HORIZONTAL_ALIGNMENT_LEFT)
+ ui_icon("black_star",Vector2(vs.x-242,10),Vector2(42,42)); overlay_label("%d"%int(state.black_stars),Vector2(vs.x-196,14),Vector2(44,38),24,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_button("Menu",Vector2(vs.x-150,22),Vector2(126,68),show_menu,24)
+ if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2((vs.x-480)/2,120),Vector2(480,60),show_dungeon,24)
+ var hint=Panel.new(); hint.position=Vector2(0,vs.y-50); hint.size=Vector2(vs.x,50); hint.mouse_filter=Control.MOUSE_FILTER_IGNORE; hint.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.55))); overlay.add_child(hint)
+ overlay_label("Tocca un edificio · dentro trovi gli NPC di Veyrath",Vector2(0,vs.y-46),Vector2(vs.x,42),21)
 func building_screen(name,desc,interior=""):
  # Interno dedicato se disponibile; altrimenti placeholder scuro, mai la città dietro.
  if interior!="" and ResourceLoader.exists(interior): begin_overlay(interior,.22)
@@ -1539,8 +1601,10 @@ func building_button(text,rect,slot,fn):
  var bw=minf(500,rect.size.x-72); var b=overlay_button(text,Vector2(rect.position.x+(rect.size.x-bw)/2,rect.position.y+rect.size.y-216+slot*94),Vector2(bw,80),fn,27); return b
 func building_back(rect):
  building_button("Indietro",rect,1,show_town)
-# NPC di Veyrath: nomi/ruoli di Mercante e Custode sono provvisori, in attesa di
-# nomi e sprite definitivi di Salvatore. Bob, Vehra e Garron sono canonici.
+# NPC di Veyrath: nome/ruolo del Mercante provvisori, in attesa di nome e
+# sprite definitivi di Salvatore. Bob, Vehra e Garron sono canonici.
+# Il custode del Magazzino e' stato ELIMINATO (30 dicembre 2026): nel
+# Magazzino non c'e' nessun NPC, solo le funzioni di deposito.
 const VEYRATH_NPCS={
  "bob":{"name":"Bob, il sindaco","sprite":"res://assets/npc/bob_mayor_drunk.png","lines":[
   "Benvenuti a Veyrath. Sono Bob, il sindaco: tengo insieme la città, i registri e, nei giorni buoni, anche le mie ginocchia.",
@@ -1553,10 +1617,9 @@ const VEYRATH_NPCS={
  "vehra":{"name":"Vehra, la più anziana di Veyrath","sprite":"res://assets/npc/vehra_front.png","lines":[
   "Sono Vehra, la più anziana di Veyrath e la moglie di Bob. Ora sto al Portale: da qui cambi continente, vai al Fiume della Vita oppure equipaggi le rune del party.",
   "Le rune potenziano tutto il party, non un solo eroe. Hai 5 slot: in Equipaggia rune tocchi uno slot, poi una runa posseduta. La collezione è di 60 rune: 30 Comuni, 20 Rare e 10 Epiche. Quelle equipaggiate restano attive in combattimento.",
-  "Le rune si ottengono solo al Fiume della Vita. È un miniboss: drafti Tank, DPS e Supporto come in spedizione, ma senza Patto col Diavolo, e combatti contro 3 eroi a caso, bluastri: sono echi, non i veri eroi.",
-  "Il Fiume ha 3 difficoltà. Normale: richiede Account Lv 15, nemici Lv 20, drop runa Comune. Difficile: Account Lv 35, nemici Lv 40, runa Rara. Mortale: Account Lv 65, nemici Lv 70, runa Epica. Sotto il livello richiesto non puoi entrare.",
-  "Se vinci al Fiume ottieni 1 runa garantita della rarità della difficoltà, mai un doppione, più oro, Schegge, XP account, 3 Stelle Gialle e 1 Stella Nera da miniboss. Se perdi, non perdi loot e le rune già tue restano tue.",
-  "Consiglio da vecchia: prima equipaggia le rune migliori che hai, poi scegli la difficoltà del Fiume in base al tuo livello account. E se Bob ti chiede dove sono, digli che il Portale non si guarda da solo."]},
+  "Le rune si ottengono solo al Fiume della Vita: 100 piani da scendere, accessibile da subito. Drafti Tank, DPS e Supporto come in spedizione, ma senza Patto col Diavolo, e combatti contro eroi bluastri: sono echi, non i veri eroi.",
+  "A fine piano prendi una reliquia temporanea, e puoi averne quante ne vuoi: durano solo nella discesa. Ogni 3 piani droppa una runa. Se perdi, le rune già tue restano tue.",
+  "Consiglio da vecchia: prima equipaggia le rune migliori che hai, poi scendi. E se Bob ti chiede dove sono, digli che il Portale non si guarda da solo."]},
  # Garron: alla prima interazione al Fabbro parte il dialogo canonico
  # completo (GARRON_VEYRATH_DIALOGUE, testo esatto di Salvatore); le battute
  # qui sotto sono solo frasi esatte di quel dialogo, per le chiacchierate dopo.
@@ -1568,11 +1631,7 @@ const VEYRATH_NPCS={
   "Pozione Grande: cura il 50% degli HP. Costa 100 oro, ma morire costa molto di più. Ho fatto i conti, e i conti tornano sempre a mio favore.",
   "Non vendo dadi. L'ultima volta un dado ha deciso di vendere me.",
   "Comprate prima di partire. Le pozioni lasciate qui non curano nessuno, anche se ci provano con grande impegno.",
-   "Niente dadi unici e niente reliquie permanenti: quelli li strappate ai boss. Io vendo solo modi onesti per non morire. Quasi onesti."]},
- "custode":{"name":"Il Custode del Magazzino","sprite":"","lines":[
-  "Qui il bottino estratto è al sicuro. Quello rimasto in spedizione, invece, appartiene ancora al destino. E il destino non fa magazzino.",
-  "Ogni scatola è etichettata. Tranne quella che sussurra: per lei non ho trovato una categoria.",
-  "Se riportate qualcosa di maledetto, avvisatemi prima. Mi serve il guanto buono."]}}
+   "Niente dadi unici e niente reliquie permanenti: quelli li strappate ai boss. Io vendo solo modi onesti per non morire. Quasi onesti."]}}
 func npc_sprite(path,pos,sz):
  var t=TextureRect.new(); t.texture=load(path); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.position=pos; t.size=sz; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(t); return t
 func show_veyrath_npc(id,back_fn):
@@ -1791,22 +1850,20 @@ func npc_choice_dialog(title_text,body,has_item,yes_fn,sprite="res://assets/npc/
  var yes=overlay_button("Sì" if has_item else "Sì\n(oggetto non disponibile)",Vector2(tx,dp.y+dh-104),Vector2(bw,72),yes_fn,22 if not has_item else 27)
  yes.disabled=not has_item
  overlay_button("No",Vector2(tx+bw+16,dp.y+dh-104),Vector2(bw,72),show_village,27)
-# Dialogo canonico di Salvatore (29 dicembre 2026): primo incontro con
-# Garron Ironhand davanti alla forgia devastata del Villaggio di Lordran.
-# Testo ESATTO, narrazione e didascalie incluse; le pagine raggruppano
-# didascalia + battuta seguente senza cambiare una parola. Le due domande
-# del giocatore sono i pulsanti che portano alle risposte di Garron.
+# Dialogo Garron primo incontro (Salvatore 29 dicembre 2026), accorciato
+# del ~25% il 30 dicembre 2026 su sua delega ("decide Muse cosa tenere").
+# Pagine, domande-pulsante e informazioni essenziali invariati.
 const GARRON_FIRST_DIALOGUE=[
- {"text":"[NARRAZIONE]\nVillaggio di Lordran. Davanti a una fucina spenta e devastata: mattoni rotti, incudine capovolta, carbone sparso. Garron Ironhand è in piedi davanti al disastro. Pipa spenta in bocca. Grembiule nero pulito, in contrasto con la cenere. Guarda la forgia senza espressione. Non si volta subito quando il giocatore si avvicina.]","button":"Continua"},
- {"text":"GARRON:\n\"Non ho niente da vendere. La bottega è chiusa. Come vedi.\"\n\n[Pausa. Si volta lentamente. Ha gli occhi di chi non dorme da giorni.]\n\n\"Mi chiamo Garron Ironhand. Sono il fabbro di questo villaggio. O lo ero. Fino a tre giorni fa.\"","button":"Continua"},
- {"text":"[Indica la forgia con un cenno del capo. Non con la mano. La mano resta sulla cintura.]\n\n\"Questa era la mia forgia. L'ho costruita io, quarant'anni fa. Mattone per mattone. Condotto del soffio, rivestimento, incudine, tutto. Ci ho forgiato le armi di tre generazioni di questo villaggio. Cavalieri, contadini, guardie. Tutti.\"","button":"Continua"},
- {"text":"[Pausa. Toglie la pipa. La guarda. La rimette in bocca senza accenderla.]\n\n\"Tre giorni fa sono arrivati i cavalieri del Castello. Quelli con l'armatura buona. Hanno detto che dovevano 'ispezionare'. Non so cosa cercassero. Non so se cercassero qualcosa. So che sono entrati, hanno preso il mio martello dall'incudine, e poi hanno distrutto la forgia. A calci. Metodicamente. Come se fosse un lavoro.\"","button":"Continua"},
- {"text":"[Pausa più lunga. Il vento muove la cenere.]\n\n\"Poi sono andati nella Caverna. Con il mio martello. E ci sono ancora. Non so cosa ci facciano. Non so perché. So che il mio martello è là dentro, e che loro sono là dentro, e che io sono qui, senza niente.\"","button":"Continua"},
- {"text":"[Guarda il giocatore. Voce piatta, senza autocommiserazione.]\n\n\"Non ti sto chiedendo niente. Ti sto spiegando perché non posso aiutarti. Se sei qui per un'arma, vai al Castello. Hanno armi. Hanno anche il mio martello. Ma non te lo daranno. Non danno niente a nessuno. Prendono. È quello che fanno.\"","button":"Perché non vai tu nella Caverna?"},
- {"text":"GARRON:\n\"Perché sono un fabbro, non un guerriero. Non ho l'armatura. Non ho la spada. Non ho nemmeno il martello, che è l'unico attrezzo che so usare per difendermi. E perché nella Caverna non ci sono solo i cavalieri. Ci sono le creature. E le creature non ragionano. I cavalieri almeno hanno un motivo, per quanto idiota. Le creature uccidono perché esistono. Io non sono fatto per quel posto.\"","button":"Cosa farai adesso?"},
- {"text":"GARRON:\n\"Me ne vado. Non posso restare. Senza forgia non sono un fabbro. Sono un uomo con un grembiule. E un uomo con un grembiule, in un villaggio di contadini, è un peso.\"\n\n[Pausa.]\n\n\"Ho sentito che a Veyrath la Gilda cerca un fabbro. Un fabbro vero. Non un ciarlatano. Io ho quarant'anni di lavoro alle spalle. Posso fare il loro fabbro. Posso potenziare le loro fiale, i loro dadi, quello che serve. Ma non è una scelta. È l'unica cosa che mi resta. Vado perché non ho alternative. Non perché Veyrath mi piaccia. Non so nemmeno come sia.\"","button":"Continua"},
- {"text":"[Si sistema il grembiule. Gesto meccanico, da chi lo fa da una vita.]\n\n\"Se trovi il mio martello nella Caverna, portamelo. Non è una richiesta. È un favore. Ti darò quello che posso. Ho una fiala di Estus. Funziona. È l'unica cosa di valore che mi è rimasta. Se mi riporti il martello, è tua.\"","button":"Continua"},
- {"text":"[Pausa. Si volta di nuovo verso la forgia.]\n\n\"Se non lo trovi, pazienza. Me ne vado lo stesso. Ma con il martello è meglio. Per tutti.\"\n\n[Non aggiunge altro. Resta a guardare la forgia.]","button":"Concludi dialogo"}]
+ {"text":"[NARRAZIONE]\nVillaggio di Lordran. Davanti a una fucina spenta e devastata: mattoni rotti, incudine capovolta, carbone sparso. Garron Ironhand guarda il disastro, pipa spenta in bocca, grembiule nero pulito in contrasto con la cenere. Non si volta subito quando ti avvicini.]","button":"Continua"},
+ {"text":"GARRON:\n\"Non ho niente da vendere. La bottega è chiusa. Come vedi.\"\n\n[Pausa. Si volta lentamente: occhi di chi non dorme da giorni.]\n\n\"Garron Ironhand, fabbro di questo villaggio. O lo ero, fino a tre giorni fa.\"","button":"Continua"},
+ {"text":"[Indica la forgia con un cenno del capo; la mano resta sulla cintura.]\n\n\"Questa era la mia forgia. L'ho costruita quarant'anni fa, mattone per mattone: condotto del soffio, rivestimento, incudine, tutto. Ci ho forgiato le armi di tre generazioni: cavalieri, contadini, guardie. Tutti.\"","button":"Continua"},
+ {"text":"[Toglie la pipa, la guarda, la rimette in bocca senza accenderla.]\n\n\"Tre giorni fa i cavalieri del Castello sono venuti a 'ispezionare'. Non so cosa cercassero. Hanno preso il mio martello dall'incudine e distrutto la forgia. A calci. Metodicamente, come un lavoro.\"","button":"Continua"},
+ {"text":"[Pausa più lunga. Il vento muove la cenere.]\n\n\"Poi sono andati nella Caverna, con il mio martello, e ci sono ancora. Non so perché: so che è là dentro, loro sono là dentro, e io sono qui, senza niente.\"","button":"Continua"},
+ {"text":"[Guarda il giocatore, voce piatta, senza autocommiserazione.]\n\n\"Non ti chiedo niente: ti spiego perché non posso aiutarti. Cerchi un'arma? Vai al Castello: hanno armi e il mio martello, ma non danno niente a nessuno. Prendono: è quello che fanno.\"","button":"Perché non vai tu nella Caverna?"},
+ {"text":"GARRON:\n\"Perché sono un fabbro, non un guerriero. Niente armatura, niente spada, nemmeno il martello, per difendermi. E nella Caverna ci sono le creature, e le creature non ragionano: i cavalieri hanno un motivo, per quanto idiota; le creature uccidono perché esistono.\"","button":"Cosa farai adesso?"},
+ {"text":"GARRON:\n\"Me ne vado. Senza forgia non sono un fabbro: sono un uomo con un grembiule, e in un villaggio di contadini è un peso.\"\n\n[Pausa.]\n\n\"A Veyrath la Gilda cerca un fabbro vero, non un ciarlatano. Ho quarant'anni di lavoro: posso potenziare fiale e dadi. Non è una scelta, è l'unica cosa che mi resta. Non so nemmeno come sia, Veyrath.\"","button":"Continua"},
+ {"text":"[Si sistema il grembiule.]\n\n\"Se trovi il mio martello nella Caverna, portamelo: non è una richiesta, è un favore. Ti darò quello che posso: una fiala di Estus. Funziona, ed è l'unica cosa di valore che mi resta. Riportamelo, ed è tua.\"","button":"Continua"},
+ {"text":"[Si volta di nuovo verso la forgia.]\n\n\"Se non lo trovi, pazienza: me ne vado lo stesso. Ma con il martello è meglio. Per tutti.\"\n\n[Non aggiunge altro: resta a guardare la forgia.]","button":"Concludi dialogo"}]
 func show_garron_welcome(step=0):
  garron_first_step=clampi(step,0,GARRON_FIRST_DIALOGUE.size()-1); screen="garron_first_dialogue"; begin_overlay("res://assets/backgrounds/village_blacksmith_interior.jpg",.30); play_music("lordran")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
@@ -1825,36 +1882,35 @@ func show_garron_welcome(step=0):
    state.garron_met=true; state["garron_first_dialogue_seen"]=true; save_game(); show_village()
   else: show_garron_welcome(garron_first_step+1)
  overlay_button(line.button,Vector2(px+28,py+ph-88),Vector2(pw-56,68),next_fn,27)
-# Dialoghi canonici di Salvatore (29 dicembre 2026): consegna del martello
-# nel Villaggio e Garron a Veyrath. Testo ESATTO, narrazione e didascalie
-# incluse (spelling 'Vhera' incluso); le pagine raggruppano didascalia +
-# battuta seguente senza cambiare una parola. A Veyrath le tre domande del
-# giocatore sono i pulsanti che portano alle risposte di Garron.
+# Consegna martello (Salvatore 29 dicembre 2026) accorciata del ~25% il
+# 30 dicembre su sua delega; ricompensa Estus +25 XP invariata.
+# Dialogo Garron a Veyrath: testo ESATTO; pagine "gabbia di matti" sostituite
+# il 30 dicembre 2026 con la versione tagliata da Salvatore (15 -> 13 pagine;
+# "Sei. Io." segue "Tre" di proposito, non rinumerare).
+# A Veyrath le tre domande del giocatore sono i pulsanti delle risposte.
 # Discrepanza nota, NON risolta qui: nei dialoghi Garron dice che se ne va
 # anche senza martello, ma la meccanica lo sposta a Veyrath (e regala
 # l'Estus) solo alla consegna del martello. Decisione di Salvatore.
 const GARRON_HAMMER_DIALOGUE=[
- {"text":"[NARRAZIONE]\nGarron vede il martello. Non dice niente. Non si muove. Lo guarda per cinque secondi buoni. Poi allunga la mano. Prende il martello. Lo soppesa. Lo pulisce con il panno giallo/ocra alla cintura, lentamente, senza fretta. Poi lo guarda di nuovo.]","button":"Continua"},
- {"text":"GARRON:\n\"Questo è il mio martello.\"\n\n[Pausa. Lo rigira. Trova il graffio sul manico.]\n\n\"Questo graffio. L'ho fatto io. Da giovane. Per sbaglio. Con un chiodo. Avevo vent'anni. Non sapevo niente. Ho imparato. Ma il graffio è rimasto. È la prova che questo martello è mio. Che è sempre stato mio.\"","button":"Continua"},
- {"text":"[Alza lo sguardo sul giocatore. Per la prima volta, l'espressione cambia. Non sorride. Ma qualcosa si allenta.]\n\n\"Grazie.\"\n\n[Pausa. Non aggiunge altro per qualche secondo. Poi riprende, tono pratico.]\n\n\"Come promesso. L'Estus.\"","button":"Continua"},
- {"text":"[Tira fuori la fiala. La porge con entrambe le mani. Gesto formale. Da artigiano a cliente. Da uomo a uomo.]\n\n\"Non è molto. Una fiala. Cura le ferite. Non so come funzioni. Nessuno lo sa. Ma funziona. È l'unica cosa di valore che avevo. Ora è tua. Non è un regalo. È un pagamento. Un favore si paga.\"","button":"Continua"},
- {"text":"[Pausa. Si guarda intorno. Il villaggio. La forgia distrutta. I cavalieri in lontananza.]\n\n\"Io me ne vado. Oggi stesso. Ho già preparato le cose. Non ho molto. Un martello, un grembiule, pochi attrezzi. Il resto l'hanno distrutto loro.\"","button":"Continua"},
- {"text":"[Guarda il giocatore dritto negli occhi.]\n\n\"Veyrath. La Gilda. Cercano un fabbro. Io sono un fabbro. Il migliore che questo villaggio abbia mai avuto. E questo villaggio non ha più bisogno di me, perché non ha più una forgia.\"","button":"Continua"},
- {"text":"[Pausa.]\n\n\"Se passi da Veyrath, cercami. Avrò aperto bottega. Non so dove. Non so come. Ma avrò aperto bottega. È quello che faccio. È quello che sono.\"","button":"Continua"},
- {"text":"[Si sistema il martello alla cintura. Gesto lento, deliberato. Poi guarda il giocatore un'ultima volta.]\n\n\"Grazie. Per il martello. E per essere entrato nella Caverna. Non so cosa ci hai trovato dentro. Non voglio saperlo. Ma so che ci sei entrato. E che ne sei uscito. Con il mio martello. Questo basta.\"","button":"Continua"},
- {"text":"[Si volta e si incammina verso l'uscita del villaggio. Non si volta indietro.]","button":"Concludi · Estus 3 cariche: cura 75% di 1 eroe, anche rianimando · +25 XP"}]
+ {"text":"[NARRAZIONE]\nGarron vede il martello. Non dice niente, non si muove: lo guarda per cinque secondi buoni. Poi lo prende, lo soppesa, lo pulisce col panno alla cintura e lo guarda di nuovo.]","button":"Continua"},
+ {"text":"GARRON:\n\"Questo è il mio martello.\"\n\n[Pausa. Lo rigira, trova il graffio sul manico.]\n\n\"L'ho fatto io da giovane, per sbaglio, con un chiodo. Avevo vent'anni: ho imparato, ma il graffio è rimasto. È la prova che è mio, che è sempre stato mio.\"","button":"Continua"},
+ {"text":"[Alza lo sguardo: non sorride, ma qualcosa si allenta.]\n\n\"Grazie.\"\n\n[Pausa. Poi riprende, tono pratico.]\n\n\"Come promesso: l'Estus.\"","button":"Continua"},
+ {"text":"[Porge la fiala con entrambe le mani.]\n\n\"Una fiala: cura le ferite. Non so come funzioni, nessuno lo sa, ma funziona. Era l'unica cosa di valore che avevo; ora è tua. Non è un regalo, è un pagamento: un favore si paga.\"","button":"Continua"},
+ {"text":"[Si guarda intorno.]\n\n\"Me ne vado oggi stesso, ho già preparato le cose. Ho poco: martello, grembiule, pochi attrezzi. Il resto l'hanno distrutto loro.\"","button":"Continua"},
+ {"text":"[Guarda il giocatore dritto negli occhi.]\n\n\"Veyrath, la Gilda: cercano un fabbro, e io sono un fabbro, il migliore di questo villaggio. Che non ha più bisogno di me: non ha più una forgia.\"","button":"Continua"},
+ {"text":"[Pausa.]\n\n\"Se passi da Veyrath, cercami: avrò aperto bottega. Non so dove o come, ma l'avrò aperta: è quello che faccio.\"","button":"Continua"},
+ {"text":"[Si sistema il martello alla cintura, lento e deliberato.]\n\n\"Grazie: per il martello, e per essere entrato nella Caverna. Non voglio sapere cosa ci hai trovato: ci sei entrato e ne sei uscito col mio martello. Basta.\"","button":"Continua"},
+ {"text":"[Si incammina verso l'uscita del villaggio, senza voltarsi indietro.]","button":"Concludi · Estus 3 cariche: cura 75% di 1 eroe, anche rianimando · +25 XP"}]
 const GARRON_VEYRATH_DIALOGUE=[
  {"text":"[NARRAZIONE]\nVeyrath. La bottega del Fabbro è aperta. Garron è al lavoro. Il martello è al suo posto. L'incudine è pulita. Ogni cosa è al suo posto. La forgia qui è nuova, o quasi. Garron l'ha rimessa in piedi da solo. Lavora senza sosta. Non alza lo sguardo quando il giocatore entra.]","button":"Continua"},
  {"text":"GARRON:\n\"Un momento.\"\n\n[Continua a lavorare. Colpi ritmici. Poi si ferma. Posa il martello. Si pulisce le mani sul grembiule. Si volta.]\n\n\"Ah. Sei tu. Bene. La bottega è aperta. Il martello è qui. L'incudine è qui. Io sono qui. Tutto è dove deve essere. È una sensazione strana. Non ci sono abituato.\"","button":"Continua"},
  {"text":"[Pausa. Si avvicina al banco di lavoro.]\n\n\"Posso potenziarti l'Estus. Posso potenziarti i dadi. Non chiedermi come si potenzia un dado. Non lo so. So che funziona. Lo faccio. Funziona. È il mio mestiere. Non discuto il mestiere. Lo pratico.\"","button":"Come funziona il Fabbro?"},
  {"text":"GARRON:\n\"Mi porti l'Estus, io lo potenzio. Mi porti i dadi, io li potenzio. Mi porti i materiali, io li uso. È un rapporto semplice. Di lavoro. Come dovrebbe essere. Non serve altro.\"","button":"Cosa pensi di Veyrath?"},
  {"text":"GARRON:\n\"Non ho tempo per pensarci. Lavoro.\"\n\n[Pausa. Poi, più lentamente, come se stesse scegliendo le parole:]\n\n\"Ma se proprio vuoi saperlo. Te lo dico. Una volta. Poi non me lo chiedere più.\"","button":"Continua"},
- {"text":"[Posa il martello sull'incudine. Si asciuga le mani. Guarda il giocatore. Voce bassa, ferma, senza enfasi.]\n\n\"Veyrath è una gabbia di matti. Non è un'offesa. È una descrizione. Ho visto cose, qui, che non augurerei a nessuno. Te le elenco. Perché tu possa capire dove sei finito.\"","button":"Continua"},
- {"text":"[Alza un dito. Gesto lento, senza teatralità.]\n\n\"Uno. Il sindaco beve. Non beve come beve un uomo. Beve come beve un mondo. L'ho visto firmare un modulo con una tazza in mano. Il modulo era bagnato. La firma era illeggibile. Lui ha detto che andava bene. Non andava bene. Ho controllato. Non andava bene. Non ho detto niente. Non è compito mio.\"","button":"Continua"},
- {"text":"[Secondo dito.]\n\n\"Due. Sua moglie. Vhera. Non ricordo cosa fa. Non ricordo cosa dice. Non ricordo se è viva o se è un'idea. L'ultima volta che l'ho vista mi ha chiesto di sposarla. O di pagarle da bere. Non ricordo. Forse entrambe. Come dice lei. Non ho risposto. Non c'era niente da rispondere.\"","button":"Continua"},
- {"text":"[Terzo dito.]\n\n\"Tre. I cavalieri. Tanti. Rumorosi. Nessuno sa cosa vogliono. Uno mi ha chiesto di forgiargli una spada 'che faccia paura'. Gli ho chiesto 'a chi'. Non lo sapeva. Gli ho fatto una spada normale. È contento. Non so perché. Sono gli stessi cavalieri che mi hanno rubato il martello e rotto la forgia. Sono gli stessi che si sono installati nella Caverna come se fosse un albergo. Non ho niente da aggiungere su di loro. Ho detto tutto.\"","button":"Continua"},
- {"text":"[Quarto dito.]\n\n\"Quattro. I francesi. Tagliano teste. Non ho niente contro i francesi. Ma tagliano teste. E non è un modo di dire. Tagliano. Teste. Con la ghigliottina. In piazza. E poi bevono. E poi tagliano ancora. Non capisco. Non voglio capire. Non è compito mio capire. È compito mio lavorare.\"","button":"Continua"},
- {"text":"[Quinto dito.]\n\n\"Cinque. I demoni. Ci sono i demoni, adesso. A Veyrath. Servono ai tavoli. Uno mi ha chiesto se voglio 'qualcosa di caldo'. Ho detto no. Ha detto 'come vuole'. È stato gentile. Non mi fido. Non mi fido di nessuno che sorride mentre serve ai tavoli. Nessuno sorride mentre serve ai tavoli. Nessuno.\"","button":"Continua"},
+ {"text":"[Pausa. Posa il martello sull'incudine. Si asciuga le mani. Guarda il giocatore.]\n\n\"Veyrath è una gabbia di matti. Non è un'offesa. È una descrizione. Ho visto cose, qui, che non augurerei a nessuno. Te ne racconto alcune. Perché tu possa capire dove sei finito.\"","button":"Continua"},
+ {"text":"[Alza un dito. Gesto lento, senza teatralità.]\n\n\"Uno. Il sindaco. Bob. Beve. Non beve come beve un uomo. Beve come beve un mondo. L'ho visto firmare un modulo con una tazza in mano. Il modulo era bagnato. La firma era illeggibile. Lui ha detto che andava bene. Non andava bene. Ho controllato. Non andava bene. Non ho detto niente. Non è compito mio.\"","button":"Continua"},
+ {"text":"[Secondo dito.]\n\n\"Due. Sua moglie. Vhera. La vecchia. Non ricordo cosa fa. Non ricordo cosa dice. Non ricordo nemmeno perché continui a girare per Veyrath. L'ultima volta che è entrata qui mi ha chiesto se fossi sposato. Ho detto di no. Mi ha chiesto perché. Ho detto che lavoravo. Mi ha risposto che anche suo marito lavorava. Non sapevo cosa rispondere. Non volevo saperlo.\"","button":"Continua"},
+ {"text":"[Terzo dito.]\n\n\"Tre. Il portale. Nessuno sa esattamente dove porti. Nessuno sa cosa ci sia dall'altra parte. Eppure continuano a entrarci. Ho chiesto a uno cosa avesse trovato. Mi ha risposto che aveva visto cose indicibili. Gli ho chiesto di descriverle. Ha detto che non poteva. Gli ho chiesto se almeno avesse recuperato qualcosa. Mi ha mostrato una patata. Una patata. Ha rischiato la vita per una patata. Non l'ho comprata.\"","button":"Continua"},
  {"text":"[Abbassa la mano. Pausa.]\n\n\"Sei. Io. Sono l'unico qui che non ha bisogno di uno psicologo. E questo, in un posto come questo, è una malattia. Perché se sei l'unico sano in una gabbia di matti, il problema non sono i matti. Il problema sei tu. Che ci sei rimasto. O che ci sei finito. Non sono rimasto. Sono finito. C'è una differenza. Ricordatelo.\"","button":"Continua"},
  {"text":"[Pausa. Prende il martello. Torna all'incudine.]\n\n\"Ho detto tutto. Non aggiungo altro. Vuoi potenziare qualcosa o no. Perché io ho lavoro da fare.\"","button":"Perché sei rimasto?"},
  {"text":"GARRON:\n\"Non sono rimasto. Sono finito. I cavalieri mi hanno rotto la forgia a Lordran. Mi hanno lasciato senza niente. Sono venuto qui perché non avevo alternative. E perché qualcuno deve pur fare le cose serie, in questo posto. Se crolla Veyrath, crolla tutto il resto. E io non voglio che crolli niente. Ho una dignità. Poca. Ma ce l'ho. E ho un martello. Che è più di quanto abbiano i cavalieri.\"","button":"Continua"},
@@ -1894,50 +1950,26 @@ func show_garron_veyrath_dialogue(step=0):
  garron_paged_dialogue(page.text,"res://assets/backgrounds/blacksmith_interior.jpg","veyrath",page.button,next_fn)
 func show_garron_talk():
  npc_choice_dialog("Garron Ironhand","Allora? Hai trovato il mio martello?",state.get("hammer_found",false) and not state.get("garron_in_veyrath",false),func(): show_garron_hammer_dialogue(0),"res://assets/npc/garron_ironhand_front.png","hammer")
-# Dialoghi canonici famiglia/bambina (JSON di Salvatore, 29 dicembre 2026).
-# Tono SERIO, testo ESATTO; scelte e azioni come da JSON. La ricompensa
-# esistente (+15 XP) resta, dichiarata sul pulsante finale di consegna.
+# Dialoghi famiglia/bambina (JSON di Salvatore, 29 dicembre 2026),
+# accorciati del ~25% il 30 dicembre 2026 su sua delega. Tono SERIO ed
+# esplicito mantenuto ("voglio questo peso"); scelte, azioni, flag e
+# ricompensa +15 XP invariati.
 const FAMILY_DIALOGUES={
- "madre_first_meeting":{"lines":[
-  {"speaker":"Madre","text":"Benvenuto. Perdonate la casa. Non ci è rimasto quasi nulla."},
-  {"speaker":"Madre","text":"Mio marito è stato ucciso dai cavalieri del Papa. Poco fa. Non molto tempo fa. Da allora siamo rimasti solo noi tre."},
-  {"speaker":"Madre","text":"Mio figlio non parla più. Da quel giorno è rimasto muto. Non per paura. Per scelta. Ha deciso che le parole non servono. Non lo correggo. Forse ha ragione."},
-  {"speaker":"Madre","text":"Non so perché siete qui. Se cercate qualcosa, non c'è. Se cercate informazioni, posso darvi quelle. Ma non ho niente da offrire. Niente di valore. Solo loro. E loro non si toccano."}],
+ "madre_first_meeting":{"lines":[{"speaker":"Madre","text":"Benvenuto. Perdonate la casa: non ci è rimasto quasi nulla."}, {"speaker":"Madre","text":"Mio marito è stato ucciso dai cavalieri del Papa, poco fa, non molto tempo fa. Da allora siamo rimasti solo noi tre."}, {"speaker":"Madre","text":"Mio figlio è muto da quel giorno. Non per paura, per scelta: le parole non servono, ha deciso. Forse ha ragione."}, {"speaker":"Madre","text":"Non so perché siete qui. Cercate qualcosa? Non c'è. Informazioni, posso darvele. Niente di valore: solo loro, e non si toccano."}],
   "choices":[{"text":"Cosa è successo esattamente?","next":"madre_what_happened"},{"text":"Posso parlare con la bambina?","next":"madre_allow_daughter"},{"text":"Non vi disturbo oltre.","next":"END"}]},
- "madre_what_happened":{"lines":[
-  {"speaker":"Madre","text":"I cavalieri sono passati per il villaggio. Cercavano qualcosa. Non so cosa. Non lo sanno nemmeno loro, credo. Hanno preso mio marito. Hanno detto che doveva 'rispondere'. Lui non aveva niente da dire. Lui non sapeva niente. Lui faceva il contadino."},
-  {"speaker":"Madre","text":"Non l'ho più rivisto. Mi hanno detto che è morto. Non mi hanno detto dove. Non mi hanno detto come. Non mi hanno lasciato seppellirlo. Non c'è una tomba. Non c'è un posto dove andare. Non c'è niente."},
-  {"speaker":"Madre","text":"Se avete altro da chiedere, chiedete. Ma non a lei. Non alla bambina. Non oggi."}],
+ "madre_what_happened":{"lines":[{"speaker":"Madre","text":"I cavalieri sono passati per il villaggio: cercavano qualcosa. Hanno preso mio marito: doveva 'rispondere'. Lui non sapeva niente, era un contadino."}, {"speaker":"Madre","text":"Non l'ho più rivisto. Mi hanno detto che è morto, non dove, non come. Non me l'hanno lasciato seppellire: nessuna tomba, niente."}, {"speaker":"Madre","text":"Se avete altro da chiedere, chiedete. Ma non a lei, non alla bambina. Non oggi."}],
   "next":"madre_first_meeting"},
- "madre_allow_daughter":{"lines":[
-  {"speaker":"Madre","text":"Parlate piano. E ascoltatela. Se vi chiede qualcosa, non promettete se non potete mantenere. Qui, le promesse non si mantengono. Non più."}],
+ "madre_allow_daughter":{"lines":[{"speaker":"Madre","text":"Parlate piano e ascoltatela. Se vi chiede qualcosa, non promettete se non potete mantenere: qui le promesse non si mantengono più."}],
   "next":"bambina_first_meeting"},
- "bambina_first_meeting":{"lines":[
-  {"speaker":"Bambina","text":"I cavalieri sono passati da poco. Hanno ucciso papà. E mi hanno rubato il mio orso di pezza."},
-  {"speaker":"Bambina","text":"Se lo trovate, per favore, riportatemelo. Dicono che un mostro enorme nella Palude abbia inghiottito le cose dei cavalieri. Il mio orso era tra le loro cose, credo. Non lo so. Ma lo dicono."},
-  {"speaker":"Bambina","text":"Era l'unica cosa che mi faceva dormire tranquilla. Senza l'orso, la notte non riesco a chiudere gli occhi. Perché quando li chiudo... vedo delle cose."},
-  {"speaker":"Bambina","text":"Se lo trovate, riportatemelo. Per favore. Non ho altro da chiedervi. Non ho altro da dare in cambio. Ma se lo trovate... io... vi sarò grata. Per sempre."}],
+ "bambina_first_meeting":{"lines":[{"speaker":"Bambina","text":"I cavalieri sono passati da poco: hanno ucciso papà e mi hanno rubato l'orso di pezza."}, {"speaker":"Bambina","text":"Se lo trovate, riportatemelo. Un mostro enorme nella Palude ha inghiottito le cose dei cavalieri: l'orso era tra quelle, credo."}, {"speaker":"Bambina","text":"Era l'unica cosa che mi faceva dormire tranquilla. Senza, la notte non chiudo gli occhi: quando li chiudo vedo delle cose."}, {"speaker":"Bambina","text":"Per favore, riportatemelo. Non ho altro da chiedervi né da dare in cambio, ma vi sarò grata. Per sempre."}],
   "choices":[{"text":"Lo troverò.","next":"accept_quest"},{"text":"Non prometto niente.","next":"no_promise"}]},
- "accept_quest":{"lines":[{"speaker":"Bambina","text":"Grazie. Grazie. Non dimenticherò. Non dimentico mai."}],"action":"start_quest_bear","next":"END"},
- "no_promise":{"lines":[{"speaker":"Bambina","text":"Va bene. Grazie lo stesso. È più di quanto facciano gli altri."}],"next":"END"},
- "bambina_return_empty":{"lines":[
-  {"speaker":"Bambina","text":"Allora? Hai trovato il mio orsacchiotto?"},
-  {"speaker":"Bambina","text":"Non importa. Ci avete provato. È più di quanto abbiano fatto gli altri."}],
+ "accept_quest":{"lines":[{"speaker":"Bambina","text":"Grazie. Non dimenticherò: non dimentico mai."}],"action":"start_quest_bear","next":"END"},
+ "no_promise":{"lines":[{"speaker":"Bambina","text":"Va bene. Grazie lo stesso: è più di quanto facciano gli altri."}],"next":"END"},
+ "bambina_return_empty":{"lines":[{"speaker":"Bambina","text":"Allora? Hai trovato il mio orsacchiotto?"}, {"speaker":"Bambina","text":"Non importa: ci avete provato. È più di quanto abbiano fatto gli altri."}],
   "next":"END"},
- "bambina_delivery":{"lines":[
-  {"speaker":"Bambina","text":"Il mio orsetto... grazie. Grazie davvero."},
-  {"speaker":"Bambina","text":"Uno dei cavalieri me l'aveva preso. Prima di portarmelo via. Prima di andarsene."},
-  {"speaker":"Bambina","text":"Mi ha fatto del male. Una cosa che fanno solo i cattivi. Mi ha toccata... dove non si tocca. E io non l'ho detto a nessuno. Solo a mamma. Non l'ho detto a papà. Non ho fatto in tempo a dirlo a papà."},
-  {"speaker":"Bambina","text":"Da allora non riesco a dimenticare la sua faccia. La vedo quando chiudo gli occhi. La vedo quando sono sveglia. La vedo sempre. Ma ora ho il mio orso. E quando lo stringo... la faccia si allontana un po'. Non sparisce. Ma si allontana."},
-  {"speaker":"Bambina","text":"Ora, almeno, potrò stringere di nuovo il mio orso. E forse stanotte riuscirò a dormire. Forse."},
-  {"speaker":"Madre","text":"Grazie. Non so cos'altro dirvi. Grazie."},
-  {"speaker":"Madre","text":"Se passate di nuovo da qui... la porta è aperta. Non abbiamo molto. Ma la porta è aperta."}],
+ "bambina_delivery":{"lines":[{"speaker":"Bambina","text":"Il mio orsetto... grazie. Grazie davvero."}, {"speaker":"Bambina","text":"Uno dei cavalieri me l'aveva preso, prima di portarmelo via. Prima di andarsene."}, {"speaker":"Bambina","text":"Mi ha fatto del male, come fanno solo i cattivi. Mi ha toccata dove non si tocca. L'ho detto solo a mamma: a papà non ho fatto in tempo."}, {"speaker":"Bambina","text":"Da allora vedo la sua faccia quando chiudo gli occhi, e anche da sveglia. La vedo sempre. Ma ora ho il mio orso: quando lo stringo, la faccia si allontana un po'. Non sparisce, ma si allontana."}, {"speaker":"Bambina","text":"Ora potrò stringerlo di nuovo. E forse stanotte riuscirò a dormire. Forse."}, {"speaker":"Madre","text":"Grazie. Non so cos'altro dirvi. Grazie."}, {"speaker":"Madre","text":"Se passate di nuovo da qui, la porta è aperta. Non abbiamo molto, ma è aperta."}],
   "action":"complete_quest_bear","next":"END"},
- "madre_post_quest":{"lines":[
-  {"speaker":"Madre","text":"Sta dormendo. È la prima volta da settimane. Non so se sia per l'orso. O per voi. O per il fatto che qualcuno, finalmente, ha fatto qualcosa di buono. Non importa. Dorme. Questo basta."},
-  {"speaker":"Madre","text":"I cavalieri torneranno. Lo so. Non so quando. Ma torneranno. Prendono sempre. È quello che fanno. E io non potrò fermarli. Non ho niente per fermarli. Non ho niente."},
-  {"speaker":"Madre","text":"Ma voi sì. Voi avete qualcosa. Non so cosa. Non so chi siete. Ma avete qualcosa. E io vi ho visto tornare dalla Palude con l'orso di mia figlia. Questo mi basta per credervi."},
-  {"speaker":"Madre","text":"Se i cavalieri torneranno... e se voi sarete qui... non vi chiedo di combattere per noi. Non vi chiedo niente. Ma se sarete qui... forse loro non torneranno. O forse torneranno e andrà diversamente. Non lo so. Non so niente. Ma so che voi siete qui. E questo, per oggi, basta."}],
+ "madre_post_quest":{"lines":[{"speaker":"Madre","text":"Sta dormendo: è la prima volta da settimane. Per l'orso, per voi, o perché qualcuno ha fatto qualcosa di buono: non so. Dorme, basta."}, {"speaker":"Madre","text":"I cavalieri torneranno, lo so, non so quando. Prendono sempre: è quello che fanno. E io non potrò fermarli, non ho niente per fermarli."}, {"speaker":"Madre","text":"Ma voi sì, voi avete qualcosa. Non so cosa, non so chi siete, ma vi ho visto tornare dalla Palude con l'orso di mia figlia. Mi basta per credervi."}, {"speaker":"Madre","text":"Se torneranno e sarete qui, non vi chiedo di combattere. Ma forse non torneranno, o andrà diversamente. Siete qui: per oggi basta."}],
   "next":"END"}}
 func family_dialogue_end(id):
  village_prompt_suppress="casa"
@@ -2162,7 +2194,7 @@ func show_item_panel(context):
  for i in ids.size():
   var item=merchant_item(ids[i]); var owned=item_count(ids[i])
   var b=overlay_button("%s x%d\n%s"%[item.name,owned,item.desc],Vector2(px+24+(i%cols)*(bw+24),py+72+int(i/cols)*bh),Vector2(bw,bh-10),func(): use_item(item.id,context),19)
-  b.alignment=HORIZONTAL_ALIGNMENT_LEFT; b.disabled=owned<=0 or (context=="combat" and item_used_round==combat_round) or (ids[i]=="lockpick_kit") or (ids[i]=="fractured_compass" and not (context in ["map","map2","map3"]))
+  b.alignment=HORIZONTAL_ALIGNMENT_LEFT; b.disabled=owned<=0 or (context=="combat" and item_used_round==combat_round) or (ids[i]=="lockpick_kit") or (ids[i]=="return_bone" and combat_context=="river") or (ids[i]=="fractured_compass" and not (context in ["map","map2","map3"]))
  overlay_button("Chiudi",Vector2(px+pw/2-150,py+ph-72),Vector2(300,58),func(): close_item_panel(context),25)
 func close_item_panel(context):
  item_panel_open=false
@@ -2172,8 +2204,8 @@ func close_item_panel(context):
  elif context=="map3": show_macro3_map()
  else: show_castle()
 func show_storage():
- var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione.\n\nInventario consumabili (max 99 per oggetto):\n"+inventory_text(),"res://assets/backgrounds/storage_interior.jpg")
- npc_talk_button("custode",r,show_storage); building_back(r)
+ var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione. Qui non c'è nessuno: solo le tue cose, al sicuro.\n\nInventario consumabili (max 99 per oggetto):\n"+inventory_text(),"res://assets/backgrounds/storage_interior.jpg")
+ building_back(r)
 const TALENT_TREES={
  "julian":{"branches":[["Firma — Marchio",[["Marchio Inciso","firma",0],["Marchio Doppio","firma",0],["Marchio Condiviso","firma",0],["Arsené Agisce","firma",0],["Signore del Marchio","firma",0]]],["Difesa — Arsené",[["Arsené Legato","maxhp",0.08],["Arsené Evoluto","incoming",0.08],["Assorbimento Spettrale","incoming_low",0.15],["Eredità","regen",0.01],["Arsené Sovrano","incoming_party",0.08]]],["Maestria — Ombre",[["Ombre Precoci","dmg_early",0.1],["Ombre Affamate","lifesteal",0.06],["Patto Oscuro","dmg_selflow",0.15],["Legione Minore","tris",0.08],["Apoteosi Minore","dmg_die6",0.2]]]],"capstone":["Apoteosi","Marchio potenziato e Arsené al limite massimo: +25% danni di Julian e -10% danni subiti.",0.25]},
  "altair":{"branches":[["Firma — Invisibilità",[["Ombra Silenziosa","dmg_die5",0.08],["Passo del Corvo","dmg",0.06],["Invisibilità Evoluta","dodge",0.08],["Estate","dmg_early",0.12],["Colpo del Corvo","dmg_die6",0.22]]],["Difesa — Ombra",[["Senso Allenato","dodge",0.06],["Riflesso","incoming",0.08],["Passo Leggero","incoming_low",0.15],["Velo del Corvo","regen",0.01],["Intoccabile","dodge",0.1]]],["Maestria — Assassinio",[["Colpo Basso","dmg_low",0.1],["Colpo Doppio","dmg_full",0.12],["Assassinio","dmg_exec",0.18],["Lama Opportunista","kill_heal",0.06],["Esecuzione Silenziosa","dmg_boss",0.15]]]],"capstone":["Colpo del Corvo Supremo","Critico da invisibile devastante: +25% danni di Altair e -10% danni subiti.",0.25]},
@@ -2227,7 +2259,7 @@ func lodgings_role_color(role):
  return Color(.35,.62,1) if role=="Tank" else Color(1,.42,.30) if role=="DPS" else Color(.38,.92,.55)
 func lodgings_panel(pos,size,border):
  var panel=Panel.new(); panel.position=pos; panel.size=size; panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
- var style=gold_panel(Color(.025,.025,.045,.94)); style.border_color=border; style.set_border_width_all(3); panel.add_theme_stylebox_override("panel",style); overlay.add_child(panel); return panel
+ var style=gold_panel(Color(.075,.07,.105,.94)); style.border_color=border; style.set_border_width_all(3); panel.add_theme_stylebox_override("panel",style); overlay.add_child(panel); return panel
 func lodgings_label(text,pos,size,font=20,align=HORIZONTAL_ALIGNMENT_LEFT,color=Color.WHITE):
  var l=overlay_label(text,pos,size,font,align); l.vertical_alignment=VERTICAL_ALIGNMENT_TOP; l.add_theme_color_override("font_color",color); return l
 func lodgings_party_member(id):
@@ -2283,8 +2315,7 @@ func show_lodgings_classes(vs,land):
   var strip_h=minf(240.0,maxf(104.0,ch-250.0)); var strip_y=pos.y+ch-strip_h-14.0; var sw=inner_w/float(ids.size())
   sprite_backdrop(Vector2(pos.x+pad-6,strip_y-4),Vector2(inner_w+12,strip_h+8))
   for j in ids.size():
-   var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%ids[j]); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE; sprite.modulate=SPRITE_BRIGHT
-   sprite.position=Vector2(pos.x+pad+j*sw,strip_y); sprite.size=Vector2(sw,strip_h); overlay.add_child(sprite)
+   hero_front_sprite(ids[j],Vector2(pos.x+pad+j*sw,strip_y),Vector2(sw,strip_h))
   var hit=Button.new(); hit.position=pos; hit.size=Vector2(cw,ch); hit.focus_mode=Control.FOCUS_ALL; hit.tooltip_text=lodgings_class_title(role)
   hit.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,0))); hit.add_theme_stylebox_override("hover",panel_style(Color(col.r,col.g,col.b,.14))); hit.add_theme_stylebox_override("pressed",panel_style(Color(col.r,col.g,col.b,.26))); hit.add_theme_stylebox_override("focus",panel_style(Color(1,.85,.4,.18)))
   var role_copy=role
@@ -2322,10 +2353,9 @@ func show_lodgings_heroes(vs,land):
   if selected:
    var style=panel.get_theme_stylebox("panel").duplicate(); style.set_border_width_all(5); panel.add_theme_stylebox_override("panel",style)
   var member=lodgings_party_member(id)
-  var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%id); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  sprite_backdrop(pos+Vector2(2,2),Vector2(cw*.36+4,ch-4))
-  sprite.modulate=SPRITE_BRIGHT; sprite.position=pos+Vector2(4,4); sprite.size=Vector2(cw*.36,ch-8); overlay.add_child(sprite)
-  var tx=pos.x+cw*.385; var tw2=cw*.60
+  sprite_backdrop(pos+Vector2(2,2),Vector2(cw*.40+4,ch-4))
+  hero_front_sprite(id,pos+Vector2(4,4),Vector2(cw*.40,ch-8))
+  var tx=pos.x+cw*.425; var tw2=cw*.56
   lodgings_label(hero.name,Vector2(tx,pos.y+8),Vector2(tw2,34),21,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.92,.72))
   lodgings_label(HERO_DETAILS[id].class+" · Lv %d"%hero_level(id),Vector2(tx,pos.y+42),Vector2(tw2,28),16,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
   var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero_base_maxhp(id)
@@ -2343,11 +2373,10 @@ func show_lodgings_detail(rect,land):
  var panel=lodgings_panel(rect.position,rect.size,lodgings_role_color(hero.role))
  var style=panel.get_theme_stylebox("panel").duplicate(); style.set_border_width_all(4); panel.add_theme_stylebox_override("panel",style)
  var pad=18.0
- var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%id); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
- var head_h=158.0
- sprite_backdrop(rect.position+Vector2(pad-4,6),Vector2(158,head_h-8))
- sprite.modulate=SPRITE_BRIGHT; sprite.position=rect.position+Vector2(pad,10); sprite.size=Vector2(150,head_h-16); overlay.add_child(sprite)
- var x=rect.position.x+pad+162; var w=rect.size.x-pad*2-162
+ var head_h=182.0
+ sprite_backdrop(rect.position+Vector2(pad-4,6),Vector2(174,head_h-8))
+ hero_front_sprite(id,rect.position+Vector2(pad,8),Vector2(166,head_h-14))
+ var x=rect.position.x+pad+180; var w=rect.size.x-pad*2-180
  lodgings_label(hero.name,Vector2(x,rect.position.y+12),Vector2(w-132,42),32,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
  overlay_button("Scheda ›",Vector2(rect.position.x+rect.size.x-140,rect.position.y+12),Vector2(122,48),func(): lodgings_view="sheet"; play_sfx("click"); show_heroes(),21)
  lodgings_label("%s · %s"%[hero.role,detail.class],Vector2(x,rect.position.y+54),Vector2(w,30),20,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
@@ -2374,7 +2403,7 @@ func sheet_label(parent,text,font=20,color=Color(.93,.93,.96)):
  parent.add_child(l); return l
 func sheet_card(parent,title,color):
  var panel=PanelContainer.new(); panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL; panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
- var style=gold_panel(Color(.025,.025,.045,.94)); style.border_color=color; style.set_border_width_all(3)
+ var style=gold_panel(Color(.075,.07,.105,.94)); style.border_color=color; style.set_border_width_all(3)
  style.content_margin_left=18; style.content_margin_right=18; style.content_margin_top=14; style.content_margin_bottom=14
  panel.add_theme_stylebox_override("panel",style); parent.add_child(panel)
  var box=VBoxContainer.new(); box.add_theme_constant_override("separation",8); box.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_child(box)
@@ -2393,24 +2422,48 @@ func show_hero_sheet(vs,land):
  ensure_progression()
  var id=lodgings_selected; var hero=HEROES[id]; var detail=HERO_DETAILS[id]; var sheet=HERO_SHEETS[id]
  var member=lodgings_party_member(id); var pr=hero_progress(id); var role_col=lodgings_role_color(hero.role)
- # Intestazione fissa: sprite, nome, ruolo, livello, HP/ATK attuali.
- lodgings_panel(Vector2(14,12),Vector2(vs.x-28,150),role_col)
- var sprite=TextureRect.new(); sprite.texture=load("res://assets/heroes/%s_front.webp"%id); sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
- sprite_backdrop(Vector2(20,14),Vector2(132,146))
- sprite.modulate=SPRITE_BRIGHT; sprite.position=Vector2(26,18); sprite.size=Vector2(120,138); overlay.add_child(sprite)
- var hx=160.0; var hw=vs.x-hx-196
- lodgings_label(hero.name,Vector2(hx,20),Vector2(hw,44),34,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
- lodgings_label("Scheda personaggio · %s · %s"%[hero.role,detail.class],Vector2(hx,66),Vector2(hw,32),20,HORIZONTAL_ALIGNMENT_LEFT,role_col)
- var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP massimi %d"%hero_base_maxhp(id)
- lodgings_label("%s · ATK %d · Lv %d/%d (account %d/70)%s"%[hp_text,int(round(hero_atk(id))),pr.level,account_level(),account_level()," · IN PARTY" if not member.is_empty() else ""],Vector2(hx,102),Vector2(hw,32),19,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
- overlay_button("← Eroi",Vector2(vs.x-178,28),Vector2(164,60),func(): lodgings_view="heroes"; play_sfx("click"); show_heroes(),22)
- overlay_button("← Classi",Vector2(vs.x-178,96),Vector2(164,54),func(): lodgings_view="classes"; play_sfx("click"); show_heroes(),20)
+ # Layout responsive (30 dicembre 2026): telefono portrait = testata alta
+ # con sprite grande a sinistra e info a destra; PC landscape = colonna
+ # sprite a tutta altezza a sinistra, scheda scorrevole a destra. Lo sprite
+ # e' ritagliato sulla porzione occupata: riempie il suo spazio.
+ var scroll_rect:Rect2; var footer_x=18.0; var footer_w=vs.x-36
+ if land:
+  var head_w=minf(440.0,vs.x*.36)
+  lodgings_panel(Vector2(14,12),Vector2(head_w,vs.y-24),role_col)
+  var spr_h=vs.y*.56
+  sprite_backdrop(Vector2(24,22),Vector2(head_w-20,spr_h+12))
+  hero_front_sprite(id,Vector2(28,26),Vector2(head_w-28,spr_h))
+  var hy=44+spr_h
+  lodgings_label(hero.name,Vector2(30,hy),Vector2(head_w-32,48),36,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
+  lodgings_label("Scheda personaggio · %s · %s"%[hero.role,detail.class],Vector2(30,hy+50),Vector2(head_w-32,34),20,HORIZONTAL_ALIGNMENT_LEFT,role_col)
+  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP massimi %d"%hero_base_maxhp(id)
+  lodgings_label("%s · ATK %d · Lv %d/%d (account %d/70)%s"%[hp_text,int(round(hero_atk(id))),pr.level,account_level(),account_level()," · IN PARTY" if not member.is_empty() else ""],Vector2(30,hy+86),Vector2(head_w-32,58),19,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
+  var hbw=(head_w-44)/2
+  overlay_button("← Eroi",Vector2(28,vs.y-92),Vector2(hbw,60),func(): lodgings_view="heroes"; play_sfx("click"); show_heroes(),22)
+  overlay_button("← Classi",Vector2(36+hbw,vs.y-92),Vector2(hbw,60),func(): lodgings_view="classes"; play_sfx("click"); show_heroes(),20)
+  scroll_rect=Rect2(head_w+28,12,vs.x-head_w-42,vs.y-112)
+  footer_x=head_w+28; footer_w=vs.x-head_w-42
+ else:
+  var head_h=clampf(vs.y*.30,300.0,410.0)
+  lodgings_panel(Vector2(14,12),Vector2(vs.x-28,head_h),role_col)
+  var spr_w=minf(vs.x*.46,340.0)
+  sprite_backdrop(Vector2(20,18),Vector2(spr_w+10,head_h-24))
+  hero_front_sprite(id,Vector2(24,22),Vector2(spr_w,head_h-32))
+  var hx=spr_w+46.0; var hw=vs.x-hx-30
+  lodgings_label(hero.name,Vector2(hx,26),Vector2(hw,52),38,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
+  lodgings_label("Scheda personaggio\n%s · %s"%[hero.role,detail.class],Vector2(hx,84),Vector2(hw,64),21,HORIZONTAL_ALIGNMENT_LEFT,role_col)
+  var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP massimi %d"%hero_base_maxhp(id)
+  lodgings_label("%s\nATK %d · Lv %d/%d\n(account %d/70)%s"%[hp_text,int(round(hero_atk(id))),pr.level,account_level(),account_level(),"\nIN PARTY" if not member.is_empty() else ""],Vector2(hx,154),Vector2(hw,96),20,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
+  var hbw=(hw-12)/2
+  overlay_button("← Eroi",Vector2(hx,head_h-76),Vector2(hbw,58),func(): lodgings_view="heroes"; play_sfx("click"); show_heroes(),21)
+  overlay_button("← Classi",Vector2(hx+hbw+12,head_h-76),Vector2(hbw,58),func(): lodgings_view="classes"; play_sfx("click"); show_heroes(),19)
+  scroll_rect=Rect2(14,head_h+24,vs.x-28,vs.y-head_h-124)
  # Corpo scorrevole: presentazione breve, poi spiegazione lunga.
- var scroll=ScrollContainer.new(); scroll.position=Vector2(14,174); scroll.size=Vector2(vs.x-28,vs.y-174-100)
+ var scroll=ScrollContainer.new(); scroll.position=scroll_rect.position; scroll.size=scroll_rect.size
  scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; scroll.mouse_filter=Control.MOUSE_FILTER_STOP
  overlay.add_child(scroll)
  var body=VBoxContainer.new(); body.add_theme_constant_override("separation",12); body.mouse_filter=Control.MOUSE_FILTER_IGNORE
- body.custom_minimum_size=Vector2(vs.x-52,0); body.size_flags_horizontal=Control.SIZE_EXPAND_FILL; scroll.add_child(body)
+ body.custom_minimum_size=Vector2(scroll_rect.size.x-24,0); body.size_flags_horizontal=Control.SIZE_EXPAND_FILL; scroll.add_child(body)
  var brief=sheet_card(body,"IN BREVE",Color(1,.88,.58))
  sheet_label(brief,sheet.brief,21)
  sheet_label(brief,"Ruolo %s: %s"%( [hero.role,lodgings_class_desc(hero.role)]),19,Color(.84,.86,.92))
@@ -2420,7 +2473,7 @@ func show_hero_sheet(vs,land):
  var atk=hero_atk(id); var two=hero.role=="DPS" and id!="nix"
  var faces=sheet_card(body,"FACCE NUMERICHE — ATTACCO",Color(1,.62,.48))
  sheet_label(faces,detail.attack,20)
- sheet_label(faces,"Formula: danni = ATK × faccia / 4 (ATK attuale %d), prima di Tris, reliquie, rune, patti e potenziamenti. L'ATK cresce del 2,5%% a ogni livello dell'eroe."%int(round(atk)),19,Color(.84,.86,.92))
+ sheet_label(faces,"Formula: danni = ATK × faccia / 4 (ATK attuale %d), prima di Tris, rune, patti e potenziamenti. L'ATK cresce del 2,5%% a ogni livello dell'eroe."%int(round(atk)),19,Color(.84,.86,.92))
  for face in [2,3,4,5,6]:
   var dmg=int(atk*face/4.0)
   var txt="Faccia %d: circa %d danni"%[face,dmg]
@@ -2432,7 +2485,7 @@ func show_hero_sheet(vs,land):
  var heal=sheet_card(body,"FACCIA CURA",Color(.48,.95,.60))
  sheet_icon_row(heal,"heal",detail.heal,20)
  var heal_pct=25 if id=="vesper" else 10 if hero.role=="Supporto" else 5
- sheet_label(heal,"Con gli HP massimi attuali (%d) sono circa %d HP%s. Le cure non superano mai gli HP massimi e sono modificate da reliquie, rune e patti."%[hero_base_maxhp(id),int(hero_base_maxhp(id)*heal_pct/100.0)," a ogni eroe del party" if hero.role=="Supporto" and id!="vesper" else ""],19,Color(.84,.86,.92))
+ sheet_label(heal,"Con gli HP massimi attuali (%d) sono circa %d HP%s. Le cure non superano mai gli HP massimi e sono modificate da rune e patti."%[hero_base_maxhp(id),int(hero_base_maxhp(id)*heal_pct/100.0)," a ogni eroe del party" if hero.role=="Supporto" and id!="vesper" else ""],19,Color(.84,.86,.92))
  if hero.role=="Supporto" and id!="vesper":
   sheet_label(heal,"Se un compagno è caduto, la Cura di un Supporto lo rianima al 50% HP (massimo 3 rianimazioni per combattimento).",19,Color(.84,.86,.92))
  var defend=sheet_card(body,"FACCIA DIFENDI",Color(.55,.74,1))
@@ -2464,12 +2517,12 @@ func show_hero_sheet(vs,land):
  var prog=sheet_card(body,"PROGRESSIONE",Color(.85,.85,.95))
  sheet_label(prog,"Livello eroe %d: sale con le Stelle Gialle (1 Stella Gialla = +1 livello, ottenute a fine combattimento: 1 per vittoria, +1 contro elite/miniboss/boss, 0 nelle ripetizioni) e non può superare il livello account (%d/70). Ogni livello: +3%% HP massimi e +2,5%% ATK. Stelle possedute: Gialle %d · Nere %d."%[pr.level,account_level(),int(state.yellow_stars),int(state.black_stars)],20)
  # Footer fisso: livello + potenziamenti, come nella scheda Alloggi.
- var bw=(vs.x-48)/2.0
+ var bw=(footer_w-12)/2.0
  var lvl_text="Livello +1 · 1 Gialla (hai %d)"%int(state.yellow_stars) if hero_level(id)<account_level() else "Lv %d = limite account"%hero_level(id)
- var lvl=overlay_button(lvl_text,Vector2(18,vs.y-86),Vector2(bw,64),func(): level_up_hero(id),20); lvl.disabled=not can_level_hero(id); lvl.alignment=HORIZONTAL_ALIGNMENT_RIGHT
- ui_icon("yellow_star",Vector2(26,vs.y-80),Vector2(52,52),Color.WHITE if can_level_hero(id) else Color(1,1,1,.4))
- var up=overlay_button("Potenziamenti abilità %d/5 · Nere %d"%[alfa_owned_count(id),int(state.black_stars)],Vector2(30+bw,vs.y-86),Vector2(bw,64),func(): talent_selected_branch=0; talent_selected_tier=mini(alfa_owned_count(id),4); show_talent_tree(),20)
- up.alignment=HORIZONTAL_ALIGNMENT_RIGHT; ui_icon("black_star",Vector2(38+bw,vs.y-80),Vector2(52,52))
+ var lvl=overlay_button(lvl_text,Vector2(footer_x,vs.y-86),Vector2(bw,64),func(): level_up_hero(id),20); lvl.disabled=not can_level_hero(id); lvl.alignment=HORIZONTAL_ALIGNMENT_RIGHT
+ ui_icon("yellow_star",Vector2(footer_x+8,vs.y-80),Vector2(52,52),Color.WHITE if can_level_hero(id) else Color(1,1,1,.4))
+ var up=overlay_button("Potenziamenti abilità %d/5 · Nere %d"%[alfa_owned_count(id),int(state.black_stars)],Vector2(footer_x+bw+12,vs.y-86),Vector2(bw,64),func(): talent_selected_branch=0; talent_selected_tier=mini(alfa_owned_count(id),4); show_talent_tree(),20)
+ up.alignment=HORIZONTAL_ALIGNMENT_RIGHT; ui_icon("black_star",Vector2(footer_x+bw+20,vs.y-80),Vector2(52,52))
 
 func lodgings_talent_button(rect):
  var id=lodgings_selected; ensure_progression()
@@ -2482,7 +2535,7 @@ func lodgings_talent_button(rect):
  lodgings_label("1 Stella Gialla = +1 livello eroe (max livello account) · 1 Stella Nera = 1 potenziamento (account 10/20/30/40/50)",Vector2(rect.position.x+18,rect.position.y+rect.size.y-66),Vector2(rect.size.x-36,52),16,HORIZONTAL_ALIGNMENT_CENTER,Color(.84,.86,.92))
  return b
 func continent_hotspot(name,img_rect,norm,fn,locked=false):
- var b=city_hotspot(name,img_rect,norm,fn)
+ var b=city_hotspot(name,img_rect,norm,fn,19,44)
  b.add_theme_font_size_override("font_size",26)
  b.add_theme_stylebox_override("normal",panel_style(Color(0,0,0,.30 if not locked else .55)))
  if locked:
@@ -2509,6 +2562,10 @@ func show_portal_continents():
 # interazione col Portale. Testo ESATTO, didascalie incluse; le pagine
 # raggruppano didascalia + battuta seguente senza cambiare una parola.
 # La grafia "Vhera" nel testo è quella del dialogo e non va corretta.
+# 30 dicembre 2026: la parte sul Fiume della Vita e' stata SEPARATA in
+# VEHRA_RIVER_FIRST_DIALOGUE (parte solo al primo ingresso nel River).
+# Qui restano Portale, continenti e rune (5 slot); dalla pagina di chiusura
+# e' stata tolta solo la frase sugli eroi blu.
 const VEHRA_PORTAL_FIRST_DIALOGUE=[
  "[Veyrath, davanti al Portale. Vhera è lì, seduta su una cassa di legno, con la scopa in mano. Il Portale pulsa lentamente alle sue spalle. Fuffi, il gatto invisibile, dorme accanto a lei.]\n\nVHERA:\nAh. Sei tu. Chi sei? No, aspetta. Non importa. Siediti. No, non sederti. Anzi, siediti. Facciamo che sei seduto.",
  "[Indica il Portale con la scopa.]\n\nQuesto è il Portale. Si chiama Portale perché... perché è un portale. Non mi pagano abbastanza per spiegare meglio. Io sono Vhera. Sono la più vecchia di Veyrath. Non chiedermi quanto vecchia, perché non lo so nemmeno io. E il mio Bob... no, non è \"il mio Bob\". È Bob. Il sindaco. Che è anche mio marito. Purtroppo.",
@@ -2516,15 +2573,7 @@ const VEHRA_PORTAL_FIRST_DIALOGUE=[
  "[Si raddrizza, tono da \"professoressa\".]\n\nEcco come funziona, perché Bob è ubriaco. O è inutile. Spesso entrambe le cose. Il Portale ti porta negli altri continenti. Ma non tutti. Per ora c'è Lordran. Quello con le cattedrali. Quello con i cavalieri. Quello che... vabbè, ci siamo capiti. Gli altri sono bloccati. O in arrivo. \"In arrivo\" è la parola che usano quelli che non lo sanno.",
  "[Indica il Portale.]\n\nPoi ci sono le rune. Cinque slot. Cinque. Come le dita. No, quelle sono dieci. Cinque. Come... cinque. Vabbè, cinque.\n\nLe rune le metti qui. Negli slot. E non potenziano te. Potenziano tutto il party. Tutto. Anche quello che non ti piace. Anche quello che vorresti lasciare a casa. Tutto.",
  "Le puoi cambiare prima di partire. Le puoi togliere. Le puoi rimettere. Non si perdono. Non si perdono mai. Come mio marito. No, aspetta, quello si perde. Ogni volta. Torna sempre. Ma si perde. Vabbè, le rune non si perdono. Quelle sì.",
- "[Si sporge in avanti, quasi cospiratoria.]\n\nPoi c'è il Fiume della Vita. Si chiama Fiume della Vita perché... boh. Non lo so. Nessuno lo sa. Ma è un posto. È un posto speciale. Lo raggiungi da qui, dal Portale. È separato dai continenti. Non è un continente. È un fiume. Della vita. O della morte. Il nome non è chiarissimo. Ma è un posto. C'è.",
- "Al Fiume combatti contro tre eroi. A caso. Tre. Non due. Non quattro. Tre. E sono... come dire... versioni bluastre. Echi. Echi di eroi normali. Ma blu. Come i miei nipoti quando faceva freddo. Ma più organizzati.",
- "[Pausa. Si guarda intorno.]\n\nÈ una mini-boss fight. Non so cosa voglia dire \"mini-boss\", ma lo dicono i giovani e io lo dico anche. Mini-boss. Ci sono tre difficoltà. Te le dico in ordine, perché sono una persona seria.",
- "[Alza un dito.]\n\nNormale. Livello account quindici. Nemici livello venti. Droppa rune comuni. \"Comuni\" nel senso che le hanno tutti. Nel senso che sono come il pane. Nel senso che se ne trovano.",
- "[Alza due dita.]\n\nDifficile. Livello account trentacinque. Nemici livello quaranta. Droppa rune rare. \"Rare\" nel senso che le hanno pochi. Nel senso che se le trovi, tienile. Nel senso che non le dire a nessuno.",
- "[Alza tre dita, poi guarda la mano, poi la abbassa.]\n\nMortale. Livello account sessantacinque. Nemici livello settanta. Droppa rune epiche. \"Epiche\" nel senso che fanno la storia. Nel senso che se le hai, sei diventato qualcuno. Nel senso che probabilmente morirai per averle. Ma le avrai.",
- "[Si sporge di nuovo.]\n\nSe vinci, prendi una runa. Della rarità della difficoltà. Che serve a potenziare il party. Negli slot. Quelli di prima. Cinque. Come... cinque. Sì.",
- "[Agita la scopa.]\n\nE non entrare sotto-livello. Non è una passeggiata. Non è una passeggiata come quella volta che Bob mi ha detto \"facciamo una passeggiata\" e poi siamo finiti in un fosso. Perché era buio. E lui era ubriaco. E io... vabbè. Non è una passeggiata. Ecco. Se perdi, non perdi le rune che hai già. Quello è importante. Fattene una ragione. Le rune restano. Il resto... il resto è negoziabile.",
- "[Si appoggia alla scopa. Sorriso sdentato.]\n\nComunque. Io sono l'unica persona seria qui. L'unica che spiega le cose. Bob beve. I cavalieri sono tanti. I francesi tagliano teste. Gli eroi blu sono tanti e blu. E io sono qui. A spiegare. A spiegare a te. Che sei... chi sei?",
+ "[Si appoggia alla scopa. Sorriso sdentato.]\n\nComunque. Io sono l'unica persona seria qui. L'unica che spiega le cose. Bob beve. I cavalieri sono tanti. I francesi tagliano teste. E io sono qui. A spiegare. A spiegare a te. Che sei... chi sei?",
  "[Pausa. Si volta verso il Portale.]\n\nMa dai. Entra. Vai a Lordran. Fai qualcosa. Io ti aspetto qui. Con la scopa. E con Fuffi. Che dorme. Ma c'è."]
 func show_vehra_portal_dialogue(step):
  vehra_portal_step=clampi(step,0,VEHRA_PORTAL_FIRST_DIALOGUE.size()-1); screen="vehra_portal_dialogue"; begin_overlay("res://assets/backgrounds/portal_continents.jpg",.42); play_music("portal")
@@ -2542,6 +2591,39 @@ func show_vehra_portal_dialogue(step):
    state["vehra_portal_dialogue_seen"]=true; save_game(); show_portal()
   else: show_vehra_portal_dialogue(vehra_portal_step+1)
  overlay_button("Concludi dialogo" if last else "Continua",Vector2(px+28,py+ph-88),Vector2(pw-56,68),next_fn,27)
+# Dialogo Vehra sul Fiume della Vita (separato dal Portale, 30 dicembre
+# 2026): parte SOLO al primo ingresso nel River (flag
+# vehra_river_dialogue_seen), agganciato in testa a show_river() cosi' il
+# River a 100 piani lo eredita senza modifiche.
+# Testo: pagine di Salvatore ancora vere (intro Fiume, echi bluastri,
+# chiusura) + pagine riscritte da Muse per le regole nuove (100 piani,
+# accessibile subito, reliquia temporanea a fine piano senza limite,
+# runa ogni 3 piani). RIMOSSE le pagine non piu' vere: mini-boss, 3
+# difficolta', requisiti Account Lv 15/35/65, nemici Lv 20/40/70,
+# "non entrare sotto-livello".
+const VEHRA_RIVER_FIRST_DIALOGUE=[
+ "[Si sporge in avanti, quasi cospiratoria.]\n\nPoi c'è il Fiume della Vita. Si chiama Fiume della Vita perché... boh. Non lo so. Nessuno lo sa. Ma è un posto. È un posto speciale. Lo raggiungi da qui, dal Portale. È separato dai continenti. Non è un continente. È un fiume. Della vita. O della morte. Il nome non è chiarissimo. Ma è un posto. C'è.",
+ "Al Fiume combatti contro eroi a caso. E sono... come dire... versioni bluastre. Echi. Echi di eroi normali. Ma blu. Come i miei nipoti quando faceva freddo. Ma più organizzati.",
+ "[Alza un dito.]\n\nSi scende. Cento piani. Cento. Non dieci. Non cinquanta. Cento. E puoi entrarci da subito: niente requisiti, niente \"torna quando sei più forte\". Se vuoi morire al piano uno, è un tuo diritto. Io non giudico. Giudico un po'.",
+ "[Alza due dita.]\n\nA fine piano prendi una reliquia temporanea. Una a piano. E non c'è un limite: quante ne vuoi, tante ne tieni. Durano solo qui dentro, nella discesa. Fuori dal Fiume non esistono. Come le promesse di Bob.",
+ "[Alza tre dita, poi guarda la mano, poi la abbassa.]\n\nOgni tre piani, una runa. Tre piani, una runa. Quelle invece te le porti a casa: le metti nei cinque slot del party, al Portale. Cinque. Come... cinque. Sì.",
+ "[Agita la scopa.]\n\nDrafti Tank, DPS e Supporto, come in spedizione. Ma niente Patto col Diavolo: qui il Diavolo non c'entra, c'entrano gli echi blu. E se perdi, non perdi le rune che hai già. Quello è importante. Fattene una ragione. Le rune restano. Il resto... il resto è negoziabile.",
+ "[Si appoggia alla scopa. Sorriso sdentato.]\n\nScendi fin dove arrivi. Piano dopo piano. E quando torni su, io sono qui. Con la scopa. E con Fuffi. Che dorme. Ma c'è."]
+func show_vehra_river_dialogue(step):
+ vehra_river_step=clampi(step,0,VEHRA_RIVER_FIRST_DIALOGUE.size()-1); screen="vehra_river_dialogue"; begin_overlay("res://assets/backgrounds/river_of_life.jpg",.42); play_music("portal")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ var bh=vs.y*(.58 if land else .50); var bw2=bh*.64
+ npc_sprite("res://assets/npc/vehra_front.png",Vector2((vs.x-bw2)/2,4),Vector2(bw2,bh))
+ var pw=minf(920,vs.x-32); var ph=minf(520 if land else 600,vs.y*(.64 if land else .50)); var px=(vs.x-pw)/2; var py=vs.y-ph-18
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.96))); overlay.add_child(panel)
+ overlay_label("Vehra, la più anziana di Veyrath",Vector2(px+28,py+14),Vector2(pw-56,52),32,HORIZONTAL_ALIGNMENT_LEFT)
+ var body=overlay_label(VEHRA_RIVER_FIRST_DIALOGUE[vehra_river_step],Vector2(px+28,py+72),Vector2(pw-56,ph-168),23 if land else 24,HORIZONTAL_ALIGNMENT_LEFT); body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var last=vehra_river_step>=VEHRA_RIVER_FIRST_DIALOGUE.size()-1
+ var next_fn=func():
+  if last:
+   state["vehra_river_dialogue_seen"]=true; save_game(); show_river()
+  else: show_vehra_river_dialogue(vehra_river_step+1)
+ overlay_button("Concludi dialogo" if last else "Continua",Vector2(px+28,py+ph-88),Vector2(pw-56,68),next_fn,27)
 func show_portal():
  # Prima interazione col Portale: dialogo completo di Vehra, una volta sola.
  # Il flag si segna solo a dialogo concluso: se chiudi a metà, riparte.
@@ -2555,7 +2637,7 @@ func show_portal():
  npc_sprite("res://assets/npc/vehra_front.png",Vector2(14,10),Vector2(76,124))
  var bw=minf(680,vs.x-48); var bx=(vs.x-bw)/2; var bh=96.0 if land else 120.0; var gap=20.0; var by=maxf(172,(vs.y-(bh*3+gap*2+92))/2)
  overlay_button("Cambia continente\nLordran e gli altri continenti",Vector2(bx,by),Vector2(bw,bh),show_portal_continents,30)
- overlay_button("Vai al Fiume della Vita\nMiniboss: 3 eroi a caso, sprite bluastri · drop rune",Vector2(bx,by+bh+gap),Vector2(bw,bh),show_river,30)
+ overlay_button("Vai al Fiume della Vita\n100 piani · reliquie temporanee · runa ogni 3 piani",Vector2(bx,by+bh+gap),Vector2(bw,bh),show_river,30)
  overlay_button("Equipaggia rune\n5 slot party · possedute %d/60"%state.rune_collection.size(),Vector2(bx,by+2*(bh+gap)),Vector2(bw,bh),show_runes,30)
  var row_y=by+3*bh+2*gap+18; var half_w=minf(330.0,(bw-16)/2)
  overlay_button("Parla con Vehra",Vector2(vs.x/2-half_w-8,row_y),Vector2(half_w,62),func(): show_veyrath_npc("vehra",show_portal),24)
@@ -2590,8 +2672,7 @@ func show_runes():
   if idx>=pool.size(): break
   var r=pool[idx]; var owned=state.rune_collection.has(r[0]); var equipped=state.equipped_runes.has(r[0])
   var x=16+(j%cols)*(cw+10); var y=gy+(j/cols)*(ch+10)
-  var drop="Normale" if r[2]=="comune" else "Difficile" if r[2]=="rara" else "Mortale"
-  var btn=overlay_button("%s%s · %s\n%s%s"%["✓ " if equipped else "",r[1],r[2].to_upper(),r[5],"" if owned else "\nNon posseduta: Fiume della Vita %s"%drop],Vector2(x,y),Vector2(cw,ch),toggle_rune.bind(r[0]),16 if land else 15)
+  var btn=overlay_button("%s%s · %s\n%s%s"%["✓ " if equipped else "",r[1],r[2].to_upper(),r[5],"" if owned else "\nNon posseduta: si trova nel Fiume della Vita"],Vector2(x,y),Vector2(cw,ch),toggle_rune.bind(r[0]),16 if land else 15)
   btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; btn.alignment=HORIZONTAL_ALIGNMENT_LEFT; btn.disabled=not owned
   var st=gold_panel(Color(.18,.12,.04,.98) if equipped else Color(.05,.05,.09,.96) if owned else Color(.035,.035,.05,.92))
   st.border_color=rune_rarity_color(r[2]); st.set_border_width_all(4 if equipped else 2); btn.add_theme_stylebox_override("normal",st)
@@ -2600,44 +2681,349 @@ func show_runes():
  overlay_label("Pagina %d/%d"%[rune_page+1,pages],Vector2(206,nav_y+8),Vector2(vs.x-412,42),20)
  var nxt=overlay_button("Pagina →",Vector2(vs.x-196,nav_y),Vector2(180,58),func(): rune_page=mini(pages-1,rune_page+1); show_runes(),20); nxt.disabled=rune_page>=pages-1
  overlay_button("← Portale",Vector2(vs.x/2-130,nav_y),Vector2(260,58),show_portal,22)
+# --- RIVER OF LIFE: discesa 100 piani (Salvatore, 30 dicembre 2026) ---
+# Regole (numeri espliciti anche in gioco, schermata ingresso/piano):
+# - Accessibile subito dal Portale, niente requisiti/difficolta'/Patto.
+#   Draft Tank/DPS/Supporto a ogni nuova discesa, si parte dal piano 1.
+# - Nemici: Echi bluastri degli eroi. Piano 1: 1 Eco; 2-5: 2 Echi (piano 2:
+#   2, vedi river_make_enemies); 6-99: 3 Echi (1 Tank, 1 DPS, 1 Supporto);
+#   ogni 10 piani: 1 Eco Boss solo, barre vita 1 (piani 10-30), 2 (40-70),
+#   3 (80-100). Livello Eco = 1+round((piano-1)*0.7): piano1 Lv1, 25 Lv18,
+#   50 Lv35, 75 Lv53, 100 Lv70. HP/ATK da stats base eroe con scaling eroe
+#   (+3% HP/+2,5% ATK per livello) x moltiplicatori di fascia (river_band),
+#   Eco Boss HP/barra x4,5 (1 barra) x2,8 (2) x2,2 (3), ATK x1,25.
+# - Fine piano: scelta 1 reliquia temporanea su 3, illimitate, attive solo
+#   nel Fiume, perse a fine discesa. Rarita' delle 3 scelte: boss (10..100)
+#   3 Leggendarie; piani 1-29: 3 Base; 30-59: 2 Base+1 Epica; 60-89:
+#   1 Base+2 Epiche; 91-99: 3 Epiche. Niente doppioni nella discesa; se una
+#   rarita' e' esaurita si scende di rarita'. 5 reliquie legate a
+#   spedizione/viaggio/elite/buio non vengono offerte (Debito, Bussola,
+#   Pipistrello, Pillager's Crown, Scrigno del Tesoro): sarebbero morte qui.
+# - Runa permanente ogni 3 piani (3,6,...,99) + Epica al 100, SOLO la prima
+#   volta che quel piano viene completato nel ciclo: Comune piani 3-45 (15),
+#   Rara 48-75 (10), Epica 78-99 (8) + 100 (1) = 34 rune a discesa completa.
+#   Completato il piano 100 il ciclo si rinnova (piani runa e ricompense
+#   prima-volta azzerati): la collezione 60 (30C/20R/10E) si chiude in 2
+#   discese complete. Rarita' gia' completa: sostituto oro/Schegge esplicito.
+# - Ricompense prima volta nel ciclo: oro 10+piano, Schegge solo boss
+#   1+piano/20, XP account 2+piano/4, Stella Gialla ai piani multipli di 5,
+#   +1 Gialla e +1 Nera ai boss (piano 100: +2 Nere, premio +1000 oro e
+#   +20 Schegge inclusi). Piano gia' completato nel ciclo: oro 25%, niente
+#   Schegge/XP/Stelle/runa (reliquia si'). Oro/Schegge subito permanenti.
+# - HP: fine piano cura 15% HP max agli eroi vivi (morti restano morti);
+#   boss sconfitto = checkpoint: cura piena + rianima tutti (tranne Malenia
+#   morta da Ultima Lama). Estus NON si ricarica nel Fiume (solo Veyrath) e
+#   le cariche della discesa sono fotografate a inizio run: passare da
+#   Veyrath a meta' discesa non le ricarica. Rune equipaggiate idem.
+# - Uscita volontaria/sconfitta: discesa finita, reliquie perse; oro,
+#   Schegge, XP, Stelle e rune gia' ottenuti restano. Nessuna penalita' da
+#   spedizione Lordran. La discesa attiva e' salvata (piano, fase, party,
+#   HP, reliquie): chiudendo il gioco si riprende da dove si era. Niente
+#   ripartenza da checkpoint: le reliquie accumulate devono restare coerenti
+#   con la difficolta' dei piani alti, quindi una discesa nuova riparte da 1.
+# - Con una spedizione Lordran attiva non si scende (e viceversa): i due
+#   sistemi condividono party/reliquie temporanee e non devono distruggersi.
+func ensure_river():
+ if not state.has("river_record"): state["river_record"]=0
+ if not state.has("river_completions"): state["river_completions"]=0
+ if not state.has("river_cycle"): state["river_cycle"]=1
+ if not state.has("river_cycle_cleared"): state["river_cycle_cleared"]=0
+ if not state.has("river_rune_claimed") or not state.river_rune_claimed is Array: state["river_rune_claimed"]=[]
+ state["river_record"]=clampi(int(state.river_record),0,100); state["river_completions"]=maxi(0,int(state.river_completions))
+ state["river_cycle"]=maxi(1,int(state.river_cycle)); state["river_cycle_cleared"]=clampi(int(state.river_cycle_cleared),0,100)
+ state.river_rune_claimed=state.river_rune_claimed.filter(func(f): return int(f)>=3 and int(f)<=100)
+ if not state.has("river_run") or not state.river_run is Dictionary: state["river_run"]={}
+ var run=state.river_run
+ if not run.has("active"): run["active"]=false
+ if not run.has("floor"): run["floor"]=1
+ if not run.has("phase"): run["phase"]="floor"
+ if not run.has("last_cleared"): run["last_cleared"]=0
+ if not run.has("last_loot") or not run.last_loot is Array: run["last_loot"]=[]
+ if not run.has("last_messages") or not run.last_messages is Array: run["last_messages"]=[]
+ if not run.has("estus"): run["estus"]=0
+ if not run.has("runes") or not run.runes is Array: run["runes"]=[]
+ run["floor"]=clampi(int(run.floor),1,100); run["last_cleared"]=clampi(int(run.last_cleared),0,100)
+ return run
+func river_run(): return ensure_river()
+func river_run_active(): return bool(ensure_river().get("active",false))
+func expedition_active_now(): return bool(state.get("expedition",false)) or bool(expedition_state().get("active",false))
+func river_echo_level(f): return 1+int(round((f-1)*0.7))
+func river_band(f):
+ # [moltiplicatore HP, moltiplicatore ATK] per fascia di piano.
+ if f<=10: return [0.80,0.60]
+ if f<=25: return [0.85,0.85]
+ if f<=50: return [0.85,1.00]
+ if f<=75: return [0.95,1.15]
+ return [1.30,1.20]
+func river_first_time(f): ensure_river(); return f>int(state.river_cycle_cleared)
+func river_floor_rewards(f,first):
+ # [oro, Schegge, XP account] base, prima dei modificatori reliquia.
+ if not first: return [maxi(1,int((10+f)/4)),0,0]
+ var gold=10+f+(1000 if f==100 else 0)
+ var shards=(1+int(f/20)) if f%10==0 else 0
+ if f==100: shards+=20
+ return [gold,shards,2+int(f/4)]
+func river_rune_rarity(f):
+ if f==100: return "epica"
+ if f%3!=0: return ""
+ if f<=45: return "comune"
+ if f<=75: return "rara"
+ return "epica"
+func river_next_rune_floor(f):
+ for n in range(f,101):
+  if river_rune_rarity(n)!="": return n
+ return 0
+func river_relic_rarities(f):
+ if f%10==0: return ["legendary","legendary","legendary"]
+ if f<=29: return ["base","base","base"]
+ if f<=59: return ["base","base","epic"]
+ if f<=89: return ["base","epic","epic"]
+ return ["epic","epic","epic"]
+func river_rarity_text(r): return "BASE" if r=="base" else "EPICA" if r=="epic" else "LEGGENDARIA"
+func river_make_enemies(f):
+ var lvl=river_echo_level(f); var band=river_band(f); var out=[]
+ if f%10==0:
+  var ids=HEROES.keys(); var id=ids[randi()%ids.size()]; var base=HEROES[id]
+  var bars=1 if f<=30 else 2 if f<=70 else 3
+  var per=4.5 if bars==1 else 2.8 if bars==2 else 2.2
+  var hp=int(round(base.hp*(1.0+(lvl-1)*.03)*band[0]*per)); var atk=int(round(base.atk*(1.0+(lvl-1)*.025)*band[1]*1.25))
+  out.append({"name":"Eco Boss di %s · Lv %d"%[base.name,lvl],"hp":hp,"maxhp":hp,"atk":atk,"img":"","hero_id":id,"river":true,"river_boss":true,"river_boss_bars":bars,"status":{},"flip":false})
+  return out
+ var roles=["Tank","DPS","Supporto"] if f>=6 else (["Tank","DPS"] if f>=3 else ["DPS"] if f==1 else ["Tank","Supporto"])
+ for role in roles:
+  var pool=[]
+  for id in HEROES:
+   if HEROES[id].role==role: pool.append(id)
+  var id=pool[randi()%pool.size()]; var base=HEROES[id]
+  var hp=int(round(base.hp*(1.0+(lvl-1)*.03)*band[0])); var atk=int(round(base.atk*(1.0+(lvl-1)*.025)*band[1]))
+  out.append({"name":"Eco di %s · Lv %d"%[base.name,lvl],"hp":hp,"maxhp":hp,"atk":atk,"img":"","hero_id":id,"river":true,"status":{},"flip":false})
+ return out
+func river_rules_text():
+ return "100 piani, accessibile subito, niente Patto. Draft Tank/DPS/Supporto, si parte dal piano 1.\nNemici: Echi bluastri (piano 1: 1 Eco · 2-5: 2 · 6-99: 3, Tank+DPS+Supporto · ogni 10: Eco Boss solo, barre vita 1/2/3). Livello Eco: piano 1 Lv 1 · 25 Lv 18 · 50 Lv 35 · 75 Lv 53 · 100 Lv 70.\nFine piano: scegli 1 reliquia temporanea su 3 (illimitate, solo nel Fiume, perse a fine discesa). Boss: scelte Leggendarie.\nRuna permanente ogni 3 piani, solo prima volta nel ciclo: Comune piani 3-45 · Rara 48-75 · Epica 78-100. Piano 100 completato = ciclo rinnovato.\nFine piano cura 15% HP max ai vivi; boss sconfitto = checkpoint cura piena + rianima tutti. Estus non si ricarica nel Fiume.\nUscita/sconfitta: reliquie perse, ma oro/Schegge/XP/Stelle/rune gia' presi restano. La discesa attiva si salva: puoi chiudere e riprendere."
 func show_river():
- screen="river"; ensure_runes(); begin_overlay("res://assets/backgrounds/river_of_life.jpg",.58); play_music("portal")
- var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("FIUME DELLA VITA",Vector2(0,18),Vector2(vs.x,56),42 if land else 38)
- overlay_label("Miniboss fight: 3 eroi a caso, con sprite bluastri, contro il tuo party draftato.\nA fine combattimento: 1 runa garantita della rarità della difficoltà. Account Lv %d/70 · %s"%[account_level(),rune_text()],Vector2(24,78),Vector2(vs.x-48,92),20)
- var bw=minf(760,vs.x-48); var bx=(vs.x-bw)/2; var bh=128.0 if land else 150.0; var gap=20.0; var by=maxf(184,(vs.y-(bh*3+gap*2+86))/2)
- for i in RIVER_DIFFICULTIES.size():
-  var d=RIVER_DIFFICULTIES[i]; var ok=account_level()>=d.req
-  var owned_rarity=state.rune_collection.filter(func(id): return rune_by_id(id)[2]==d.rune_rarity).size()
-  var total_rarity=30 if d.rune_rarity=="comune" else 20 if d.rune_rarity=="rara" else 10
-  var b=overlay_button("%s · richiede Account Lv %d · nemici Lv %d\nDrop: 1 runa %s garantita (collezione %d/%d) · %d oro · %d Schegge · %d XP account%s"%[d.name,d.req,d.enemy_level,d.rune_label,owned_rarity,total_rarity,d.gold,d.shards,d.xp,"" if ok else " · 🔒 livello insufficiente"],Vector2(bx,by+i*(bh+gap)),Vector2(bw,bh),start_river_draft.bind(i),23 if land else 21)
-  b.disabled=not ok; b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-  var st=gold_panel(Color(.04,.10,.16,.97) if ok else Color(.04,.04,.06,.94)); st.border_color=rune_rarity_color(d.rune_rarity); st.set_border_width_all(4); b.add_theme_stylebox_override("normal",st)
- overlay_button("← Portale",Vector2((vs.x-300)/2,by+3*bh+2*gap+16),Vector2(300,62),show_portal,25)
-func start_river_draft(i):
- var d=RIVER_DIFFICULTIES[i]
- if account_level()<d.req: return
- river_difficulty=i; draft_mode="river"; combat_context="river"; start_draft()
-func start_river_combat():
- var d=RIVER_DIFFICULTIES[river_difficulty]; combat_context="river"; combat_round=1; victory_active=false; victory_loot=[]; boss_index=-1; combat_is_miniboss=true; reset_devil()
+ # Primo ingresso nel River: dialogo Vehra dedicato (flag separato dal Portale).
+ if not bool(state.get("vehra_river_dialogue_seen",false)):
+  show_vehra_river_dialogue(0); return
+ ensure_river(); ensure_runes(); screen="river"; begin_overlay("res://assets/backgrounds/river_of_life.jpg",.58); play_music("portal")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y; var run=river_run(); var active=river_run_active()
+ overlay_label("FIUME DELLA VITA · 100 PIANI",Vector2(0,14),Vector2(vs.x,54),40 if land else 36)
+ overlay_label("Record: piano %d/100 · Discese completate: %d · Ciclo %d (piano max ciclo %d) · Rune %d/60 · Account Lv %d/70"%[int(state.river_record),int(state.river_completions),int(state.river_cycle),int(state.river_cycle_cleared),state.rune_collection.size(),account_level()],Vector2(20,68),Vector2(vs.x-40,40),19)
+ var pw=minf(980,vs.x-36); var px=(vs.x-pw)/2; var rules_h=vs.y*(.38 if land else .40); var ry=112.0
+ var panel=Panel.new(); panel.position=Vector2(px,ry); panel.size=Vector2(pw,rules_h); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.05,.09,.92))); overlay.add_child(panel)
+ var rules=overlay_label(river_rules_text(),Vector2(px+22,ry+12),Vector2(pw-44,rules_h-24),15 if land else 18,HORIZONTAL_ALIGNMENT_LEFT); rules.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var bw=minf(760,vs.x-48); var bx=(vs.x-bw)/2; var bh=64.0 if land else 78.0; var gap=12.0
+ var by=ry+rules_h+16
+ if active:
+  var phase_text="piano %d da affrontare"%int(run.floor) if run.phase=="floor" else "reliquia del piano %d da scegliere"%int(run.last_cleared) if run.phase=="relic" else "piano %d completato, prossimo piano %d"%[int(run.last_cleared),int(run.floor)] if run.phase=="cleared" else "piano 100 completato"
+  overlay_button("Riprendi la discesa · %s\nParty: %s · Reliquie temporanee: %d"%[phase_text,party_text(),expedition_state().relics.size()],Vector2(bx,by),Vector2(bw,bh+18),resume_river_run,23)
+  var half=(bw-12)/2
+  overlay_button("Visualizza reliquie temporanee (%d)"%expedition_state().relics.size(),Vector2(bx,by+bh+30),Vector2(half,bh),func(): river_relic_page=0; show_river_relics(show_river),21)
+  overlay_button("Abbandona la discesa\n(reliquie perse, bottino resta)",Vector2(bx+half+12,by+bh+30),Vector2(half,bh),func(): ask_advance("Abbandonare la discesa al piano %d?\nLe %d reliquie temporanee vanno perse. Oro, Schegge, XP, Stelle e rune gia' ottenuti restano."%[int(run.floor),expedition_state().relics.size()],func(): end_river_run(); show_river(),show_river),21)
+ else:
+  var blocked=expedition_active_now()
+  var b=overlay_button(("Spedizione Lordran attiva: estrai o concludi quella prima di scendere" if blocked else "Scendi dal piano 1 · Draft Tank/DPS/Supporto\n(niente Patto · reliquie temporanee illimitate)"),Vector2(bx,by),Vector2(bw,bh+18),start_river_draft,23)
+  b.disabled=blocked
+  overlay_button("Visualizza reliquie temporanee (0: nessuna discesa attiva)",Vector2(bx,by+bh+30),Vector2(bw,bh),func(): river_relic_page=0; show_river_relics(show_river),21)
+ overlay_button("← Portale",Vector2((vs.x-300)/2,by+2*bh+42),Vector2(300,58),show_portal,24)
+ draw_advance_confirm()
+func start_river_draft():
+ if expedition_active_now() or river_run_active(): show_river(); return
+ draft_mode="river"; combat_context="river"; start_draft()
+func start_river_run():
+ # Conferma draft River: nuova discesa dal piano 1, contatori reliquia azzerati.
+ draft_mode="expedition"; combat_context="river"; ensure_river(); ensure_estus(); ensure_runes()
+ var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["attack_count"]=0; es["tris_count"]=0; es["gold_collected"]=0; es["debt_count"]=0; es["divine_tris_bonus"]=0; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0
  for h in party: h.hp=h.maxhp
  sync_relic_maxhp()
- var ids=HEROES.keys(); ids.shuffle(); enemies=[]
- for id in ids.slice(0,3):
-  var base=HEROES[id]; var lvl=int(d.enemy_level)
-  var hp=int(round(base.hp*(1.0+(lvl-1)*.03)*1.55)); var atk=int(round(base.atk*(1.0+(lvl-1)*.025)*.82))
-  enemies.append({"name":"Eco di %s · Lv %d"%[base.name,lvl],"hp":hp,"maxhp":hp,"atk":atk,"img":"","hero_id":id,"river":true,"status":{},"flip":false})
- log_lines=["Fiume della Vita · %s: nemici Lv %d, sprite bluastri. Vittoria: 1 runa %s garantita."%[d.name,d.enemy_level,d.rune_label]]
- play_music("boss2"); start_combat_relics(); roll_dice(); show_combat()
-func roll_river_rune():
- ensure_runes(); var d=RIVER_DIFFICULTIES[river_difficulty]; var pool=[]
+ for h in party: h.hp=h.maxhp
+ state["river_run"]={"active":true,"floor":1,"phase":"floor","last_cleared":0,"last_loot":[],"last_messages":[],"estus":int(state.estus),"runes":state.equipped_runes.duplicate()}
+ river_preview=[]; river_preview_floor=0; save_game(); show_river_floor()
+func resume_river_run():
+ if not river_run_active(): show_river(); return
+ if party.size()!=3:
+  river_run()["active"]=false; expedition_state().relics=[]; save_game(); show_river(); return
+ combat_context="river"; draft_mode="expedition"; ensure_estus(); ensure_runes()
+ # Fotografia di inizio discesa: Estus e rune equipaggiate non cambiano
+ # passando da Veyrath/Portale a meta' discesa.
+ state.estus=clampi(int(river_run().get("estus",state.estus)),0,int(state.estus_max))
+ if river_run().runes.size()==5:
+  var eq=[]
+  for id in river_run().runes: eq.append(id if id!="" and state.rune_collection.has(id) else "")
+  state["equipped_runes"]=eq
+ sync_relic_maxhp(); save_game()
+ var phase=river_run().phase
+ if phase=="relic": river_after_victory()
+ elif phase=="cleared": show_river_cleared()
+ elif phase=="finish": show_river_finish()
+ else: show_river_floor()
+func end_river_run():
+ var run=river_run(); run["active"]=false; run["phase"]="floor"
+ var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["divine_tris_bonus"]=0; es["tris_count"]=0; es["attack_count"]=0; es["gold_collected"]=0; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0
+ sync_relic_maxhp(true); party=[]; river_preview=[]; river_preview_floor=0; river_relics_open=false; combat_context="world"; save_game()
+func show_river_floor():
+ if not river_run_active(): show_river(); return
+ combat_context="river"; screen="river_floor"; begin_overlay("res://assets/backgrounds/river_of_life.jpg",.50); play_music("portal")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y; var run=river_run(); var f=clampi(int(run.floor),1,100); run["floor"]=f; run["phase"]="floor"
+ if river_preview_floor!=f or river_preview.is_empty(): river_preview=river_make_enemies(f); river_preview_floor=f
+ var boss=f%10==0; var first=river_first_time(f); var rew=river_floor_rewards(f,first)
+ overlay_label(("PIANO %d/100 · ECO BOSS"%f) if boss else "PIANO %d/100"%f,Vector2(0,12),Vector2(vs.x,52),38 if land else 34)
+ overlay_label("Party: %s · Reliquie temporanee: %d · Record piano %d · Ciclo %d"%[party_text(),expedition_state().relics.size(),int(state.river_record),int(state.river_cycle)],Vector2(16,64),Vector2(vs.x-32,40),18)
+ # Anteprima nemici esatta: sprite bluastri, HP/ATK veri del combattimento.
+ var n=river_preview.size(); var ew=minf((vs.x-60)/maxf(1.0,float(n)),300.0); var eh=minf(vs.y*(.24 if land else .30),ew*1.4); var ey=104.0 if land else 112.0
+ for i in n:
+  var e=river_preview[i]; var ex=(vs.x-ew*n)/2+i*ew
+  sprite_backdrop(Vector2(ex+8,ey),Vector2(ew-16,eh))
+  var t=hero_front_sprite(e.hero_id,Vector2(ex+14,ey+6),Vector2(ew-28,eh-12)); t.modulate=Color(.55,.78,1.30,1)
+  var bars=int(e.get("river_boss_bars",1))
+  overlay_label("%s\n%s · HP %d%s · ATK %d"%[e.name,HEROES[e.hero_id].role,int(e.maxhp),(" x %d barre vita"%bars) if bars>1 else "",int(e.atk)],Vector2(ex+4,ey+eh+6),Vector2(ew-8,64),19)
+ var rune_r=river_rune_rarity(f); var rune_claimed=state.river_rune_claimed.has(f)
+ var rune_text="Runa %s a fine piano (prima volta nel ciclo)"%rune_r.to_upper() if rune_r!="" and not rune_claimed else "Runa piano %d gia' riscossa in questo ciclo: nessuna runa"%f if rune_r!="" else "Prossima runa: piano %d (%s)"%[river_next_rune_floor(f),river_rune_rarity(river_next_rune_floor(f)).to_upper()]
+ var rar=river_relic_rarities(f)
+ var info="Vittoria: +%d oro · +%d Schegge · +%d XP account%s%s\nFine piano: 1 reliquia su 3 (%s/%s/%s), illimitate. %s.\nDopo: %s. Estus non si ricarica nel Fiume."%[rew[0],rew[1],rew[2]," (prima volta nel ciclo)" if first else " (gia' completato nel ciclo: oro 25%, niente Schegge/XP/Stelle)"," · premio 100 incluso" if f==100 and first else "",river_rarity_text(rar[0]),river_rarity_text(rar[1]),river_rarity_text(rar[2]),rune_text,"checkpoint cura piena + rianima tutti" if boss else "cura 15% HP max ai vivi"]
+ var iy=ey+eh+66; var pw=minf(980,vs.x-36); var px=(vs.x-pw)/2; var ih=maxf(84.0,vs.y-238-iy-12)
+ var panel=Panel.new(); panel.position=Vector2(px,iy); panel.size=Vector2(pw,ih); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.05,.09,.92))); overlay.add_child(panel)
+ var info_l=overlay_label(info,Vector2(px+20,iy+10),Vector2(pw-40,ih-20),16 if land else 18,HORIZONTAL_ALIGNMENT_LEFT); info_l.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var bw=minf(760,vs.x-48); var bx=(vs.x-bw)/2; var by=vs.y-238; var half=(bw-12)/2
+ overlay_button(("Affronta l'Eco Boss · piano %d"%f) if boss else "Combatti · piano %d"%f,Vector2(bx,by),Vector2(bw,68),start_river_combat,27)
+ overlay_button("Visualizza reliquie temporanee (%d)"%expedition_state().relics.size(),Vector2(bx,by+80),Vector2(half,64),func(): river_relic_page=0; show_river_relics(show_river_floor),20)
+ estus_button(Vector2(bx+half+12,by+80),Vector2(half,64),show_river_floor,20)
+ overlay_button("Esci dalla discesa (reliquie perse, bottino resta)",Vector2(bx,by+152),Vector2(bw,54),func(): ask_advance("Uscire dalla discesa al piano %d?\nLe %d reliquie temporanee vanno perse. Oro, Schegge, XP, Stelle e rune gia' ottenuti restano. Per riprendere da qui invece chiudi il gioco: la discesa e' salvata."%[f,expedition_state().relics.size()],func(): end_river_run(); show_portal(),show_river_floor),19)
+ save_game()
+ draw_advance_confirm()
+ if estus_menu_open: show_estus_menu()
+func start_river_combat():
+ if not river_run_active(): show_river(); return
+ combat_context="river"; var f=clampi(int(river_run().floor),1,100)
+ river_combat_floor=f; river_combat_first=river_first_time(f)
+ if river_preview_floor!=f or river_preview.is_empty(): river_preview=river_make_enemies(f); river_preview_floor=f
+ enemies=[]
+ for e in river_preview: enemies.append(e.duplicate(true))
+ combat_round=1; victory_active=false; victory_loot=[]; boss_index=-1; combat_is_miniboss=f%10==0; reset_devil(); sync_relic_maxhp()
+ var names=[]
+ for e in enemies: names.append("%s (HP %d%s, ATK %d)"%[e.name,int(e.maxhp),(" x %d barre"%int(e.get("river_boss_bars",1))) if int(e.get("river_boss_bars",1))>1 else "",int(e.atk)])
+ log_lines=["Fiume della Vita · Piano %d/100%s: %s. Reliquie temporanee attive: %d. Niente Patto."%[f," · ECO BOSS (checkpoint a fine piano: cura piena + rianima tutti)" if f%10==0 else "",", ".join(names),expedition_state().relics.size()]]
+ play_music("boss2" if f%10==0 else "fight1" if f%2==1 else "fight2"); start_combat_relics(); roll_dice(); show_combat()
+func roll_river_rune(f):
+ ensure_runes(); ensure_river(); var rarity=river_rune_rarity(f)
+ if rarity=="": return ""
+ if state.river_rune_claimed.has(f): return "Runa piano %d gia' riscossa in questo ciclo: nessuna runa (le rune si rinnovano completando il piano 100)."%f
+ state.river_rune_claimed.append(f)
+ var pool=[]
  for r in PARTY_RUNES:
-  if r[2]==d.rune_rarity and not state.rune_collection.has(r[0]): pool.append(r)
+  if r[2]==rarity and not state.rune_collection.has(r[0]): pool.append(r)
  if pool.is_empty():
-  var extra=add_loot(400,6)
-  return "Rune %s già tutte possedute: ricompensa sostitutiva +%d oro · +%d Schegge."%[d.rune_label+"i" if d.rune_rarity=="comune" else d.rune_label+"e",extra[0],extra[1]]
+  var sub=[300,3] if rarity=="comune" else [600,6] if rarity=="rara" else [1200,12]
+  var extra=add_loot(sub[0],sub[1])
+  return "Rune %s gia' tutte possedute: ricompensa sostitutiva +%d oro · +%d Schegge (permanenti)."%[rarity.to_upper(),extra[0],extra[1]]
  var chosen=pool[randi()%pool.size()]; state.rune_collection.append(chosen[0])
- return "RUNA OTTENUTA: %s (%s) — %s Equipaggiala al Portale → Equipaggia rune."%[chosen[1],chosen[2].to_upper(),chosen[5]]
+ return "RUNA OTTENUTA: %s (%s) — %s Equipaggiala al Portale → Equipaggia rune (vale dalla prossima discesa/spedizione)."%[chosen[1],chosen[2].to_upper(),chosen[5]]
+func river_offer_relic(then):
+ var f=int(river_run().last_cleared); var rarities=river_relic_rarities(f)
+ var excluded=["debt","compass","bat","pillagers_crown","treasure_chest"]
+ var choices=[]
+ for rarity in rarities:
+  var pool=[]
+  for id in RELICS:
+   if relic_rarity(id)==rarity and not has_relic(id) and not choices.has(id) and not excluded.has(id): pool.append(id)
+  if pool.is_empty():
+   for fallback in ["legendary","epic","base"]:
+    for id in RELICS:
+     if relic_rarity(id)==fallback and not has_relic(id) and not choices.has(id) and not excluded.has(id): pool.append(id)
+    if not pool.is_empty(): break
+  if not pool.is_empty(): choices.append(pool[randi()%pool.size()])
+ if choices.is_empty():
+  state.gold+=200; river_run().last_messages.append("Tutte le reliquie temporanee gia' raccolte in questa discesa: ricompensa sostitutiva +200 oro permanente.")
+  save_game(); then.call(); return
+ relic_choices=choices; relic_pending_continue=then; relic_replace_id=""; show_relic_choice()
+func river_after_victory():
+ if not river_run_active(): show_river(); return
+ river_offer_relic(river_relic_done)
+func river_relic_done():
+ var run=river_run(); var f=int(run.last_cleared)
+ if f>=100:
+  run["phase"]="finish"; save_game(); show_river_finish()
+ else:
+  run["floor"]=f+1; run["phase"]="cleared"; river_preview=[]; river_preview_floor=0; save_game(); show_river_cleared()
+func show_river_cleared():
+ if not river_run_active(): show_river(); return
+ combat_context="river"; screen="river_cleared"; begin_overlay("res://assets/backgrounds/river_of_life.jpg",.55); play_music("portal")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y; var run=river_run(); var f=int(run.last_cleared); var next_f=clampi(int(run.floor),1,100)
+ overlay_label("PIANO %d COMPLETATO"%f,Vector2(0,14),Vector2(vs.x,52),38 if land else 34)
+ overlay_label("Party: %s · Reliquie temporanee: %d · Record piano %d"%[party_text(),expedition_state().relics.size(),int(state.river_record)],Vector2(16,66),Vector2(vs.x-32,40),18)
+ var pw=minf(980,vs.x-36); var px=(vs.x-pw)/2; var py=114.0; var ph=maxf(180.0,vs.y-py-250)
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.05,.09,.92))); overlay.add_child(panel)
+ var lines=[]
+ for m in run.last_loot: lines.append(str(m))
+ for m in run.last_messages: lines.append(str(m))
+ var body=overlay_label("\n".join(lines),Vector2(px+20,py+12),Vector2(pw-40,ph-24),18,HORIZONTAL_ALIGNMENT_LEFT); body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var bw=minf(760,vs.x-48); var bx=(vs.x-bw)/2; var by=vs.y-224; var half=(bw-12)/2
+ overlay_button("Scendi al piano %d/100"%next_f,Vector2(bx,by),Vector2(bw,68),show_river_floor,27)
+ overlay_button("Visualizza reliquie temporanee (%d)"%expedition_state().relics.size(),Vector2(bx,by+80),Vector2(half,64),func(): river_relic_page=0; show_river_relics(show_river_cleared),20)
+ estus_button(Vector2(bx+half+12,by+80),Vector2(half,64),show_river_cleared,20)
+ overlay_button("Esci dalla discesa (reliquie perse, bottino resta)",Vector2(bx,by+152),Vector2(bw,54),func(): ask_advance("Uscire dalla discesa dopo il piano %d?\nLe %d reliquie temporanee vanno perse. Oro, Schegge, XP, Stelle e rune gia' ottenuti restano."%[f,expedition_state().relics.size()],func(): end_river_run(); show_portal(),show_river_cleared),19)
+ draw_advance_confirm()
+ if estus_menu_open: show_estus_menu()
+func show_river_finish():
+ ensure_river(); screen="river_finish"; combat_context="river"; begin_overlay("res://assets/backgrounds/river_of_life.jpg",.45); play_music("portal")
+ var run=river_run()
+ if river_run_active() and not bool(run.get("finish_applied",false)):
+  run["finish_applied"]=true; state.river_record=100; state.river_completions=int(state.river_completions)+1
+  state.river_cycle=int(state.river_cycle)+1; state.river_cycle_cleared=0; state.river_rune_claimed=[]; save_game()
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("PIANO 100 COMPLETATO · FIUME CONQUISTATO",Vector2(0,16),Vector2(vs.x,56),36 if land else 30)
+ overlay_label("Discese completate: %d · Record: piano 100/100 · Rune %d/60 · Reliquie raccolte in questa discesa: %d"%[int(state.river_completions),state.rune_collection.size(),expedition_state().relics.size()],Vector2(16,74),Vector2(vs.x-32,44),19)
+ var pw=minf(980,vs.x-36); var px=(vs.x-pw)/2; var py=126.0; var ph=maxf(180.0,vs.y-py-210)
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.05,.09,.92))); overlay.add_child(panel)
+ var lines=[]
+ for m in run.last_loot: lines.append(str(m))
+ for m in run.last_messages: lines.append(str(m))
+ lines.append("Il Fiume si rinnova: ciclo %d iniziato. Piani runa e ricompense prima-volta azzerati: una nuova discesa completa puo' dare altre 34 rune (collezione 60 si chiude in 2 discese complete)."%int(state.river_cycle))
+ lines.append("Le reliquie temporanee si dissolvono uscendo dal Fiume, come sempre.")
+ var body=overlay_label("\n".join(lines),Vector2(px+20,py+12),Vector2(pw-40,ph-24),18,HORIZONTAL_ALIGNMENT_LEFT); body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var bw=minf(760,vs.x-48); var bx=(vs.x-bw)/2; var by=vs.y-186; var half=(bw-12)/2
+ overlay_button("Visualizza reliquie temporanee (%d)"%expedition_state().relics.size(),Vector2(bx,by),Vector2(bw,62),func(): river_relic_page=0; show_river_relics(show_river_finish),21)
+ overlay_button("Nuova discesa (ciclo %d)"%int(state.river_cycle),Vector2(bx,by+74),Vector2(half,64),func(): end_river_run(); show_river(),22)
+ overlay_button("Portale",Vector2(bx+half+12,by+74),Vector2(half,64),func(): end_river_run(); show_portal(),24)
+func show_river_defeat():
+ ensure_river(); screen="river_defeat"; begin_overlay("res://assets/backgrounds/river_of_life.jpg",.55); play_music("portal")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y; var run=river_run()
+ overlay_label("SCONFITTA AL FIUME DELLA VITA",Vector2(0,18),Vector2(vs.x,56),36 if land else 30)
+ var pw=minf(900,vs.x-36); var px=(vs.x-pw)/2; var py=96.0; var ph=maxf(200.0,vs.y-py-220)
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_theme_stylebox_override("panel",gold_panel(Color(.05,.03,.07,.94))); overlay.add_child(panel)
+ var txt="Gli Echi bluastri ti respingono al piano %d/100.\n\nDiscesa finita: le %d reliquie temporanee sono perse.\nRestano tuoi: oro, Schegge, XP account, Stelle e rune gia' ottenuti in questa e nelle altre discese (nessuna penalita' da spedizione Lordran).\nRecord: piano %d/100 · Ciclo %d, piano max del ciclo %d · Rune %d/60.\nLe cariche Estus spese restano spese: si ricaricano solo a Veyrath.\nLa prossima discesa riparte dal piano 1 con un nuovo draft."%[int(run.get("defeat_floor",river_combat_floor)),int(run.get("defeat_relics",0)),int(state.river_record),int(state.river_cycle),int(state.river_cycle_cleared),state.rune_collection.size()]
+ var body=overlay_label(txt,Vector2(px+22,py+16),Vector2(pw-44,ph-32),20,HORIZONTAL_ALIGNMENT_LEFT); body.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var bw=minf(760,vs.x-48); var bx=(vs.x-bw)/2; var by=vs.y-196; var half=(bw-12)/2
+ overlay_button("Nuova discesa dal piano 1",Vector2(bx,by),Vector2(bw,68),show_river,25)
+ overlay_button("Portale",Vector2(bx+half+12,by+80),Vector2(half,62),show_portal,24)
+ overlay_button("Veyrath (Estus ricaricata)",Vector2(bx,by+80),Vector2(half,62),show_town,22)
+func draw_river_relics_panel(redraw_fn,close_fn):
+ # Elenco reliquie temporanee con effetti espliciti e conteggio, paginato.
+ var vs=get_viewport_rect().size; var relics=expedition_state().relics
+ var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
+ var pw=minf(860,vs.x-32); var px=(vs.x-pw)/2; var py=maxf(48,vs.y*.06); var ph=minf(900,vs.y-py-24)
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.04,.08,.98))); overlay.add_child(panel)
+ overlay_label("RELIQUIE TEMPORANEE (%d) · illimitate · solo Fiume"%relics.size(),Vector2(px+20,py+10),Vector2(pw-40,46),27)
+ overlay_label("Attive solo in questa discesa: a uscita/sconfitta/fine discesa si perdono tutte.",Vector2(px+20,py+56),Vector2(pw-40,36),17)
+ var row_h=88.0; var per_page=maxi(3,int((ph-264)/row_h)); var pages=maxi(1,int(ceil(float(relics.size())/per_page)))
+ river_relic_page=clampi(river_relic_page,0,pages-1)
+ if relics.is_empty():
+  overlay_label("Nessuna reliquia temporanea: completa un piano per sceglierne 1 su 3.",Vector2(px+24,py+120),Vector2(pw-48,90),21)
+ for j in per_page:
+  var idx=river_relic_page*per_page+j
+  if idx>=relics.size(): break
+  var id=relics[idx]; var y=py+100+j*row_h
+  var row=Panel.new(); row.position=Vector2(px+16,y); row.size=Vector2(pw-32,row_h-8); row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  var rs=gold_panel(Color(.05,.06,.10,.96)); rs.border_color=relic_rarity_color(id); rs.set_border_width_all(3); row.add_theme_stylebox_override("panel",rs); overlay.add_child(row)
+  add_relic_icon(id,Vector2(px+24,y+8),Vector2(64,row_h-24))
+  var txt=overlay_label("%d. %s · %s\n%s"%[idx+1,RELICS[id].name,relic_rarity_label(id),RELICS[id].desc],Vector2(px+100,y+6),Vector2(pw-132,row_h-16),18,HORIZONTAL_ALIGNMENT_LEFT); txt.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+ var nav_y=py+ph-72
+ var prev=overlay_button("← Pagina",Vector2(px+16,nav_y),Vector2(170,56),func(): river_relic_page=maxi(0,river_relic_page-1); redraw_fn.call(),20); prev.disabled=river_relic_page<=0
+ overlay_label("Pagina %d/%d"%[river_relic_page+1,pages],Vector2(px+196,nav_y+8),Vector2(pw-392,40),19)
+ var nxt=overlay_button("Pagina →",Vector2(px+pw-186,nav_y),Vector2(170,56),func(): river_relic_page=mini(pages-1,river_relic_page+1); redraw_fn.call(),20); nxt.disabled=river_relic_page>=pages-1
+ overlay_button("Chiudi",Vector2(px+pw/2-140,nav_y-66),Vector2(280,56),func(): river_relics_open=false; close_fn.call(),23)
+func show_river_relics(back_fn):
+ river_relics_back=back_fn; screen="river_relics"; begin_overlay("res://assets/backgrounds/river_of_life.jpg",.60); play_music("portal")
+ draw_river_relics_panel(func(): show_river_relics(back_fn),back_fn)
 const ABILITIES={
  "julian":"Marchio +10% · Arsené","altair":"Invisibilità · critico garantito","dante":"Stile · Devil Trigger","nix":"Fiale Fuoco/Veleno/Fulmine · Catalizzatore","malenia":"Parry · Ultima Lama",
  "deathwing":"Singolo bersaglio +35% · furia e lifesteal","cassia":"Rallenta i nemici · riavvolge il wipe","wraith":"Ampolla spettrale · Seconda Vita",
@@ -2647,19 +3033,31 @@ func fade_to(fn):
  transitioning=true; fade_rect.mouse_filter=Control.MOUSE_FILTER_STOP
  var tw=create_tween(); tw.tween_property(fade_rect,"color:a",1.0,.18); tw.tween_callback(fn); tw.tween_property(fade_rect,"color:a",0.0,.18); tw.tween_callback(func(): transitioning=false; fade_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE)
 func start_draft():
- draft_role=0; party=[]; draft_choices=[]; show_draft()
+ draft_role=0; party=[]; draft_choices=[]; draft_saved_choices={}; show_draft()
+func draft_back():
+ # Torna al ruolo precedente e riseleziona (30 dicembre 2026): finche' il
+ # draft non e' concluso si puo' cambiare idea. Le 3 scelte di ogni ruolo
+ # restano le stesse (draft_saved_choices), party preview sempre coerente,
+ # nessun duplicato: il party viene troncato al ruolo a cui si torna.
+ if draft_role<=0 or transitioning: return
+ draft_role-=1; party.resize(draft_role)
+ fade_to(func(): show_draft(false))
 func show_draft(new_choices=true):
  var confirming=draft_role>=3
  screen="draft_confirm" if confirming else "draft"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.62); play_music("portal")
  var roles=["Tank","DPS","Supporto"]; var role=roles[min(draft_role,2)]
- if not confirming and (new_choices or draft_choices.size()!=3):
-  var pool=[]
-  for id in HEROES:
-   if HEROES[id].role==role: pool.append(id)
-  pool.shuffle(); draft_choices=pool.slice(0,3)
+ var choices_ok=draft_choices.size()==3 and draft_choices.all(func(id): return HEROES.has(id) and HEROES[id].role==role)
+ if not confirming and (new_choices or not choices_ok):
+  if draft_saved_choices.has(draft_role) and not new_choices:
+   draft_choices=draft_saved_choices[draft_role].duplicate()
+  else:
+   var pool=[]
+   for id in HEROES:
+    if HEROES[id].role==role: pool.append(id)
+   pool.shuffle(); draft_choices=pool.slice(0,3); draft_saved_choices[draft_role]=draft_choices.duplicate()
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("DRAFT · FIUME DELLA VITA · "+RIVER_DIFFICULTIES[river_difficulty].name.to_upper() if draft_mode=="river" else "DRAFT · LORDRAN · MACROAREA %d"%expedition_start_macro,Vector2(0,10),Vector2(vs.x,52),36 if land else 34)
- overlay_label("Confermi spedizione? Ecco gli eroi" if confirming else "Scegli il tuo %s  ·  %d/3"%[role,draft_role+1],Vector2(0,62),Vector2(vs.x,58),42 if land else 36)
+ overlay_label("DRAFT · FIUME DELLA VITA · 100 PIANI" if draft_mode=="river" else "DRAFT · LORDRAN · MACROAREA %d"%expedition_start_macro,Vector2(0,10),Vector2(vs.x,52),36 if land else 34)
+ overlay_label(("Confermi la discesa? Ecco gli eroi" if draft_mode=="river" else "Confermi spedizione? Ecco gli eroi") if confirming else "Scegli il tuo %s  ·  %d/3"%[role,draft_role+1],Vector2(0,62),Vector2(vs.x,58),42 if land else 36)
  var top=126.0; var bottom=118.0
  var iw=minf(vs.x-24,(vs.y-top-bottom)*16.0/9.0); var ih=iw*9.0/16.0
  var img_rect=Rect2(Vector2((vs.x-iw)/2,top+maxf(0,(vs.y-top-bottom-ih)/2)),Vector2(iw,ih))
@@ -2668,11 +3066,10 @@ func show_draft(new_choices=true):
  for i in 3:
   var id=party[i].id if confirming else draft_choices[i]; var cx=img_rect.position.x+pedestal_x[i]*img_rect.size.x
   var card_w=minf(img_rect.size.x*.30,360); var hero_h=img_rect.size.y*.48; var hero_w=card_w*.82
-  var hero=TextureRect.new(); hero.texture=load("res://assets/heroes/%s_front.webp"%id); hero.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; hero.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; hero.mouse_filter=Control.MOUSE_FILTER_IGNORE
   sprite_backdrop(Vector2(cx-hero_w/2-8,img_rect.position.y+img_rect.size.y*.14),Vector2(hero_w+16,hero_h+14))
-  hero.modulate=SPRITE_BRIGHT; hero.position=Vector2(cx-hero_w/2,img_rect.position.y+img_rect.size.y*.16); hero.size=Vector2(hero_w,hero_h); overlay.add_child(hero)
+  hero_front_sprite(id,Vector2(cx-hero_w/2,img_rect.position.y+img_rect.size.y*.16),Vector2(hero_w,hero_h))
   var info_y=img_rect.position.y+img_rect.size.y*.665
-  var panel=Panel.new(); panel.position=Vector2(cx-card_w/2,info_y); panel.size=Vector2(card_w,maxf(126,img_rect.size.y*.24)); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_theme_stylebox_override("panel",panel_style(Color(.02,.02,.05,.88))); overlay.add_child(panel)
+  var panel=Panel.new(); panel.position=Vector2(cx-card_w/2,info_y); panel.size=Vector2(card_w,maxf(126,img_rect.size.y*.24)); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE; panel.add_theme_stylebox_override("panel",panel_style(Color(.08,.07,.11,.90))); overlay.add_child(panel)
   overlay_label(HEROES[id].name,Vector2(cx-card_w/2+8,info_y+4),Vector2(card_w-16,44),30 if land else 25)
   overlay_label("%s · Lv %d · HP %d · ATK %d"%[HEROES[id].role,hero_level(id),hero_base_maxhp(id),int(round(hero_atk(id)))],Vector2(cx-card_w/2+8,info_y+48),Vector2(card_w-16,34),20 if land else 15)
   overlay_label(ABILITIES[id],Vector2(cx-card_w/2+12,info_y+82),Vector2(card_w-24,panel.size.y-88),19 if land else 14)
@@ -2683,11 +3080,13 @@ func show_draft(new_choices=true):
   overlay.add_child(b)
  if confirming:
   var bw=minf(300,(vs.x-64)/2); var by=vs.y-104
-  overlay_button("← Indietro",Vector2(vs.x/2-bw-10,by),Vector2(bw,76),func(): fade_to(func(): party.pop_back(); draft_role=2; show_draft(false)),30)
-  overlay_button("Conferma spedizione ✓",Vector2(vs.x/2+10,by),Vector2(bw,76),confirm_expedition,28)
+  overlay_button("← Indietro · cambia Supporto",Vector2(vs.x/2-bw-10,by),Vector2(bw,76),draft_back,26)
+  overlay_button("Conferma discesa ✓" if draft_mode=="river" else "Conferma spedizione ✓",Vector2(vs.x/2+10,by),Vector2(bw,76),confirm_expedition,28)
   return
  var py=vs.y-104; var pw=minf(860,vs.x-32); var px=(vs.x-pw)/2
- var preview=Panel.new(); preview.position=Vector2(px,py); preview.size=Vector2(pw,88); preview.add_theme_stylebox_override("panel",panel_style(Color(.03,.03,.06,.92))); overlay.add_child(preview)
+ if draft_role>0:
+  overlay_button("← Indietro · cambia %s"%roles[draft_role-1],Vector2(px,py-70),Vector2(minf(380,pw*.52),60),draft_back,23)
+ var preview=Panel.new(); preview.position=Vector2(px,py); preview.size=Vector2(pw,88); preview.add_theme_stylebox_override("panel",panel_style(Color(.08,.07,.11,.92))); overlay.add_child(preview)
  overlay_label("PARTY",Vector2(px+18,py+8),Vector2(110,70),22,HORIZONTAL_ALIGNMENT_LEFT)
  for i in 3:
   var slot_x=px+132+i*((pw-150)/3)
@@ -2701,25 +3100,85 @@ func area_bg():
  return "res://assets/backgrounds/lordran1.jpg"
 func show_dungeon():
  clear_screen("Lordran · Piano %d/50"%state.floor,area_bg()); play_music("lordran"); save_game()
- label("Party: "+party_text()+"\nOro permanente %d · Schegge permanenti %d · Estus %d\n%s · %s · %s"%[state.gold,state.shards,state.estus,pact_name(),relic_text(),loot_text()])
+ label("Party: "+party_text()+"\nOro permanente %d · Schegge permanenti %d · Estus %d\n%s · %s"%[state.gold,state.shards,state.estus,pact_name(),loot_text()])
  if state.floor in [1,18,35]:
   label("CHECKPOINT",32); button("Torna a Veyrath (spedizione salvata)",show_town)
  if state.floor in [17,34,50]:
   button("Affronta il boss",func(): start_combat(true))
  elif state.floor%7==0:
-  button("Mercante del dungeon",show_dungeon_merchant)
+  button("Stanza del tesoro (+140 oro · +4 Schegge non assicurati)",func(): var got=add_loot(140,4); label("+%d oro, +%d Schegge non assicurati"%got); advance())
  elif state.floor%5==0:
   button("Stanza del tesoro",func(): var got=add_loot(120,3); label("+%d oro, +%d Schegge non assicurati"%got); advance())
  elif state.floor%6==0:
   button("Area ristorativa (cura 35%, Estus NON ricaricata: solo a Veyrath)",func(): heal_party(.35); advance())
  else:
   button("Combatti",func(): start_combat(false))
- ensure_estus(); button("Usa Estus su 1 eroe (cura/rianima 75%%, cariche %d)"%int(state.estus) if state.get("estus_unlocked",false) else "Estus non ancora ottenuta (regalo del fabbro)",func(): use_heal("estus"))
+ ensure_estus(); var eb=button("Estus %d/%d · cura/rianima 1 eroe del 75%% HP max"%[int(state.estus),int(state.estus_max)] if state.get("estus_unlocked",false) and int(state.estus)>0 else "Estus 0/%d · esaurita (ricarica solo a Veyrath)"%int(state.estus_max) if state.get("estus_unlocked",false) else "Estus 🔒 non ancora ottenuta (regalo del fabbro)",func(): estus_menu_open=true; estus_return=show_dungeon; estus_message=""; show_dungeon()); eb.disabled=not state.get("estus_unlocked",false) or int(state.estus)<=0
  button("Usa Pozione Cura 25%",func(): use_heal("potions"))
  button("Usa Pozione Grande 50% (x%d)"%item_count("large_potion"),func(): use_item("large_potion","dungeon"))
  button("Usa Pozione Suprema 90% (x%d)"%item_count("supreme_potion"),func(): use_item("supreme_potion","dungeon"))
  button("Usa Elisir 35% + purifica (x%d)"%item_count("elixir"),func(): use_item("elixir","dungeon"))
  button("Usa Osso del Ritorno (x%d)"%item_count("return_bone"),func(): use_item("return_bone","dungeon"))
+ if estus_menu_open: show_estus_menu()
+
+# Estus fuori dal combattimento (30 dicembre 2026): tasto sulle mappe
+# macroarea 1/2/3 e nelle aree sicure dei dungeon (ingresso caverna/castelli,
+# piani sicuri, villaggio). NON in combattimento (li' esiste gia' con la
+# regola "chi la usa perde il dado"). Qui: 1 carica, cura/rianima 75% HP max
+# di 1 eroe scelto, morti inclusi. Numeri sempre visibili.
+func estus_button(pos,size,return_fn,font=22):
+ ensure_estus()
+ var unlocked=state.get("estus_unlocked",false); var charges=int(state.estus); var maxc=int(state.estus_max)
+ var txt="Estus %d/%d · cura 75%%"%[charges,maxc] if unlocked and charges>0 else "Estus 0/%d · esaurita"%maxc if unlocked else "Estus 🔒 non ottenuta"
+ var b=overlay_button(txt,pos,size,func(): estus_menu_open=true; item_panel_open=false; estus_return=return_fn; estus_message=""; return_fn.call(),font)
+ b.disabled=not unlocked or charges<=0 or party.is_empty()
+ b.tooltip_text="Cura/rianima 1 eroe del 75% HP max, consuma 1 carica. Ricarica solo a Veyrath." if unlocked else "Non ancora ottenuta: e' un regalo del fabbro Garron (consegna del martello)."
+ return b
+func show_estus_menu():
+ if not estus_menu_open: return
+ overlay.visible=true
+ var vs=get_viewport_rect().size
+ var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
+ var pw=minf(680,vs.x-40); var ph=minf(560,vs.y-48); var px=(vs.x-pw)/2; var py=(vs.y-ph)/2
+ var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.mouse_filter=Control.MOUSE_FILTER_STOP; panel.add_theme_stylebox_override("panel",gold_panel(Color(.07,.07,.11,.97))); overlay.add_child(panel)
+ ensure_estus()
+ overlay_label("ESTUS %d/%d"%[int(state.estus),int(state.estus_max)],Vector2(px+24,py+14),Vector2(pw-48,50),32)
+ overlay_label("Consuma 1 carica · cura/rianima 1 eroe del 75% HP max · ricarica solo a Veyrath",Vector2(px+24,py+64),Vector2(pw-48,44),19)
+ if estus_message!="": overlay_label(estus_message,Vector2(px+24,py+106),Vector2(pw-48,44),20)
+ var y=py+156; var bh=minf(84.0,(ph-248)/3.0)
+ for i in party.size():
+  var h=party[i]; var amount=int(ceil(h.maxhp*.75*heal_mult()))
+  var healed=mini(h.maxhp,maxi(0,h.hp)+amount)
+  var status="MORTO · rianima a %d HP"%healed if h.hp<=0 else "HP %d/%d · cura a %d HP"%[h.hp,h.maxhp,healed]
+  var b=overlay_button("%s · %s\n%s (+%d HP, 75%% HP max)"%[HEROES[h.id].name,HEROES[h.id].role,status,healed-maxi(0,h.hp)],Vector2(px+32,y+i*(bh+12)),Vector2(pw-64,bh),use_estus_expedition.bind(i),22)
+  b.disabled=int(state.estus)<=0 or (h.hp>0 and h.hp>=h.maxhp) or (h.id=="malenia" and malenia_guaranteed_dead)
+  if h.hp>0 and h.hp>=h.maxhp: b.text="%s · %s\nHP %d/%d · già al massimo"%[HEROES[h.id].name,HEROES[h.id].role,h.hp,h.maxhp]
+ overlay_button("Chiudi",Vector2(px+pw/2-160,py+ph-76),Vector2(320,60),func(): estus_menu_open=false; estus_message=""; estus_return.call(),25)
+func use_estus_expedition(idx):
+ ensure_estus()
+ if idx<0 or idx>=party.size() or not state.get("estus_unlocked",false) or int(state.estus)<=0: return
+ var h=party[idx]
+ if h.id=="malenia" and malenia_guaranteed_dead: return
+ if h.hp>0 and h.hp>=h.maxhp: return
+ var was_dead=h.hp<=0; var amount=int(ceil(h.maxhp*.75*heal_mult()))
+ state.estus=int(state.estus)-1
+ if river_run_active(): river_run()["estus"]=int(state.estus)
+ h.hp=mini(h.maxhp,maxi(0,h.hp)+amount)
+ estus_message="Estus: %s %s a %d/%d HP (75%% HP max). Cariche rimaste %d/%d."%[HEROES[h.id].name,"rianimato" if was_dead else "curato",h.hp,h.maxhp,int(state.estus),int(state.estus_max)]
+ play_sfx("heal"); save_game(); estus_return.call()
+# Conferma avanzamento semplice (punto 8): niente spoiler su nemici/ricompense.
+func ask_advance(text,yes_fn,return_fn):
+ advance_confirm_text=text; advance_confirm=yes_fn; advance_return=return_fn; return_fn.call()
+func draw_advance_confirm():
+ if advance_confirm_text=="": return
+ var vs=get_viewport_rect().size
+ var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
+ var dw=minf(620,vs.x-48); var dh=270.0; var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
+ var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.07,.07,.11,.97))); overlay.add_child(dlg)
+ overlay_label(advance_confirm_text,dp+Vector2(24,28),Vector2(dw-48,110),29)
+ var bw=(dw-72)/2
+ overlay_button("Sì",dp+Vector2(24,dh-104),Vector2(bw,72),func(): var fn=advance_confirm; advance_confirm_text=""; fn.call(),28)
+ overlay_button("No",dp+Vector2(48+bw,dh-104),Vector2(bw,72),func(): advance_confirm_text=""; advance_return.call(),28)
 func party_text():
  var a=[]
  for h in party: a.append("%s %d/%d"%[HEROES[h.id].name,h.hp,h.maxhp])
@@ -2743,11 +3202,6 @@ func use_heal(kind):
   party[best].hp=mini(party[best].maxhp,maxi(0,party[best].hp)+int(ceil(party[best].maxhp*.75*heal_mult())))
   save_game(); show_dungeon(); return
  if state[kind]>0: state[kind]-=1; heal_party(.25); show_dungeon()
-func show_dungeon_merchant():
- clear_screen("Mercante","res://assets/backgrounds/lordran2.jpg"); label("Oro permanente %d · %s"%[state.gold,loot_text()])
- button("Pozione Grande 50% — 100 oro",buy_large_dungeon)
- button("Pozione Cura 25% — 80 oro",buy_potion_dungeon)
- button("Prosegui",advance)
 func advance():
  state.floor+=1
  if state.floor>50: victory()
@@ -2976,9 +3430,9 @@ func kings_transform():
 func show_combat():
  screen="combat"; fx_units={}; begin_overlay(combat_bg(),.16)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- var place="Fiume della Vita · "+RIVER_DIFFICULTIES[river_difficulty].name+" · nemici Lv "+str(RIVER_DIFFICULTIES[river_difficulty].enemy_level) if combat_context=="river" else "Giga Castello di Aurelian · Piano %d/20"%aurelian_floor if combat_context=="macro3" else "Castello Piccolo · Piano %d/7"%castle2_floor if combat_context=="macro2_castle" else "Chiesa Grande · Piano %d/15"%church_floor if combat_context=="macro2" and macro2_node=="cattedrale" else "Lordran Macroarea 2 · "+MACRO2_POIS.filter(func(x): return x.id==macro2_node)[0].name if combat_context=="macro2" else "Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
+ var place=("Fiume della Vita · Piano %d/100%s · Echi Lv %d"%[river_combat_floor," · ECO BOSS" if river_combat_floor%10==0 else "",river_echo_level(river_combat_floor)]) if combat_context=="river" else "Giga Castello di Aurelian · Piano %d/20"%aurelian_floor if combat_context=="macro3" else "Castello Piccolo · Piano %d/7"%castle2_floor if combat_context=="macro2_castle" else "Chiesa Grande · Piano %d/15"%church_floor if combat_context=="macro2" and macro2_node=="cattedrale" else "Lordran Macroarea 2 · "+MACRO2_POIS.filter(func(x): return x.id==macro2_node)[0].name if combat_context=="macro2" else "Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
  var title_bar=Panel.new(); title_bar.position=Vector2(8,6); title_bar.size=Vector2(vs.x-16,54); title_bar.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.05,.72))); overlay.add_child(title_bar)
- overlay_label("Vittoria!" if victory_active else "Turno %d · "%combat_round+place,Vector2(24,10),Vector2(vs.x-360,46),30 if victory_active else 27,HORIZONTAL_ALIGNMENT_LEFT)
+ overlay_label("Vittoria!" if victory_active else "Turno %d · "%combat_round+place,Vector2(24,10),Vector2(vs.x-(510 if combat_context=="river" else 360),46),30 if victory_active else 27,HORIZONTAL_ALIGNMENT_LEFT)
  var hud_h=348.0 if land else 452.0
  var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
  var ground=Polygon2D.new(); ground.polygon=PackedVector2Array([field.position+Vector2(field.size.x*.08,field.size.y*.32),field.position+Vector2(field.size.x*.92,field.size.y*.32),field.end,Vector2(field.position.x,field.end.y)]); ground.color=Color(.03,.025,.06,.20); overlay.add_child(ground)
@@ -3004,7 +3458,9 @@ func show_combat():
    var pos=field.position+Vector2(es[i].x*field.size.x,es[i].y*(field.size.y-uh))
    var usize=Vector2(uw,uh)
    if enemies[i].get("palude2",false): pos.x=field.position.x+field.size.x*.005; usize=Vector2(uw*1.55,uw*1.42)
-   add_combat_unit(overlay,enemy_combat_sprite(enemies[i]),pos,usize,enemies[i].name+enemy_status_text(enemies[i]),enemies[i].hp,enemies[i].maxhp,enemies[i].get("flip",false),"enemy_%d"%i)
+   var e_lives_total=int(enemies[i].get("lives_total",1)); var e_lives_left=(int(enemies[i].get("revives_left",0))+1) if enemies[i].hp>0 else 0
+   var e_name=enemies[i].name+(("\nBarra vita %d/%d"%[e_lives_total-e_lives_left+1,e_lives_total]) if e_lives_total>1 and not victory_active else "")
+   add_combat_unit(overlay,enemy_combat_sprite(enemies[i]),pos,usize,e_name+enemy_status_text(enemies[i]),enemies[i].hp,enemies[i].maxhp,enemies[i].get("flip",false),"enemy_%d"%i,e_lives_total,e_lives_left)
  # Ordine fisso dall'alto: Tank (davanti, verso i nemici) -> DPS -> Supporto (dietro)
  var hs=[Vector2(.58,0),Vector2(.70,.28),Vector2(.82,.56)] if land else [Vector2(.56,0),Vector2(.66,.28),Vector2(.76,.56)]
  for i in party.size():
@@ -3016,7 +3472,7 @@ func show_combat():
    if h.id=="julian" and servo_pct()>0 and h.hp>0: add_arsene_unit(overlay,pos,Vector2(uw,uh))
    add_combat_unit(overlay,hero_combat_sprite(h.id,i),pos,Vector2(uw,uh),"Pharos Orso" if is_pharos_bear(h.id) else "Dante · Devil Trigger" if is_dante_devil(h.id) else HEROES[h.id].name,h.hp,h.maxhp,hero_combat_flip(h.id,i),"hero_%d"%i)
  # HUD pulita (28 dicembre): carte essenziali, dadi, Tris a destra, azioni.
- var hud=Panel.new(); hud.position=Vector2(8,vs.y-hud_h-8); hud.size=Vector2(vs.x-16,hud_h); hud.add_theme_stylebox_override("panel",gold_panel(Color(.025,.025,.055,.94))); overlay.add_child(hud)
+ var hud=Panel.new(); hud.position=Vector2(8,vs.y-hud_h-8); hud.size=Vector2(vs.x-16,hud_h); hud.add_theme_stylebox_override("panel",gold_panel(Color(.07,.07,.11,.94))); overlay.add_child(hud)
  var inner_w=hud.size.x-32; var card_w=(inner_w-16)/3.0
  for i in party.size():
   var h=party[i]; var card=Label.new(); card.position=hud.position+Vector2(16+i*(card_w+8),10); card.size=Vector2(card_w,72 if land else 84); card.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -3032,9 +3488,10 @@ func show_combat():
   var vicons=victory_icons if not victory_icons.is_empty() else ["yellow_star"]
   var vix=vs.x/2-float(vicons.size())*30.0
   for vi in vicons.size(): ui_icon(vicons[vi],Vector2(vix+vi*60,hud.position.y+(92 if land else 104)),Vector2(56,56))
-  var vp=Label.new(); vp.position=hud.position+Vector2(24,150 if land else 166); vp.size=Vector2(hud.size.x-48,98 if land else 136); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.clip_text=true; vp.custom_minimum_size=Vector2(hud.size.x-48,0); vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",22); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp); vp.size=Vector2(hud.size.x-48,98 if land else 136); vp.set_deferred("size",vp.size)
+  var vp=Label.new(); vp.position=hud.position+Vector2(24,150 if land else 166); vp.size=Vector2(hud.size.x-48,98 if land else 136); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.clip_text=true; vp.custom_minimum_size=Vector2(hud.size.x-48,0); vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",18 if victory_loot.size()>5 else 22); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp); vp.size=Vector2(hud.size.x-48,98 if land else 136); vp.set_deferred("size",vp.size)
   overlay_button("Continua",Vector2(vs.x/2-170,hud.position.y+hud_h-82),Vector2(340,66),func(): victory_active=false; victory_continue.call(),30)
   play_pending_fx(); return
+ if combat_context=="river": overlay_button("Reliquie (%d)"%expedition_state().relics.size(),Vector2(vs.x-486,12),Vector2(142,44),func(): river_relics_open=true; river_relic_page=0; show_combat(),20)
  overlay_button("Dadi",Vector2(vs.x-330,12),Vector2(142,44),func(): dice_panel_open=true; show_combat(),22)
  overlay_button("Oggetti",Vector2(vs.x-176,12),Vector2(152,44),func(): item_panel_open=true; show_combat(),22)
  var tris=tris_info()
@@ -3097,6 +3554,7 @@ func show_combat():
  play_pending_fx()
  if dice_panel_open: show_combat_dice_panel()
  if item_panel_open: show_item_panel("combat")
+ if river_relics_open and combat_context=="river": draw_river_relics_panel(show_combat,show_combat)
  if not state.get("rules_seen",false): show_rules_panel()
  elif log_lines.size()>0 and not dice_panel_open and not item_panel_open: overlay_label(log_lines[-1],Vector2(24,cy+66),Vector2(vs.x-48,32),16)
 
@@ -3202,7 +3660,9 @@ func estus_choose_hero(idx):
   if party[idx].hp>0 and party[idx].hp>=party[idx].maxhp: return
   ensure_estus()
   if not state.get("estus_unlocked",false) or int(state.estus)<=0: estus_pick_target=-1; show_combat(); return
-  state.estus=int(state.estus)-1; estus_users[user]=true; assigned.erase(user); selected_die=-1
+  state.estus=int(state.estus)-1
+  if river_run_active(): river_run()["estus"]=int(state.estus)
+  estus_users[user]=true; assigned.erase(user); selected_die=-1
   var was_dead=party[idx].hp<=0
   var amount=int(ceil(party[idx].maxhp*.75*heal_mult()))
   party[idx].hp=mini(party[idx].maxhp,maxi(0,party[idx].hp)+amount)
@@ -3564,7 +4024,7 @@ func combat_won():
  if has_relic("phoenix_blessing"): heal_party(.20); log_lines.append("Phoenix Blessing: party cura 20% HP max")
  resolving=false; play_sfx("heavy"); var wt=create_tween(); wt.tween_interval(.18); wt.tween_callback(play_sfx.bind("win"))
  var cave_rewards={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
- var gold=RIVER_DIFFICULTIES[river_difficulty].gold if combat_context=="river" else (600 if church_floor==15 else 70+church_floor*15) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[0] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][0] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[0] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=RIVER_DIFFICULTIES[river_difficulty].shards if combat_context=="river" else (16 if church_floor==15 else 2+church_floor/3) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[1] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][1] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[1] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
+ var gold=river_floor_rewards(river_combat_floor,river_combat_first)[0] if combat_context=="river" else (600 if church_floor==15 else 70+church_floor*15) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[0] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][0] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[0] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=river_floor_rewards(river_combat_floor,river_combat_first)[1] if combat_context=="river" else (16 if church_floor==15 else 2+church_floor/3) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[1] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][1] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[1] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
  var is_elite=(combat_context=="castle" and castle_node=="elite") or (combat_context=="macro2" and (macro2_node=="ponte" or (macro2_node=="cattedrale" and church_floor in [5,10]))) or (combat_context=="macro2_castle" and castle2_floor==7) or (combat_context=="macro3" and aurelian_floor in [5,10,15])
  var got=add_loot(gold,shards,true,is_boss_combat(),is_elite); gold=got[0]; shards=got[1]
  # Progressione account: XP account (mai in calo), Stelle Gialle 1/vittoria (+1 speciale, 0 ripetizioni),
@@ -3573,19 +4033,30 @@ func combat_won():
  var defeated=maxi(combat_kills,enemies.filter(func(e): return e.hp<=0).size())
  var repeat=(combat_context=="macro3" and aurelian_floor<=aurelian_cleared_upto()) or (combat_context=="macro2_castle" and castle2_floor<=castle2_cleared_upto()) or (combat_context=="cave" and state.get("cave_room%d_cleared"%cave_room,false)) or (combat_context=="castle" and state.get("castello_cleared",false) and castle_node!="boss") or (combat_context=="palude" and state.get("palude_cleared",false)) or (combat_context=="macro2" and (state.get("macro2_palude_cleared",false) if macro2_node=="palude_verde" else state.get("macro2_citta_cleared",false) if macro2_node=="citta" else state.get("macro2_ponte_cleared",false) if macro2_node=="ponte" else false)) or (combat_context=="macro2" and macro2_node=="cattedrale" and church_floor<=int(state.get("church_floor_cleared",0)))
  if repeat and combat_context in ["macro2","macro2_castle","macro3"]: gold=int(gold/2); shards=int(shards/2)
- var xp_gain=RIVER_DIFFICULTIES[river_difficulty].xp if combat_context=="river" else lordran_combat_xp(defeated,is_elite)
+ var xp_gain=river_floor_rewards(river_combat_floor,river_combat_first)[2] if combat_context=="river" else lordran_combat_xp(defeated,is_elite)
  if repeat: xp_gain=int(xp_gain/2)
  var black_gain=2 if is_boss_combat() else 1 if (combat_is_miniboss and not is_elite) or (combat_context=="cave" and cave_room==7) else 0 # Gargouille Custode = miniboss
  if repeat: black_gain=0 # Stelle Nere solo alla prima vittoria: niente farm sui boss ripetibili
  # Stelle Gialle riviste (28 dicembre, "troppe stelle"): 1 per combattimento
  # vinto la prima volta, +1 se elite/miniboss/boss, 0 nelle ripetizioni.
- # (Prima: 1 per nemico = decine a spedizione.) Fiume: 3 come da dialogo Vehra.
- var yellow_gain=3 if combat_context=="river" else 0 if repeat else 1+(1 if is_elite or combat_is_miniboss or is_boss_combat() else 0)
+ # Fiume: solo prima volta nel ciclo, Gialla ai multipli di 5, +1 Gialla e
+ # +1 Nera ai boss (piano 100: +2 Nere). Totale discesa completa: 30 Gialle, 11 Nere.
+ var yellow_gain=0 if repeat else 1+(1 if is_elite or combat_is_miniboss or is_boss_combat() else 0)
+ if combat_context=="river":
+  yellow_gain=(1 if river_combat_floor%5==0 else 0)+(1 if river_combat_floor%10==0 else 0) if river_combat_first else 0
+  black_gain=(2 if river_combat_floor==100 else 1) if river_combat_first and river_combat_floor%10==0 else 0
  state.yellow_stars=int(state.yellow_stars)+yellow_gain; state.black_stars=int(state.black_stars)+black_gain
  var xp_msgs=gain_account_xp(xp_gain,"combattimento"+(" ripetuto, XP dimezzata" if repeat else ""))
  victory_icons=(["yellow_star"] if yellow_gain>0 else [])+(["black_star"] if black_gain>0 else [])
- victory_loot=xp_msgs+([ "+%d Stelle Gialle (totale %d)"%[yellow_gain,int(state.yellow_stars)]] if yellow_gain>0 else ["Stelle Gialle: 0 (combattimento già completato)"])+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro%s"%[gold,"" if combat_context=="river" else " non assicurato"],"+%d Schegge%s"%[shards,"" if combat_context=="river" else " non assicurate"],rune_text() if combat_context=="river" else loot_text(),pact_text(),relic_text()]
- if combat_context=="river": victory_loot.append(roll_river_rune())
+ victory_loot=xp_msgs+([ "+%d Stelle Gialle (totale %d)"%[yellow_gain,int(state.yellow_stars)]] if yellow_gain>0 else ["Stelle Gialle: 0 (combattimento già completato)"])+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro%s"%[gold,"" if combat_context=="river" else " non assicurato"],"+%d Schegge%s"%[shards,"" if combat_context=="river" else " non assicurate"],rune_text() if combat_context=="river" else loot_text(),pact_text()]
+ if combat_context=="river":
+  victory_loot=xp_msgs+["Piano %d/100 completato%s"%[river_combat_floor," (prima volta in questo ciclo)" if river_combat_first else " (gia' completato in questo ciclo: oro 25%, niente Schegge/XP/Stelle)"]]
+  if yellow_gain>0: victory_loot.append("+%d Stelle Gialle (totale %d)"%[yellow_gain,int(state.yellow_stars)])
+  if black_gain>0: victory_loot.append("+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)])
+  victory_loot.append("+%d oro permanente · +%d Schegge permanenti%s"%[gold,shards," (premio piano 100 incluso: +1000 oro, +20 Schegge)" if river_combat_floor==100 and river_combat_first else ""])
+  if river_rune_rarity(river_combat_floor)!="": victory_loot.append(roll_river_rune(river_combat_floor))
+  elif river_combat_floor<100: victory_loot.append("Prossima runa: piano %d (%s, solo prima volta nel ciclo)"%[river_next_rune_floor(river_combat_floor+1),river_rune_rarity(river_next_rune_floor(river_combat_floor+1)).to_upper()])
+  victory_loot.append("Reliquie temporanee: %d (illimitate, solo Fiume) · Patto: nessuno"%expedition_state().relics.size())
  var die_drop_msg=roll_unique_die_drop()
  if die_drop_msg!="":
   victory_loot.append(die_drop_msg)
@@ -3636,22 +4107,33 @@ func combat_won():
   if castle2_floor==7: state.macro2_citta_cleared=true; victory_loot.append("Cima del Castello Piccolo liberata ✓ — Chiesa Grande sbloccata")
   else: victory_loot.append("Piano %d/7 del Castello Piccolo liberato ✓ — piano %d sbloccato"%[castle2_floor,castle2_floor+1])
   save_game(); victory_continue=func(): show_castle2()
- elif combat_context=="river": save_game(); victory_continue=func(): show_portal()
+ elif combat_context=="river":
+  ensure_river(); var rf=river_combat_floor; var run=river_run()
+  state.river_record=maxi(int(state.river_record),rf); state.river_cycle_cleared=maxi(int(state.river_cycle_cleared),rf)
+  var heal_msg=""
+  if rf%10==0:
+   for h in party:
+    if not (h.id=="malenia" and malenia_guaranteed_dead): h.hp=h.maxhp
+   heal_msg="Checkpoint piano %d: cura piena e rianima tutti%s. Estus non ricaricata (solo Veyrath)."%[rf," tranne Malenia, morta definitivamente da Ultima Lama" if malenia_guaranteed_dead else ""]
+  else:
+   heal_party(.15); heal_msg="Fine piano: eroi vivi curano 15%% HP max. I morti restano morti (Estus/supporto per rianimarli, checkpoint al piano %d)."%((rf/10+1)*10)
+  victory_loot.append(heal_msg)
+  run["last_cleared"]=rf; run["phase"]="relic"; run["last_loot"]=victory_loot.duplicate(); run["last_messages"]=[heal_msg]
+  river_preview=[]; river_preview_floor=0; save_game(); victory_continue=func(): river_after_victory()
  elif combat_context=="world": complete_location(current_location); victory_continue=func(): show_continent_map()
  elif combat_context=="world_event": victory_continue=func(): resume_travel()
  else: victory_continue=func(): advance()
- var eligible=combat_context!="river" and ((combat_context=="macro2" and (macro2_node in ["palude_verde","ponte"] or (macro2_node=="cattedrale" and church_floor in [5,10,15]))) or (combat_context=="castle" and castle_node in ["elite","boss"]) or combat_context=="palude" or boss_index>=0 or combat_is_miniboss or (combat_context=="cave" and cave_room in [4,7]) or (combat_context=="macro2_castle" and castle2_floor in [4,7]) or (combat_context=="macro3" and aurelian_floor in [5,10,15,20]))
- if eligible:
-  var rarity="epic" if is_elite else "legendary" if is_boss_combat() else "base"
-  var next=victory_continue; victory_continue=func(): offer_relic(next,rarity)
-  victory_loot.append("Continua: scelta reliquia %s 1 di 3"%("EPICA (solo elite)" if rarity=="epic" else "LEGGENDARIA (solo boss)" if rarity=="legendary" else "temporanea"))
+ # Niente scelta reliquia a fine combattimento Lordran (30 dicembre 2026):
+ # le reliquie temporanee esistono solo nel River (river_offer_relic a fine piano).
  save_game(); victory_active=true; show_combat()
 func defeat():
  if combat_context=="river":
-  resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose"); party=[]; save_game(); clear_screen("Sconfitta al Fiume della Vita","res://assets/backgrounds/river_of_life.jpg"); play_music("portal"); label("Gli echi bluastri ti respingono. Nessun loot perso: le rune già possedute restano tue. Riprova dal Portale."); button("Portale",show_portal); return
+  resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose"); ensure_river()
+  var run=river_run(); run["defeat_floor"]=river_combat_floor; run["defeat_relics"]=expedition_state().relics.size()
+  end_river_run(); show_river_defeat(); return
  resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose"); swallowed_idx=-1; swallowed_until_round=-1; swallowed_pct=0
  var es=expedition_state(); var debt_paid=apply_debt(); sync_relic_maxhp(true); var kept_gold=int(es.unsecured_gold*.25); var kept_shards=max(1,int(es.unsecured_shards*.10)) if es.unsecured_shards>0 else 0; state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; es.active=false; state.expedition=false; state.floor=0; party=[]; betrayal_active=false; betrayal_heroes=[]; save_game()
- clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("Loot permanente intatto. Del loot non assicurato conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1 se ne avevi).%s Reliquie temporanee perse."%[kept_gold,kept_shards," Debito pagato: -%d oro non assicurato."%debt_paid if debt_paid>0 else ""]); button("Veyrath",show_town)
+ clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("Loot permanente intatto. Del loot non assicurato conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1 se ne avevi).%s"%[kept_gold,kept_shards," Debito pagato: -%d oro non assicurato."%debt_paid if debt_paid>0 else ""]); button("Veyrath",show_town)
 func victory():
  var got=extract_loot(); state.floor=0; save_game(); clear_screen("Lordran conquistata","res://assets/backgrounds/throne.jpg"); label("Aurelian è caduto."); button("Veyrath",show_town)
 
@@ -3662,10 +4144,10 @@ func upgrade_estus():
 func choose_hero(chosen):
  if transitioning: return
  party.append({"id":chosen,"hp":hero_base_maxhp(chosen),"maxhp":hero_base_maxhp(chosen)}); draft_role+=1
- fade_to(func(): show_draft())
+ fade_to(func(): show_draft(false))
 func confirm_expedition():
  if draft_mode=="river":
-  fade_to(func(): draft_mode="expedition"; start_river_combat()); return
+  fade_to(func(): start_river_run()); return
  fade_to(func():
   state.expedition=true; state.revives=0; state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0,"pact":""}; selected_pact=""; pact_offers=[]; save_game(); show_pacts())
 func show_pacts():
@@ -3673,7 +4155,7 @@ func show_pacts():
  if pact_offers.size()!=2:
   var all=PACTS.keys(); all.shuffle(); pact_offers=all.slice(0,2)
  overlay_label("😈 PATTI COL DIAVOLO",Vector2(0,8),Vector2(vs.x,50),38 if land else 36)
- overlay_label("Il Diavolo ti offre 2 patti casuali, oppure nessun patto. Dura tutta la spedizione, non occupa slot reliquia.",Vector2(20,58),Vector2(vs.x-40,46),20 if land else 19)
+ overlay_label("Il Diavolo ti offre 2 patti casuali, oppure nessun patto. Dura tutta la spedizione.",Vector2(20,58),Vector2(vs.x-40,46),20 if land else 19)
  var gap=12.0; var grid_y=108.0; var grid_h=vs.y-grid_y-92.0
  var cw=(vs.x-32-gap*2)/3.0 if land else vs.x-32
  var ch=grid_h if land else (grid_h-gap*2)/3.0
@@ -3683,13 +4165,14 @@ func show_pacts():
   var y=grid_y if land else grid_y+i*(ch+gap)
   var sel=selected_pact==id
   var panel=Panel.new(); panel.position=Vector2(x,y); panel.size=Vector2(cw,ch); panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  var ps=gold_panel(Color(.18,.03,.05,.98) if sel else Color(.07,.02,.04,.96)); ps.border_color=Color(1,.18,.18,1) if sel else Color(.55,.10,.12,.95); ps.set_border_width_all(5 if sel else 3); panel.add_theme_stylebox_override("panel",ps); overlay.add_child(panel)
+  var ps=gold_panel(Color(.30,.07,.09,.98) if sel else Color(.17,.06,.08,.96)); ps.border_color=Color(1,.18,.18,1) if sel else Color(.55,.10,.12,.95); ps.set_border_width_all(5 if sel else 3); panel.add_theme_stylebox_override("panel",ps); overlay.add_child(panel)
   var icon=TextureRect.new(); var ipath="res://assets/pacts/%s.png"%id
   if ResourceLoader.exists(ipath): icon.texture=load(ipath)
-  icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.mouse_filter=Control.MOUSE_FILTER_IGNORE; icon.modulate=PACT_BRIGHT
   var ih=minf(ch*.30,cw*.48) if land else minf(ch*.62,150)
   var ix=x+(cw-ih)/2 if land else x+14
   var iy=y+10 if land else y+(ch-ih)/2
+  sprite_backdrop(Vector2(ix-6,iy-6),Vector2(ih+12,ih+12))
   icon.position=Vector2(ix,iy); icon.size=Vector2(ih,ih); overlay.add_child(icon)
   var tx=x+8 if land else x+ih+26
   var tw=cw-16 if land else cw-ih-40
@@ -3709,7 +4192,7 @@ func show_pacts():
  var ny=grid_y if land else grid_y+2*(ch+gap)
  var nsel=selected_pact=="none"
  var npanel=Panel.new(); npanel.position=Vector2(nx,ny); npanel.size=Vector2(cw,ch); npanel.mouse_filter=Control.MOUSE_FILTER_IGNORE
- var nps=gold_panel(Color(.10,.10,.12,.98) if nsel else Color(.05,.05,.07,.96)); nps.border_color=Color(.85,.85,.90,1) if nsel else Color(.45,.45,.52,.95); nps.set_border_width_all(5 if nsel else 3); npanel.add_theme_stylebox_override("panel",nps); overlay.add_child(npanel)
+ var nps=gold_panel(Color(.20,.20,.24,.98) if nsel else Color(.12,.12,.16,.96)); nps.border_color=Color(.85,.85,.90,1) if nsel else Color(.45,.45,.52,.95); nps.set_border_width_all(5 if nsel else 3); npanel.add_theme_stylebox_override("panel",nps); overlay.add_child(npanel)
  var ntx=nx+8 if land else nx+26
  var ntw=cw-16 if land else cw-52
  var nty=ny+14
@@ -3728,8 +4211,8 @@ func confirm_pact():
  if not PACTS.has(selected_pact): return
  expedition_state()["pact"]=selected_pact; sync_relic_maxhp(); save_game(); play_sfx("devour")
  screen="pact_seal"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.88); var vs=get_viewport_rect().size
- var icon=TextureRect.new(); icon.texture=load("res://assets/pacts/%s.png"%selected_pact); icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
- var isz=minf(vs.x,vs.y)*.42; icon.position=Vector2((vs.x-isz)/2,vs.y*.18); icon.size=Vector2(isz,isz); overlay.add_child(icon)
+ var icon=TextureRect.new(); icon.texture=load("res://assets/pacts/%s.png"%selected_pact); icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.mouse_filter=Control.MOUSE_FILTER_IGNORE; icon.modulate=PACT_BRIGHT
+ var isz=minf(vs.x,vs.y)*.42; sprite_backdrop(Vector2((vs.x-isz)/2-10,vs.y*.18-10),Vector2(isz+20,isz+20)); icon.position=Vector2((vs.x-isz)/2,vs.y*.18); icon.size=Vector2(isz,isz); overlay.add_child(icon)
  overlay_label("SIGILLO DEMONIACO ATTIVATO",Vector2(0,vs.y*.18+isz+18),Vector2(vs.x,52),34)
  overlay_label(pact_name(),Vector2(24,vs.y*.18+isz+76),Vector2(vs.x-48,110),22)
  var tw=create_tween(); tw.tween_interval(1.0); tw.tween_callback(proceed_after_pact)
@@ -3742,10 +4225,6 @@ func proceed_after_pact():
    elif expedition_start_macro==2 and state.get("castello_cleared",false): selected_macro2_poi="palude_verde"; macro2_confirm=false; show_macro2_map()
    else: expedition_start_macro=1; show_continent_map()
   else: state.floor=max(1,state.floor); show_dungeon())
-func buy_large_dungeon():
- if item_count("large_potion")<99 and spend_gold(100): add_item("large_potion"); save_game(); show_dungeon_merchant()
-func buy_potion_dungeon():
- if spend_gold(80): state.potions+=1; show_dungeon_merchant()
 func assign_die(idx):
  if estus_users.has(idx): return
  if selected_die>=0 and party[idx].hp>0 and idx!=swallowed_idx:
@@ -3761,6 +4240,7 @@ func ensure_world():
   if not state.world.has(k): state.world[k]=[]
  if not world_restored and state.world.has("current"): world_restored=true; current_location=state.world.current; selected_location=current_location; marker_pos=loc_by_id(current_location).pos
 func start_draft_world(macro=1):
+ if river_run_active(): show_river(); return # prima concludi/abbandona la discesa: party e reliquie sono suoi
  expedition_start_macro=clampi(macro,1,3)
  if expedition_start_macro==2 and not state.get("castello_cleared",false): expedition_start_macro=1
  if expedition_start_macro==3 and not state.get("macro2_cleared",false): expedition_start_macro=2 if state.get("castello_cleared",false) else 1
@@ -3841,7 +4321,7 @@ const POIS=[
  {"id":"portale","dy":-82,"name":"Portale","icon":"◉","pos":Vector2(.625,.605),"desc":"Arrivo a Lordran. Estrazione e ritorno a Veyrath."},
  {"id":"villaggio","dy":34,"name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
  {"id":"caverna","dy":34,"name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura. Consigliato Account Lv 1-3."},
- {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, mercante, stanza maledetta, elite e Cavaliere Campanaro in cima. Consigliato Account Lv 3-4, boss al Lv 4."},
+ {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, stanza maledetta, elite e Cavaliere Campanaro in cima. Consigliato Account Lv 3-4, boss al Lv 4."},
  {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Il Divoratore della Palude, il Rospo Gigante · combatte in solitaria · HP 210 · attacchi 27/24/32 · Corazza -35% danni fisici · si cura 3 volte (+10% HP max a 75/50/25% HP) · inghiotte 1 eroe a caso per 2 turni (turni 1-2, poi ogni 5 turni), lo sputa a inizio turno 3 con -30% HP massimi. 🔒 Richiede Account Lv 3: prima fai Caverna e quest del Villaggio."}]
 func show_continent_map():
  if state.get("palude_cleared",false) and not state.get("teddy_found",false) and not state.get("teddy_returned",false): state.palude_cleared=false # save buggato v72: Palude segnata liberata senza averla combattuta (niente orsetto)
@@ -3858,7 +4338,7 @@ func show_continent_map():
  var img=TextureRect.new(); img.texture=atlas; img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_SCALE; img.position=origin; img.size=drawn; overlay.add_child(img)
  var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.58))); overlay.add_child(top)
  overlay_label("Lordran — Macroarea 1",Vector2(0,2),Vector2(vs.x,52),36)
- overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
+ overlay_label(pact_name()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
  for poi in POIS:
   var c=origin+Vector2((poi.pos.x*1600.0-region.position.x)/region.size.x*drawn.x,(poi.pos.y*1212.0-region.position.y)/region.size.y*drawn.y); var id=poi.id
   var bw2=minf(210.0,vs.x*.30)
@@ -3868,8 +4348,9 @@ func show_continent_map():
  for poi in POIS:
   if poi.id==selected_poi: sel=poi
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
- overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(152,54),func(): item_panel_open=true; show_continent_map(),23)
- var m2b=overlay_button("Macroarea 2 →" if state.get("castello_cleared",false) else "🔒 Macroarea 2 · sconfiggi il Cavaliere Campanaro",Vector2(16,100),Vector2(minf(430,vs.x*.52),54),func(): selected_macro2_poi="palude_verde"; show_macro2_map(),20)
+ overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(160,64),func(): item_panel_open=true; estus_menu_open=false; show_continent_map(),23)
+ estus_button(Vector2(vs.x-246,172),Vector2(230,60),show_continent_map,21)
+ var m2b=overlay_button("Macroarea 2 →" if state.get("castello_cleared",false) else "🔒 Macroarea 2 · sconfiggi il Cavaliere Campanaro",Vector2(16,100),Vector2(minf(520,vs.x*.62),68),func(): selected_macro2_poi="palude_verde"; show_macro2_map(),23)
  m2b.disabled=not state.get("castello_cleared",false)
  overlay_label(sel.name+"\n"+(map_item_message if map_item_message!="" else "Il Divoratore della Palude è stato sconfitto." if sel.id=="palude" and state.get("palude_cleared",false) else sel.desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
@@ -3885,7 +4366,7 @@ func show_continent_map():
   var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
   var dw=minf(620,vs.x-48); var dh=270.0; var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
   var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
-  overlay_label("Sei sicuro di voler tornare a Veyrath?\nEstrazione: assicuri %d oro · %d Schegge. Reliquie temporanee rimosse."%[expedition_state().unsecured_gold,expedition_state().unsecured_shards],dp+Vector2(24,24),Vector2(dw-48,110),25)
+  overlay_label("Sei sicuro di voler tornare a Veyrath?\nEstrazione: assicuri %d oro · %d Schegge."%[expedition_state().unsecured_gold,expedition_state().unsecured_shards],dp+Vector2(24,24),Vector2(dw-48,110),25)
   var bw2=(dw-72)/2
   overlay_button("Sì",dp+Vector2(24,dh-104),Vector2(bw2,72),confirm_return_veyrath,28)
   overlay_button("No",dp+Vector2(48+bw2,dh-104),Vector2(bw2,72),func(): portal_confirm=false; show_continent_map(),28)
@@ -3898,16 +4379,17 @@ func show_continent_map():
   overlay_button("Continua",dp3+Vector2(24,dh3-104),Vector2(bw3,72),start_palude_combat,28)
   overlay_button("Indietro",dp3+Vector2(48+bw3,dh3-104),Vector2(bw3,72),func(): palude_confirm=false; show_continent_map(),28)
  if item_panel_open and not portal_confirm and not palude_confirm: show_item_panel("map")
+ if estus_menu_open and not portal_confirm and not palude_confirm: show_estus_menu()
 
 # --- Lordran Macroarea 2 (mappa di Salvatore, 28 dicembre 2026) ---
 # Sbloccata sconfiggendo il Cavaliere Campanaro (Macroarea 1).
 # Boss finale: Sacerdotessa (dadi unici solo da lei, come da canon).
 var selected_macro2_poi="palude_verde"; var macro2_node=""; var macro2_confirm=false
 const MACRO2_POIS=[
- {"id":"palude_verde","name":"Verme Quadrupede","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: Verme Quadrupede, il mostro della Palude 2 · combatte in solitaria · HP 540 · Morso 33 · inghiotte 1 eroe a caso per 3 turni (turni 1-3, poi ogni 6 turni), lo sputa a inizio turno 4 con -40% HP massimi · Sputo Velenoso ricarica 5 round: 1 eroe Veleno Pesante (-7% HP max a round per 3 round), gli altri Veleno normale (-3% HP max a round per 3 round). Consigliato Account Lv 6. Ricompensa 260 oro · 7 Schegge · reliquia. Ripetibile a ricompensa dimezzata."},
- {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Castello a 7 piani da salire, un combattimento per piano, sempre più difficile. In cima (piano 7) la guarnigione elite: Guardiano, Inquisitore e Corista potenziati · reliquia EPICA. Consigliato Account Lv 5-6. Liberando la cima sblocchi la Chiesa Grande. Il progresso dei piani è salvato."},
- {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 15 piani: sali piano dopo piano, élite ai piani 5 e 10, Sacerdotessa al piano 15 · HP 200 x3 barre vita (rinasce 2 volte a HP pieni) · ATK 29 · consigliato Account Lv 6-7, boss al Lv 7. Ricompensa finale 600 oro · 16 Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."},
- {"id":"ponte","name":"Ponte per la Macroarea 3","icon":"⚔","pos":Vector2(.615,.07),"desc":"⚠ BLOCCO: 2 élite sbarrano il ponte per la Macroarea 3 — Guardiano del Ponte HP 210 · ATK 30 e Inquisitore del Ponte HP 190 · ATK 28. Combattimento molto difficile: consigliato Account Lv 8. Ricompensa 500 oro · 12 Schegge · reliquia EPICA. Vincendo apri il passaggio alla Macroarea 3."}]
+ {"id":"palude_verde","name":"Verme Quadrupede","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: Verme Quadrupede, il mostro della Palude 2 · combatte in solitaria · HP 540 · Morso 33 · inghiotte 1 eroe a caso per 3 turni (turni 1-3, poi ogni 6 turni), lo sputa a inizio turno 4 con -40% HP massimi · Sputo Velenoso ricarica 5 round: 1 eroe Veleno Pesante (-7% HP max a round per 3 round), gli altri Veleno normale (-3% HP max a round per 3 round). Consigliato Account Lv 6. Ricompensa 260 oro · 7 Schegge. Ripetibile a ricompensa dimezzata."},
+ {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Castello a 7 piani da salire, un combattimento per piano, sempre più difficile. In cima (piano 7) la guarnigione elite: Guardiano, Inquisitore e Corista potenziati · Consigliato Account Lv 5-6. Liberando la cima sblocchi la Chiesa Grande. Il progresso dei piani è salvato."},
+ {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 15 piani: sali piano dopo piano, élite ai piani 5 e 10, Sacerdotessa al piano 15 · HP 200 x3 barre vita (rinasce 2 volte a HP pieni) · ATK 29 · consigliato Account Lv 6-7, boss al Lv 7. Ricompensa finale 600 oro · 16 Schegge · dadi unici solo da lei."},
+ {"id":"ponte","name":"Ponte per la Macroarea 3","icon":"⚔","pos":Vector2(.615,.07),"desc":"⚠ BLOCCO: 2 élite sbarrano il ponte per la Macroarea 3 — Guardiano del Ponte HP 210 · ATK 30 e Inquisitore del Ponte HP 190 · ATK 28. Combattimento molto difficile: consigliato Account Lv 8. Ricompensa 500 oro · 12 Schegge. Vincendo apri il passaggio alla Macroarea 3."}]
 const MACRO2_REWARDS={"palude_verde":[260,7],"citta":[320,9],"cattedrale":[600,16],"ponte":[500,12]}
 func macro2_poi_done(id):
  if id=="palude_verde": return state.get("macro2_palude_cleared",false)
@@ -3926,7 +4408,7 @@ func show_macro2_map():
  var img=TextureRect.new(); img.texture=load("res://assets/backgrounds/lordran_macro2.jpg"); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_SCALE; img.position=origin; img.size=Vector2(iw,ih); overlay.add_child(img)
  var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.58))); overlay.add_child(top)
  overlay_label("Lordran — Macroarea 2",Vector2(0,2),Vector2(vs.x,52),36)
- overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
+ overlay_label(pact_name()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
  for poi in MACRO2_POIS:
   var c=origin+poi.pos*Vector2(iw,ih); var id=poi.id; var bw2=minf(230.0,vs.x*.32)
   var label=("✓ " if macro2_poi_done(id) else "")+poi.icon+" "+poi.name
@@ -3936,10 +4418,11 @@ func show_macro2_map():
  for poi in MACRO2_POIS:
   if poi.id==selected_macro2_poi: sel=poi
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
- overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(152,54),func(): item_panel_open=true; show_macro2_map(),23)
- overlay_button("← Macroarea 1",Vector2(16,100),Vector2(220,54),show_continent_map,21)
+ overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(160,64),func(): item_panel_open=true; estus_menu_open=false; show_macro2_map(),23)
+ estus_button(Vector2(vs.x-246,172),Vector2(230,60),show_macro2_map,21)
+ overlay_button("← Macroarea 1",Vector2(16,100),Vector2(250,68),show_continent_map,23)
  var macro3_open=state.get("macro2_ponte_cleared",false) or expedition_start_macro==3
- var m3b=overlay_button("Macroarea 3 →" if macro3_open else "🔒 Macroarea 3 · Ponte",Vector2(244,100),Vector2(minf(260,vs.x-440),54),show_macro3_map,20)
+ var m3b=overlay_button("Macroarea 3 →" if macro3_open else "🔒 Macroarea 3 · Ponte",Vector2(278,100),Vector2(minf(300,maxf(180,vs.x-470)),68),show_macro3_map,22)
  m3b.disabled=not macro3_open
  var desc=sel.desc
  if sel.id=="cattedrale" and not state.get("macro2_citta_cleared",false): desc="🔒 Prima libera il Castello Piccolo: la sua guarnigione chiude la strada per la Chiesa Grande.\n"+desc
@@ -3957,17 +4440,18 @@ func show_macro2_map():
   var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
   var dw=minf(640,vs.x-48); var dh=280.0; var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
   var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
-  var txt="Sei sicuro di voler tornare a Veyrath?\nEstrazione: assicuri %d oro · %d Schegge. Reliquie temporanee rimosse."%[expedition_state().unsecured_gold,expedition_state().unsecured_shards] if macro2_node=="portale" else "Castello Piccolo: 7 piani da salire, un combattimento per piano. Guarnigione elite al piano 7: liberandola sblocchi la Chiesa Grande. Il progresso dei piani è salvato; puoi uscire sulla mappa quando vuoi. Entri?" if macro2_node=="citta" else "Chiesa Grande: 15 piani da salire. Élites ai piani 5 e 10, Sacerdotessa al piano 15. Il progresso dei piani è salvato; puoi uscire sulla mappa quando vuoi. Entri?" if macro2_node=="cattedrale" else "Qui è presente un nemico molto potente, sei sicuro di voler continuare?" if macro2_node=="ponte" else "Vuoi combattere qui? Ricompensa %d oro · %d Schegge non assicurati."%[MACRO2_REWARDS[macro2_node][0],MACRO2_REWARDS[macro2_node][1]]
+  var txt="Sei sicuro di voler tornare a Veyrath?\nEstrazione: assicuri %d oro · %d Schegge."%[expedition_state().unsecured_gold,expedition_state().unsecured_shards] if macro2_node=="portale" else "Il castello continua, sei sicuro di volerti addentrare?" if macro2_node in ["citta","cattedrale"] else "Qui è presente un mostro molto potente, sei sicuro di voler continuare?"
   overlay_label(txt,dp+Vector2(24,24),Vector2(dw-48,118),26)
   var bw3=(dw-72)/2
-  overlay_button("Sì" if macro2_node=="portale" else "Continua",dp+Vector2(24,dh-104),Vector2(bw3,72),func():
+  overlay_button("Sì",dp+Vector2(24,dh-104),Vector2(bw3,72),func():
    macro2_confirm=false
    if macro2_node=="portale": confirm_return_veyrath()
    elif macro2_node=="cattedrale": show_church()
    elif macro2_node=="citta": enter_castle2()
    else: start_macro2_combat(),28)
-  overlay_button("No" if macro2_node=="portale" else "Indietro",dp+Vector2(48+bw3,dh-104),Vector2(bw3,72),func(): macro2_confirm=false; show_macro2_map(),28)
+  overlay_button("No",dp+Vector2(48+bw3,dh-104),Vector2(bw3,72),func(): macro2_confirm=false; show_macro2_map(),28)
  if item_panel_open and not macro2_confirm: show_item_panel("map2")
+ if estus_menu_open and not macro2_confirm: show_estus_menu()
 
 # --- Castello Piccolo (Macroarea 2): 7 piani da salire, elite in cima ---
 var castle2_floor=1
@@ -3995,7 +4479,7 @@ func show_castle2():
  var top=Panel.new(); top.size=Vector2(vs.x,84); top.add_theme_stylebox_override("panel",gold_panel(Color(0,0,0,.72))); overlay.add_child(top)
  overlay_label("Castello Piccolo — Piano %d/7 · %s"%[castle2_floor,CASTLE2_NAMES[castle2_floor-1]],Vector2(0,4),Vector2(vs.x,48),32)
  var cleared=castle2_floor<=castle2_cleared_upto()
- overlay_label("Piani liberati %d/7 · in cima la guarnigione elite sblocca la Chiesa Grande"%castle2_cleared_upto(),Vector2(0,50),Vector2(vs.x,30),18)
+ overlay_label("Piani liberati %d/7"%castle2_cleared_upto(),Vector2(0,50),Vector2(vs.x,30),18)
  # Torre: 7 piani impilati, piano 7 in alto. Cliccabili i piani raggiunti.
  var landscape=vs.y<560
  var tw=minf(430,vs.x-64) if not landscape else minf(430,vs.x*.46)
@@ -4014,20 +4498,22 @@ func show_castle2():
  var py=vs.y-238 if not landscape else 96.0
  var ph=214.0 if not landscape else vs.y-120
  var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.94))); overlay.add_child(panel)
- var msg=""
- if not cleared:
-  msg="%s vi sbarrano la scala.\nRicompensa: %d oro · %d Schegge non assicurati%s"%[castle2_enemy_text(),CASTLE2_REWARDS[castle2_floor][0],CASTLE2_REWARDS[castle2_floor][1]," · reliquia temporanea" if castle2_floor==4 else " · reliquia EPICA · sblocca la Chiesa Grande" if castle2_floor==7 else ""]
- elif castle2_floor<7: msg="Piano liberato. La scala sale al piano %d: %s."%[castle2_floor+1,CASTLE2_NAMES[castle2_floor]]
- else: msg="Cima liberata ✓ La strada per la Chiesa Grande è aperta."
- overlay_label(msg,Vector2(px+24,py+14),Vector2(pw-48,ph-118),21 if landscape else 24)
+ var msg="Il castello continua, sei sicuro di volerti addentrare?"
+ if cleared and castle2_floor>=7: msg="Cima liberata ✓ La strada per la Chiesa Grande è aperta."
+ overlay_label(msg,Vector2(px+24,py+14),Vector2(pw-48,ph-118),24)
  var bw=(pw-72)/2
  if not cleared:
-  overlay_button("Combatti — Piano %d"%castle2_floor,Vector2(px+24,py+ph-92),Vector2(bw,70),start_castle2_combat,22)
+  overlay_button("Sì",Vector2(px+24,py+ph-92),Vector2(bw,70),start_castle2_combat,26)
+  overlay_button("No",Vector2(px+48+bw,py+ph-92),Vector2(bw,70),show_macro2_map,26)
  elif castle2_floor<7:
-  overlay_button("Sali al piano %d ↑"%[castle2_floor+1],Vector2(px+24,py+ph-92),Vector2(bw,70),func(): castle2_floor+=1; show_castle2(),22)
+  overlay_button("Sì",Vector2(px+24,py+ph-92),Vector2(bw,70),func(): castle2_floor+=1; show_castle2(),26)
+  overlay_button("No",Vector2(px+48+bw,py+ph-92),Vector2(bw,70),show_macro2_map,26)
  else:
   overlay_button("Chiesa Grande →",Vector2(px+24,py+ph-92),Vector2(bw,70),func(): selected_macro2_poi="cattedrale"; show_macro2_map(),22)
- overlay_button("Esci alla mappa",Vector2(px+48+bw,py+ph-92),Vector2(bw,70),show_macro2_map,22)
+  overlay_button("Esci alla mappa",Vector2(px+48+bw,py+ph-92),Vector2(bw,70),show_macro2_map,22)
+ if landscape: estus_button(Vector2(vs.x-246,14),Vector2(230,56),show_castle2,20)
+ else: estus_button(Vector2(vs.x-246,92),Vector2(230,56),show_castle2,20)
+ if estus_menu_open: show_estus_menu()
 func start_castle2_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2_castle"; macro2_node="citta"; boss_index=-1; combat_is_miniboss=false; reset_devil(); enemies=[]
  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
@@ -4043,27 +4529,25 @@ func show_church():
  var vs=get_viewport_rect().size; var cleared=maxi(int(state.get("church_floor_cleared",0)),15 if state.get("macro2_cleared",false) else 0)
  church_selected=clampi(church_selected,1,15)
  overlay_label("Chiesa Grande — 15 piani",Vector2(0,4),Vector2(vs.x,52),38)
- overlay_label("Sali piano dopo piano · élite ai piani 5 e 10 · Sacerdotessa al piano 15 · progresso salvato (%d/15)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
+ overlay_label("Sali piano dopo piano · progresso salvato (%d/15)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
  var top=104.0; var bottom=vs.y-196.0; var cols=3 if vs.x<700 else 5; var rows=int(ceil(15.0/cols))
  var bw=(vs.x-32-(cols-1)*10)/cols; var bh=minf(86.0,(bottom-top-(rows-1)*10)/rows)
  for i in 15:
   var f=15-i; var col=i%cols; var row=i/cols
   var locked=f>cleared+1; var done=f<=cleared
-  var label=("✓ " if done else "🔒 " if locked else "")+"Piano %d"%f+("\n♛ Sacerdotessa" if f==15 else "\n⚔ Élite" if f in [5,10] else "")
+  var label=("✓ " if done else "🔒 " if locked else "")+"Piano %d"%f
   var b=overlay_button(label,Vector2(16+col*(bw+10),top+row*(bh+10)),Vector2(bw,bh),func(): church_selected=f; show_church(),20)
   b.disabled=locked
   if f==church_selected and not locked: b.add_theme_stylebox_override("normal",panel_style(Color(.35,.24,.08,.96)))
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-188); panel.size=Vector2(vs.x,188); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.82))); overlay.add_child(panel)
- var r=church_reward(church_selected)
- var desc="Piano %d — %s\n"%[church_selected,CHURCH_FLOOR_NAMES[church_selected-1]]
- if church_selected==15: desc+="Boss finale Macroarea 2 (consigliato Account Lv 7): Sacerdotessa · HP 200 x3 barre vita (rinasce 2 volte) · ATK 29 · Marea Nera (Veleno Pesante: ogni colpo -7% HP max a round per 3 round), Confessione, Prosciugamento, +20% danni magici sotto il 40% HP. Ricompensa %d oro · %d Schegge · reliquia LEGGENDARIA · dadi unici solo da lei."%r
- elif church_selected in [5,10]: desc+="Piano élite: ricompensa %d oro · %d Schegge · reliquia EPICA · 0 Stelle Nere."%r
- else: desc+="Combattimento crescente: ricompensa %d oro · %d Schegge non assicurati."%r
- if church_selected<=cleared: desc+=" Già liberato: ripetizione a ricompensa/XP dimezzate."
- overlay_label(desc,Vector2(20,vs.y-180),Vector2(vs.x-40,92),20)
- var bw2=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw2*2+12))/2
- overlay_button("Sali al Piano %d"%church_selected if church_selected>cleared else "Riaffronta Piano %d"%church_selected,Vector2(bx,vs.y-76),Vector2(bw2,60),func(): start_church_combat(church_selected),22)
- overlay_button("← Macroarea 2",Vector2(bx+bw2+12,vs.y-76),Vector2(bw2,60),show_macro2_map,22)
+ var desc="Piano %d — %s\nIl castello continua, sei sicuro di volerti addentrare?"%[church_selected,CHURCH_FLOOR_NAMES[church_selected-1]]
+ if church_selected<=cleared: desc="Piano %d — %s (già liberato)\nIl castello continua, sei sicuro di volerti addentrare?"%[church_selected,CHURCH_FLOOR_NAMES[church_selected-1]]
+ overlay_label(desc,Vector2(20,vs.y-180),Vector2(vs.x-40,92),22)
+ var bw2=minf(340,(vs.x-72)/3); var bx=(vs.x-(bw2*3+24))/2
+ overlay_button("Sì · Piano %d"%church_selected,Vector2(bx,vs.y-76),Vector2(bw2,64),func(): start_church_combat(church_selected),22)
+ overlay_button("No · Macroarea 2",Vector2(bx+bw2+12,vs.y-76),Vector2(bw2,64),show_macro2_map,22)
+ estus_button(Vector2(bx+2*(bw2+12),vs.y-76),Vector2(bw2,64),show_church,20)
+ if estus_menu_open: show_estus_menu()
 func start_church_combat(f):
  church_floor=f; church_selected=f; macro2_node="cattedrale"; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
  if f==15:
@@ -4128,14 +4612,15 @@ func show_macro3_map():
  var img=TextureRect.new(); img.texture=load("res://assets/backgrounds/lordran_macro3.jpg"); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_SCALE; img.position=origin; img.size=Vector2(iw,ih); overlay.add_child(img)
  var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.58))); overlay.add_child(top)
  overlay_label("Lordran — Macroarea 3",Vector2(0,2),Vector2(vs.x,52),36)
- overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
+ overlay_label(pact_name()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
  var c=origin+Vector2(.52,.40)*Vector2(iw,ih); var bw2=minf(340.0,vs.x*.58)
  var poi_b=overlay_button(("✓ " if state.get("macro3_cleared",false) else "")+"♛ Giga Castello di Aurelian",Vector2(clampf(c.x-bw2/2,6,vs.x-bw2-6),clampf(c.y-26,96,vs.y-206)),Vector2(bw2,52),func(): macro3_confirm=false; show_macro3_map(),20)
  poi_b.add_theme_stylebox_override("normal",panel_style(Color(.35,.24,.08,.96)))
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
- overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(152,54),func(): item_panel_open=true; show_macro3_map(),23)
- overlay_button("← Macroarea 2",Vector2(16,100),Vector2(220,54),show_macro2_map,21)
- var desc="Unico POI della Macroarea 3. Dungeon verticale di 20 piani: élite ai piani 5, 10 e 15, Aurelian, il Papa al piano 20 · HP 165 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 38 · consigliato Account Lv 8-9, boss al Lv 9. Ricompensa finale 1000 oro · 25 Schegge · reliquia LEGGENDARIA · dadi unici solo da lui. Piani liberati: %d/20."%aurelian_cleared_upto()
+ overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(160,64),func(): item_panel_open=true; estus_menu_open=false; show_macro3_map(),23)
+ estus_button(Vector2(vs.x-246,172),Vector2(230,60),show_macro3_map,21)
+ overlay_button("← Macroarea 2",Vector2(16,100),Vector2(250,68),show_macro2_map,23)
+ var desc="Unico POI della Macroarea 3. Dungeon verticale di 20 piani: élite ai piani 5, 10 e 15, Aurelian, il Papa al piano 20 · HP 165 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 38 · consigliato Account Lv 8-9, boss al Lv 9. Ricompensa finale 1000 oro · 25 Schegge · dadi unici solo da lui. Piani liberati: %d/20."%aurelian_cleared_upto()
  if state.get("macro3_cleared",false): desc="✓ Completato. "+desc
  overlay_label("Giga Castello di Aurelian\n"+(map_item_message if map_item_message!="" else desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),20)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
@@ -4145,40 +4630,40 @@ func show_macro3_map():
   var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
   var dw=minf(640,vs.x-48); var dh=280.0; var dp=Vector2((vs.x-dw)/2,(vs.y-dh)/2)
   var dlg=Panel.new(); dlg.position=dp; dlg.size=Vector2(dw,dh); dlg.mouse_filter=Control.MOUSE_FILTER_STOP; dlg.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.97))); overlay.add_child(dlg)
-  var txt="Sei sicuro di voler tornare a Veyrath?\nEstrazione: assicuri %d oro · %d Schegge. Reliquie temporanee rimosse."%[expedition_state().unsecured_gold,expedition_state().unsecured_shards] if macro3_node=="portale" else "Giga Castello di Aurelian: 20 piani da salire. Élites ai piani 5, 10 e 15, Aurelian al piano 20. Il progresso dei piani è salvato; puoi uscire sulla mappa quando vuoi. Entri?"
+  var txt="Sei sicuro di voler tornare a Veyrath?\nEstrazione: assicuri %d oro · %d Schegge."%[expedition_state().unsecured_gold,expedition_state().unsecured_shards] if macro3_node=="portale" else "Il castello continua, sei sicuro di volerti addentrare?"
   overlay_label(txt,dp+Vector2(24,24),Vector2(dw-48,118),26)
   var bw3=(dw-72)/2
-  overlay_button("Sì" if macro3_node=="portale" else "Continua",dp+Vector2(24,dh-104),Vector2(bw3,72),func():
+  overlay_button("Sì",dp+Vector2(24,dh-104),Vector2(bw3,72),func():
    macro3_confirm=false
    if macro3_node=="portale": confirm_return_veyrath()
    else: aurelian_selected=mini(aurelian_cleared_upto()+1,20); show_aurelian_castle(),28)
-  overlay_button("No" if macro3_node=="portale" else "Indietro",dp+Vector2(48+bw3,dh-104),Vector2(bw3,72),func(): macro3_confirm=false; show_macro3_map(),28)
+  overlay_button("No",dp+Vector2(48+bw3,dh-104),Vector2(bw3,72),func(): macro3_confirm=false; show_macro3_map(),28)
  if item_panel_open and not macro3_confirm: show_item_panel("map3")
+ if estus_menu_open and not macro3_confirm: show_estus_menu()
 func show_aurelian_castle():
  screen="aurelian_castle"; begin_overlay("res://assets/backgrounds/lordran_macro3.jpg",.35); play_music("lordran")
  var vs=get_viewport_rect().size; var cleared=aurelian_cleared_upto()
  aurelian_selected=clampi(aurelian_selected,1,20)
  overlay_label("Giga Castello di Aurelian — 20 piani",Vector2(0,4),Vector2(vs.x,52),36)
- overlay_label("Sali piano dopo piano · élite ai piani 5, 10 e 15 · Aurelian al piano 20 · progresso salvato (%d/20)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
+ overlay_label("Sali piano dopo piano · progresso salvato (%d/20)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
  var top=104.0; var bottom=vs.y-196.0; var cols=4 if vs.x<700 else 5; var rows=int(ceil(20.0/cols))
  var bw=(vs.x-32-(cols-1)*10)/cols; var bh=minf(86.0,(bottom-top-(rows-1)*10)/rows)
  for i in 20:
   var f=20-i; var col=i%cols; var row=i/cols
   var locked=f>cleared+1; var done=f<=cleared
-  var label=("✓ " if done else "🔒 " if locked else "")+"Piano %d"%f+("\n♛ Aurelian" if f==20 else "\n⚔ Élite" if f in [5,10,15] else "")
+  var label=("✓ " if done else "🔒 " if locked else "")+"Piano %d"%f
   var b=overlay_button(label,Vector2(16+col*(bw+10),top+row*(bh+10)),Vector2(bw,bh),func(): aurelian_selected=f; show_aurelian_castle(),20)
   b.disabled=locked
   if f==aurelian_selected and not locked: b.add_theme_stylebox_override("normal",panel_style(Color(.35,.24,.08,.96)))
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-188); panel.size=Vector2(vs.x,188); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.82))); overlay.add_child(panel)
- var r=aurelian_reward(aurelian_selected)
- var desc="Piano %d — %s\n%s. Ricompensa %d oro · %d Schegge non assicurati"%[aurelian_selected,AURELIAN_FLOOR_NAMES[aurelian_selected-1],aurelian_enemy_text(aurelian_selected),r[0],r[1]]
- if aurelian_selected==20: desc+=" · reliquia LEGGENDARIA · +2 Stelle Nere · dadi unici solo da Aurelian (Fenice/Patto/Eternità) · Scheggia di Estus e Lordran completata alla prima vittoria."
- elif aurelian_selected in [5,10,15]: desc+=" · reliquia EPICA · 0 Stelle Nere."
- if aurelian_selected<=cleared: desc+=" Già liberato: ripetizione a ricompensa/XP dimezzate."
- overlay_label(desc,Vector2(20,vs.y-180),Vector2(vs.x-40,92),20)
- var bw2=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw2*2+12))/2
- overlay_button("Sali al Piano %d"%aurelian_selected if aurelian_selected>cleared else "Riaffronta Piano %d"%aurelian_selected,Vector2(bx,vs.y-76),Vector2(bw2,60),func(): start_aurelian_combat(aurelian_selected),22)
- overlay_button("← Macroarea 3",Vector2(bx+bw2+12,vs.y-76),Vector2(bw2,60),show_macro3_map,22)
+ var desc="Piano %d — %s\nIl castello continua, sei sicuro di volerti addentrare?"%[aurelian_selected,AURELIAN_FLOOR_NAMES[aurelian_selected-1]]
+ if aurelian_selected<=cleared: desc="Piano %d — %s (già liberato)\nIl castello continua, sei sicuro di volerti addentrare?"%[aurelian_selected,AURELIAN_FLOOR_NAMES[aurelian_selected-1]]
+ overlay_label(desc,Vector2(20,vs.y-180),Vector2(vs.x-40,92),22)
+ var bw2=minf(340,(vs.x-72)/3); var bx=(vs.x-(bw2*3+24))/2
+ overlay_button("Sì · Piano %d"%aurelian_selected,Vector2(bx,vs.y-76),Vector2(bw2,64),func(): start_aurelian_combat(aurelian_selected),22)
+ overlay_button("No · Macroarea 3",Vector2(bx+bw2+12,vs.y-76),Vector2(bw2,64),show_macro3_map,22)
+ estus_button(Vector2(bx+2*(bw2+12),vs.y-76),Vector2(bw2,64),show_aurelian_castle,20)
+ if estus_menu_open: show_estus_menu()
 func start_aurelian_combat(f):
  aurelian_floor=f; aurelian_selected=f; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro3"; reset_devil(); enemies=[]
  if f==20:
@@ -4213,9 +4698,11 @@ func show_village():
   var id=bld.id
   city_hotspot(bld.name,rect,bld.rect,func(): village_building=id; show_village_interior())
  overlay_button("← Indietro alla mappa",Vector2((vs.x-360)/2,vs.y-78),Vector2(360,62),show_continent_map,23)
- var qx=vs.x-84
+ estus_button(Vector2(vs.x-246,92),Vector2(230,60),show_village,21)
+ var qx=vs.x-330
  if state.get("hammer_found",false) and not state.get("garron_in_veyrath",false): ui_icon("hammer",Vector2(qx,92),Vector2(68,68)); qx-=76
  if state.get("teddy_found",false) and not state.get("teddy_returned",false): ui_icon("teddy_bear",Vector2(qx,92),Vector2(68,68))
+ if estus_menu_open: show_estus_menu()
  if not bool(state.get("garron_first_dialogue_seen",false)) and not state.get("garron_in_veyrath",false): show_garron_welcome(0)
 func show_village_interior():
  screen="village_interior"
@@ -4241,6 +4728,8 @@ func show_village_interior():
   garron_sprite(Vector2(px+24,py-360),Vector2(240,360))
   overlay_button("Parla con Garron Ironhand",Vector2(px+(pw-440)/2,py+ph-164),Vector2(440,64),show_garron_talk,24)
  overlay_button("← Indietro al Villaggio",Vector2(px+(pw-360)/2,py+ph-84),Vector2(360,64),show_village,23)
+ estus_button(Vector2(px+pw-260,py-66),Vector2(244,56),show_village_interior,20)
+ if estus_menu_open: show_estus_menu()
  if bld.id=="casa" and state.get("garron_met",false) and not state.get("family_met",false): show_family_welcome()
  elif bld.id=="casa" and state.get("family_met",false) and not state.get("teddy_asked",false) and village_prompt_suppress!="casa": show_girl_teddy()
  elif bld.id=="casa" and state.get("teddy_asked",false) and not state.get("teddy_returned",false) and village_prompt_suppress!="casa": show_family_talk()
@@ -4272,27 +4761,27 @@ func show_cave():
  var top=Panel.new(); top.size=Vector2(vs.x,84); top.add_theme_stylebox_override("panel",gold_panel(Color(0,0,0,.72))); overlay.add_child(top)
  var cleared=state.get("cave_room%d_cleared"%cave_room,false) or (cave_room==7 and state.get("hammer_found",false))
  overlay_label("Caverna — Stanza %d/7 · %s"%[cave_room,["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1]],Vector2(0,4),Vector2(vs.x,48),34)
- overlay_label("Stanza sicura · 5 combattimenti + stanza finale" if cave_room==1 else "Stanza ripulita" if cleared else cave_enemy_text(),Vector2(0,50),Vector2(vs.x,30),19)
+ overlay_label("Stanza sicura" if cave_room==1 else "Stanza ripulita" if cleared else "Stanza %d/7"%cave_room,Vector2(0,50),Vector2(vs.x,30),19)
  var pw=minf(700,vs.x-48); var px=(vs.x-pw)/2; var py=vs.y-238; var ph=214.0
  var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.94))); overlay.add_child(panel)
- var msg="Vuoi continuare? Davanti: 5 stanze di combattimento sempre più difficili, poi la Gargouille Custode."
- if cave_room>1 and not cleared: msg="%s vi sbarrano la strada.\nRicompensa: %d oro · %d Schegge%s"%[cave_enemy_text(),CAVE_REWARDS[cave_room][0],CAVE_REWARDS[cave_room][1]," · martello di Garron" if cave_room==7 else ""]
- elif cave_room==7 and cleared: msg="Hai recuperato il martello di Garron."
- elif cleared: msg="Stanza ripulita. Vuoi continuare?"
+ var msg="La caverna continua, sei sicuro di volerti addentrare?"
+ if cave_room==7 and cleared: msg="Hai recuperato il martello di Garron."
  overlay_label(msg,Vector2(px+24,py+16),Vector2(pw-48,62),30)
  var bw=(pw-72)/2
  if cave_room==1:
-  overlay_button("Continua",Vector2(px+24,py+ph-96),Vector2(bw,72),func(): cave_room=2; cave_continue_note=false; show_cave(),27)
-  overlay_button("Esci",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_continue_note=false; show_continent_map(),27)
+  overlay_button("Sì",Vector2(px+24,py+ph-96),Vector2(bw,72),func(): cave_room=2; cave_continue_note=false; show_cave(),27)
+  overlay_button("No",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_continue_note=false; show_continent_map(),27)
  elif not cleared:
-  overlay_button("Combatti",Vector2(px+24,py+ph-96),Vector2(bw,72),start_cave_combat,27)
-  overlay_button("Indietro",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_room-=1; show_cave(),27)
+  overlay_button("Sì",Vector2(px+24,py+ph-96),Vector2(bw,72),start_cave_combat,27)
+  overlay_button("No",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_room-=1; show_cave(),27)
  elif cave_room<7:
-  overlay_button("Continua",Vector2(px+24,py+ph-96),Vector2(bw,72),func(): cave_room+=1; cave_continue_note=false; show_cave(),27)
-  overlay_button("Esci",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_room=1; cave_continue_note=false; show_continent_map(),27)
+  overlay_button("Sì",Vector2(px+24,py+ph-96),Vector2(bw,72),func(): cave_room+=1; cave_continue_note=false; show_cave(),27)
+  overlay_button("No",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_room=1; cave_continue_note=false; show_continent_map(),27)
  else:
   overlay_button("Indietro",Vector2(px+24,py+ph-96),Vector2(bw,72),func(): cave_room=6; show_cave(),27)
   overlay_button("Esci",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_room=1; cave_continue_note=false; show_continent_map(),27)
+ estus_button(Vector2(px+pw-260,py-66),Vector2(244,56),show_cave,20)
+ if estus_menu_open: show_estus_menu()
 func start_cave_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="cave"; boss_index=-1; combat_is_miniboss=false; reset_devil(); enemies=[]
  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
@@ -4308,13 +4797,13 @@ const CASTLE_NODES={
  "start":{"name":"Ingresso","type":"start","icon":"◉","pos":Vector2(.50,.93),"next":["shrine1","combat1"],"desc":"Scegli la prima strada."},
  "shrine1":{"name":"Santuario","type":"shrine","icon":"","pos":Vector2(.17,.73),"next":["treasure1","combat2"],"desc":"Offerta o sacrificio."},
  "combat1":{"name":"Guardie","type":"combat","icon":"⚔","pos":Vector2(.83,.69),"next":["combat2","merchant1"],"desc":"2 nemici · ricompensa 90 oro · 2 Schegge"},
- "treasure1":{"name":"Tesoro","type":"treasure","icon":"","pos":Vector2(.14,.53),"next":["elite"],"desc":"Oro o reliquia."},
+ "treasure1":{"name":"Tesoro","type":"treasure","icon":"","pos":Vector2(.14,.53),"next":["elite"],"desc":"Una cassa tra le pietre."},
  "combat2":{"name":"Cavalieri","type":"combat","icon":"⚔","pos":Vector2(.50,.56),"next":["elite","cursed1"],"desc":"3 nemici · ricompensa 130 oro · 3 Schegge"},
- "merchant1":{"name":"Mercante","type":"merchant","icon":"","pos":Vector2(.84,.48),"next":["cursed1"],"desc":"Pozioni ed Estus, prezzi espliciti."},
- "elite":{"name":"Elite","type":"elite","icon":"☠","pos":Vector2(.24,.34),"next":["combat3"],"desc":"Guardiano + Inquisitore potenziati · 220 oro · 6 Schegge · reliquia"},
+ "merchant1":{"name":"Tesoro","type":"treasure","icon":"","pos":Vector2(.84,.48),"next":["cursed1"],"desc":"Una cassa dimenticata dai cavalieri."},
+ "elite":{"name":"Elite","type":"elite","icon":"☠","pos":Vector2(.24,.34),"next":["combat3"],"desc":"Guardiano + Inquisitore potenziati · 220 oro · 6 Schegge"},
  "cursed1":{"name":"Stanza Maledetta","type":"cursed","icon":"","pos":Vector2(.79,.29),"next":["combat3"],"desc":"Potere in cambio di sangue."},
  "combat3":{"name":"Anticamera","type":"combat","icon":"⚔","pos":Vector2(.50,.20),"next":["boss"],"desc":"3 nemici · ricompensa 170 oro · 4 Schegge"},
- "boss":{"name":"Cavaliere Campanaro","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss Macroarea 1 · HP 280 x2 barre vita (rinasce 1 volta a HP pieni) · ATK 34 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge · reliquia"}}
+ "boss":{"name":"Cavaliere Campanaro","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss Macroarea 1 · HP 280 x2 barre vita (rinasce 1 volta a HP pieni) · ATK 34 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge"}}
 const CASTLE_REWARDS={"combat1":[90,2],"combat2":[130,3],"elite":[220,6],"combat3":[170,4],"boss":[400,10]}
 func castle_state():
  var es=expedition_state()
@@ -4346,21 +4835,25 @@ func show_castle():
    var line=Line2D.new(); line.points=PackedVector2Array([origin+CASTLE_NODES[id].pos*Vector2(iw,ih),origin+CASTLE_NODES[nxt].pos*Vector2(iw,ih)]); line.width=4; line.default_color=Color(.95,.78,.3,.9) if id==cs.current and avail.has(nxt) else Color(1,1,1,.35); overlay.add_child(line)
  var top=Panel.new(); top.size=Vector2(vs.x,92); top.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.72))); overlay.add_child(top)
  overlay_label("Castello dei Cavalieri — scegli il percorso",Vector2(0,2),Vector2(vs.x,50),33)
- overlay_label(pact_name()+" · "+relic_text()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
+ overlay_label(pact_name()+" · "+loot_text(),Vector2(16,54),Vector2(vs.x-32,34),17)
  for id in CASTLE_NODES:
   var n=CASTLE_NODES[id]; var c=origin+n.pos*Vector2(iw,ih); var done=cs.done.has(id); var open=avail.has(id)
   var label=("✓ " if done else "")+(n.icon+" " if n.icon!="" else "")+n.name
   var bw=minf(190.0,vs.x*.34)
-  var b=overlay_button(label,Vector2(clampf(c.x-bw/2,4,vs.x-bw-4),clampf(c.y-26,96,vs.y-150)),Vector2(bw,52),func(): castle_node=id; enter_castle_node(),17)
+  var node_id=id
+  var b=overlay_button(label,Vector2(clampf(c.x-bw/2,4,vs.x-bw-4),clampf(c.y-26,96,vs.y-150)),Vector2(bw,52),func(): castle_node=node_id; ask_advance("Il castello continua, sei sicuro di volerti addentrare?",enter_castle_node,show_castle),17)
   b.disabled=not open
   if open: b.add_theme_stylebox_override("normal",gold_panel(Color(.35,.24,.08,.96)))
-  if n.type in ["shrine","treasure","merchant","cursed"]:
+  if n.type in ["shrine","treasure","cursed"]:
    var ic=TextureRect.new(); ic.texture=load("res://assets/icons/castle_%s.png"%n.type); ic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; ic.position=Vector2(c.x-34,c.y-96); ic.size=Vector2(68,68); ic.mouse_filter=Control.MOUSE_FILTER_IGNORE; ic.modulate=Color.WHITE if open or done else Color(1,1,1,.45); overlay.add_child(ic)
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-96); panel.size=Vector2(vs.x,96); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.82))); overlay.add_child(panel)
  overlay_label("Boss liberato ✓" if cs.done.has("boss") else "Nodi dorati = strade disponibili · "+party_text(),Vector2(16,vs.y-92),Vector2(vs.x-32,36),18)
- overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(152,54),func(): item_panel_open=true; show_castle(),23)
+ overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(160,64),func(): item_panel_open=true; estus_menu_open=false; show_castle(),23)
+ estus_button(Vector2(vs.x-246,172),Vector2(230,60),show_castle,21)
  overlay_button("← Esci alla mappa (percorso salvato)",Vector2((vs.x-440)/2,vs.y-56),Vector2(440,50),show_continent_map,20)
  if item_panel_open: show_item_panel("castle")
+ if estus_menu_open: show_estus_menu()
+ draw_advance_confirm()
 func enter_castle_node():
  var t=CASTLE_NODES[castle_node].type
  if t in ["combat","elite","boss"]: start_castle_combat()
@@ -4379,29 +4872,25 @@ func show_castle_event():
   overlay_button("Offerta 50 oro → party cura 40% HP",Vector2(px+32,y),Vector2(bw,64),func():
    if spend_gold(50): heal_party(.40); castle_event_done("cura")
    else: show_castle_event(),22); y+=76
-  overlay_button("Sacrificio party -10% HP → reliquia 1 di 3",Vector2(px+32,y),Vector2(bw,64),func():
+  overlay_button("Sacrificio party -10% HP → +150 oro · +4 Schegge",Vector2(px+32,y),Vector2(bw,64),func():
    for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.10))
-   castle_mark_done(castle_node); offer_relic(func(): show_castle()),22); y+=76
+   add_loot(150,4); castle_event_done("sacrificio"),22); y+=76
  elif n.type=="treasure":
   overlay_button("Prendi 120 oro · 4 Schegge (non assicurati)",Vector2(px+32,y),Vector2(bw,64),func(): add_loot(120,4); castle_event_done("tesoro"),22); y+=76
-  overlay_button("Lascia l'oro → reliquia 1 di 3",Vector2(px+32,y),Vector2(bw,64),func(): castle_mark_done(castle_node); offer_relic(func(): show_castle()),22); y+=76
+  overlay_button("Cassa sigillata: party -10% HP → +220 oro · +6 Schegge",Vector2(px+32,y),Vector2(bw,64),func():
+   for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.10))
+   add_loot(220,6); castle_event_done("sigillata"),22); y+=76
   var kb=overlay_button("Kit da Scasso x%d → cassa chiusa: +180 oro · +6 Schegge extra"%item_count("lockpick_kit"),Vector2(px+32,y),Vector2(bw,64),func():
    if consume_item("lockpick_kit"): add_loot(180,6); save_game(); castle_event_done("scasso")
    else: show_castle_event(),22); kb.disabled=item_count("lockpick_kit")<=0; y+=76
- elif n.type=="merchant":
-  overlay_button("Pozione Grande 50% — 100 oro (hai %d)"%state.large,Vector2(px+32,y),Vector2(bw,60),func():
-   if item_count("large_potion")<99 and spend_gold(100): add_item("large_potion"); save_game()
-   show_castle_event(),22); y+=72
-  overlay_button("Pozione Cura 25% — 80 oro (hai %d)"%state.potions,Vector2(px+32,y),Vector2(bw,60),func():
-   if spend_gold(80): state.potions+=1; save_game()
-   show_castle_event(),22); y+=72
-  var eb2=overlay_button("Estus %d/%d — ricarica solo a Veyrath"%[state.estus,state.estus_max],Vector2(px+32,y),Vector2(bw,60),func(): pass,22); eb2.disabled=true; y+=72
  elif n.type=="cursed":
-  overlay_button("Accetta: party -15% HP → reliquia 1 di 3",Vector2(px+32,y),Vector2(bw,64),func():
+  overlay_button("Accetta: party -15% HP → +200 oro · +5 Schegge",Vector2(px+32,y),Vector2(bw,64),func():
    for h in party: if h.hp>0: h.hp=max(1,h.hp-int(h.maxhp*.15*heal_mult()))
-   castle_mark_done(castle_node); offer_relic(func(): show_castle()),22); y+=76
+   add_loot(200,5); castle_event_done("maledetta"),22); y+=76
   overlay_button("Rifiuta → 60 oro non assicurato",Vector2(px+32,y),Vector2(bw,64),func(): add_loot(60,0); castle_event_done("rifiuta"),22); y+=76
- overlay_button("Lascia / prosegui" if n.type=="merchant" else "Lascia (nodo completato)",Vector2(px+32,y),Vector2(bw,64),func(): castle_event_done("lascia"),22)
+ overlay_button("Lascia (nodo completato)",Vector2(px+32,y),Vector2(bw,64),func(): castle_event_done("lascia"),22)
+ estus_button(Vector2(vs.x-246,16),Vector2(230,56),show_castle_event,20)
+ if estus_menu_open: show_estus_menu()
 func start_castle_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="castle"; reset_devil(); enemies=[]
  if castle_node=="boss":
@@ -4449,14 +4938,12 @@ func arrive_location():
  discover_around(current_location); show_continent_map()
 func show_travel_event():
  clear_screen("Evento di viaggio","res://assets/backgrounds/lordran1.jpg")
- var kinds=["Imboscata","Mercante errante","Tesoro nascosto","Straniero","Anomalia","Sopravvissuto"]
+ var kinds=["Imboscata","Sorgente","Tesoro nascosto","Straniero","Anomalia","Sopravvissuto"]
  var kind=kinds[randi()%kinds.size()]; state.world.events_done+=1; label(kind,34)
  if kind=="Imboscata":
   label("Nemici sul sentiero!"); button("Combatti",func(): combat_context="world_event"; start_world_combat(2,false))
- elif kind=="Mercante errante":
-  label("Pozione Grande 100 oro."); button("Compra",func():
-   if item_count("large_potion")<99 and spend_gold(100): add_item("large_potion")
-   resume_travel()); button("Ignora",resume_travel)
+ elif kind=="Sorgente":
+  label("Acqua chiara tra le rovine."); button("Bevi (party cura 25% HP max)",func(): heal_party(.25); resume_travel()); button("Prosegui",resume_travel)
  elif kind=="Tesoro nascosto":
   label("Una cassa tra le rovine."); button("Apri (+90 oro non assicurato)",func(): add_loot(90,0); resume_travel())
  elif kind=="Anomalia":
@@ -4476,9 +4963,6 @@ func enter_location():
  label(l.desc+"\n"+("Obiettivo completato: contenuti ripetibili ridotti." if state.world.completed.has(l.id) else "Obiettivo principale disponibile."),22)
  if l.id=="outpost":
   button("Riposa (Estus ricarica solo a Veyrath)",func(): heal_party(1); enter_location())
-  button("Mercante: Pozione Grande — 100 oro",func():
-   if item_count("large_potion")<99 and spend_gold(100): add_item("large_potion")
-   enter_location())
   button("Estrazione sicura",extract_world)
  elif l.id=="shrine":
   button("Bevi dal Fiume (cura 50%, chiave del percorso bloccato)",func():
@@ -4508,4 +4992,4 @@ func complete_location(id):
   if id=="boss": state.world.boss_defeated=true
  discover_around(id); save_game()
 func extract_world():
- var got=extract_loot(); save_game(); clear_screen("Estrazione riuscita",city_bg()); label("Loot assicurato: %d oro · %d Schegge. Reliquie temporanee rimosse. Scoperte e percorsi restano permanenti."%got); button("Veyrath",show_town)
+ var got=extract_loot(); save_game(); clear_screen("Estrazione riuscita",city_bg()); label("Loot assicurato: %d oro · %d Schegge. Scoperte e percorsi restano permanenti."%got); button("Veyrath",show_town)
