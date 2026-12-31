@@ -756,7 +756,7 @@ func expedition_state():
  state.expedition_state.relics=state.expedition_state.relics.filter(func(id): return RELICS.has(id))
  for k in ["unsecured_gold","unsecured_shards","attack_count","tris_count","gold_collected","debt_count","phoenix_used","divine_tris_bonus","servo_pct","nix_catalyst","nix_vials"]: if not state.expedition_state.has(k): state.expedition_state[k]=0
  if not state.expedition_state.has("active"): state.expedition_state["active"]=state.get("expedition",false)
- if not PACTS.has(state.expedition_state.get("pact","")): state.expedition_state["pact"]=""
+ if not PACTS.has(state.expedition_state.get("pact","")) and state.expedition_state.get("pact","")!="none": state.expedition_state["pact"]="" # "none" e' una scelta valida e immutabile in run (fix v91)
  return state.expedition_state
 # Reliquie temporanee (30 dicembre 2026): NON piu' nelle spedizioni Lordran
 # ("non funzionano: rimuovile dalle spedizioni"). Catalogo RELICS ed effetti
@@ -1319,6 +1319,7 @@ func boss_revives(e):
  if e.get("river_boss",false): return maxi(0,int(e.get("river_boss_bars",1))-1) # Eco Boss River: 1 barra piani 10-30, 2 barre 40-70, 3 barre 80-100
  return 0
 func start_combat_relics():
+ state.revives=0 # fix v91: rianimazioni Supporto max 3 per combattimento, reset a ogni fight (River incluso)
  estus_menu_open=false; advance_confirm_text=""
  for h in party: h["poison_rounds"]=0; h["heavy_poison_rounds"]=0
  for e in enemies:
@@ -1547,10 +1548,30 @@ func city_hotspot(name,img_rect,norm,fn,pill_font=15,pill_h=30):
  var pw=clampf(name.length()*(pill_font*.62)+26,76,170); var pill=Label.new(); pill.text=name; pill.position=Vector2(clampf(rect.position.x+rect.size.x/2-pw/2,4,vs.x-pw-4),clampf(rect.position.y+rect.size.y/2-pill_h/2,4,vs.y-pill_h-4)); pill.size=Vector2(pw,pill_h); pill.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; pill.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; pill.clip_text=true; pill.mouse_filter=Control.MOUSE_FILTER_IGNORE; pill.add_theme_font_size_override("font_size",pill_font); pill.add_theme_color_override("font_color",Color(1,.94,.78)); pill.add_theme_color_override("font_outline_color",Color(0,0,0,.95)); pill.add_theme_constant_override("outline_size",4)
  var ps=panel_style(Color(0,0,0,.66)); ps.set_corner_radius_all(int(pill_h/2)); ps.shadow_size=4; ps.border_color=Color(.85,.66,.28,.9); ps.set_border_width_all(1); pill.add_theme_stylebox_override("normal",ps); overlay.add_child(pill)
  return b
+func expedition_macro(): return clampi(int(expedition_state().get("macro",1)),1,3)
+func resume_expedition():
+ # Fix v91: resume torna alla mappa Lordran reale della spedizione attiva,
+ # mai nel dungeon legacy 50 piani. Patto gia' scelto (anche "none") resta.
+ if not expedition_active_now(): show_town(); return
+ if party.size()!=3: show_town(); return
+ if expedition_state().get("pact","")=="": show_pacts(); return
+ combat_context="world"; expedition_start_macro=expedition_macro()
+ if expedition_start_macro==3: macro3_confirm=false; show_macro3_map()
+ elif expedition_start_macro==2: macro2_confirm=false; show_macro2_map()
+ else: show_continent_map()
+func show_expedition_active_block():
+ # Fix v91: niente ridraft silenzioso con spedizione attiva (perdeva oro/
+ # Schegge non assicurati). Blocco esplicito, scelta piu' sicura.
+ screen="expedition_active"; begin_overlay("res://assets/backgrounds/portal_continents.jpg",.70); play_music("portal")
+ var vs=get_viewport_rect().size; var bw=minf(680,vs.x-48); var bx=(vs.x-bw)/2
+ overlay_label("SPEDIZIONE GIA' ATTIVA",Vector2(16,60),Vector2(vs.x-32,56),36)
+ overlay_label("Hai una spedizione Lordran in corso (Macroarea %d) con %d oro e %d Schegge non assicurati.\nNon puoi iniziare un nuovo draft: perderesti party, patto e bottino non assicurato.\nRiprendi la spedizione, oppure torna a Veyrath ed estrai dal Portale di Lordran per assicurare il bottino."%[expedition_macro(),int(expedition_state().unsecured_gold),int(expedition_state().unsecured_shards)],Vector2(bx,140),Vector2(bw,220),24)
+ overlay_button("Riprendi spedizione · Macroarea %d"%expedition_macro(),Vector2(bx,vs.y-220),Vector2(bw,68),resume_expedition,26)
+ overlay_button("← Portale",Vector2(bx,vs.y-132),Vector2(bw,62),show_portal_continents,25)
 func show_town():
  if state.get("expedition",false) and party.size()==3 and expedition_state().get("pact","")=="": show_pacts(); return
  screen="town"; play_music("veyrath"); ensure_estus()
- if state.get("estus_unlocked",false): state.estus=state.estus_max
+ if state.get("estus_unlocked",false) and not expedition_active_now() and not river_run_active(): state.estus=state.estus_max # fix v91: niente ricarica gratis a meta' run
  preload_bgs(["res://assets/backgrounds/blacksmith_interior.jpg","res://assets/backgrounds/alloggi_interior.jpg","res://assets/backgrounds/guild_hall_interior.jpg","res://assets/backgrounds/storage_interior.jpg","res://assets/backgrounds/merchant_interior.jpg","res://assets/backgrounds/portal_continents.jpg","res://assets/backgrounds/draft_portal.jpg","res://assets/backgrounds/river_of_life.jpg","res://assets/backgrounds/river_of_life_combat.jpg","res://assets/backgrounds/cave_combat_topdown.jpg","res://assets/backgrounds/castle_combat_topdown.jpg","res://assets/backgrounds/palude_combat_topdown.jpg","res://assets/backgrounds/bridge_combat_topdown.jpg","res://assets/backgrounds/lordran_macro3.jpg"])
  var vs=get_viewport_rect().size; var land=vs.x>=vs.y
  # Veyrath a TUTTO SCHERMO (30 dicembre 2026), niente bande vuote.
@@ -1584,7 +1605,7 @@ func show_town():
  ui_icon("yellow_star",Vector2(vs.x-342,10),Vector2(42,42)); overlay_label("%d"%int(state.yellow_stars),Vector2(vs.x-296,14),Vector2(52,38),24,HORIZONTAL_ALIGNMENT_LEFT)
  ui_icon("black_star",Vector2(vs.x-242,10),Vector2(42,42)); overlay_label("%d"%int(state.black_stars),Vector2(vs.x-196,14),Vector2(44,38),24,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_button("Menu",Vector2(vs.x-150,22),Vector2(126,68),show_menu,24)
- if state.expedition: overlay_button("Riprendi spedizione · Piano %d"%state.floor,Vector2((vs.x-480)/2,120),Vector2(480,60),show_dungeon,24)
+ if state.expedition: overlay_button("Riprendi spedizione · Macroarea %d"%expedition_macro(),Vector2((vs.x-480)/2,120),Vector2(480,60),resume_expedition,24)
  var hint=Panel.new(); hint.position=Vector2(0,vs.y-50); hint.size=Vector2(vs.x,50); hint.mouse_filter=Control.MOUSE_FILTER_IGNORE; hint.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.55))); overlay.add_child(hint)
  overlay_label("Tocca un edificio · dentro trovi gli NPC di Veyrath",Vector2(0,vs.y-46),Vector2(vs.x,42),21)
 func building_screen(name,desc,interior=""):
@@ -2831,7 +2852,7 @@ func start_river_draft():
  draft_mode="river"; combat_context="river"; start_draft()
 func start_river_run():
  # Conferma draft River: nuova discesa dal piano 1, contatori reliquia azzerati.
- draft_mode="expedition"; combat_context="river"; ensure_river(); ensure_estus(); ensure_runes()
+ draft_mode="expedition"; combat_context="river"; state.revives=0; ensure_river(); ensure_estus(); ensure_runes()
  var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["attack_count"]=0; es["tris_count"]=0; es["gold_collected"]=0; es["debt_count"]=0; es["divine_tris_bonus"]=0; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0
  for h in party: h.hp=h.maxhp
  sync_relic_maxhp()
@@ -3437,7 +3458,7 @@ func show_combat():
  var field=Rect2(24,62,vs.x-48,vs.y-hud_h-78)
  var ground=Polygon2D.new(); ground.polygon=PackedVector2Array([field.position+Vector2(field.size.x*.08,field.size.y*.32),field.position+Vector2(field.size.x*.92,field.size.y*.32),field.end,Vector2(field.position.x,field.end.y)]); ground.color=Color(.03,.025,.06,.20); overlay.add_child(ground)
  var uw=field.size.x*(.15 if land else .22); var uh=minf(field.size.y*.46,uw*1.55)
- if boss_index>=0 or combat_context=="palude" or (combat_context=="macro2" and macro2_node=="palude_verde"):
+ if boss_index>=0 or combat_context=="palude" or (combat_context=="macro2" and macro2_node=="palude_verde") or (enemies.size()==1 and enemies[0].get("river_boss",false)): # Eco Boss taglia boss (fix v91)
   var bw=field.size.x*.34; var bh=minf(field.size.y*.86,bw*1.35)
   if enemies[0].get("sacerdotessa",false): bh=minf(field.size.y*.86,field.size.x*.475); bw=bh*1.054 # sprite largo (spirale viola): box più larga, piedi a terra
   if enemies[0].get("campanaro",false): bh=minf(field.size.y*.86,field.size.x*.46); bw=bh*1.029 # canvas 720x700 (scudo+scia): box più larga, piedi a terra
@@ -3488,7 +3509,11 @@ func show_combat():
   var vicons=victory_icons if not victory_icons.is_empty() else ["yellow_star"]
   var vix=vs.x/2-float(vicons.size())*30.0
   for vi in vicons.size(): ui_icon(vicons[vi],Vector2(vix+vi*60,hud.position.y+(92 if land else 104)),Vector2(56,56))
-  var vp=Label.new(); vp.position=hud.position+Vector2(24,150 if land else 166); vp.size=Vector2(hud.size.x-48,98 if land else 136); vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.clip_text=true; vp.custom_minimum_size=Vector2(hud.size.x-48,0); vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",18 if victory_loot.size()>5 else 22); vp.add_theme_stylebox_override("normal",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vp); vp.size=Vector2(hud.size.x-48,98 if land else 136); vp.set_deferred("size",vp.size)
+  # Fix v91: pannello vittoria scorrevole e piu' alto, nessuna riga tagliata
+  # (la runa River era l'ultima riga e spariva). Portrait e landscape.
+  var vp_y=140.0 if land else 156.0; var vp_h=hud_h-vp_y-92.0
+  var vscroll=ScrollContainer.new(); vscroll.position=hud.position+Vector2(24,vp_y); vscroll.size=Vector2(hud.size.x-48,vp_h); vscroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; vscroll.add_theme_stylebox_override("panel",gold_panel(Color(.08,.07,.12,.96))); overlay.add_child(vscroll)
+  var vp=Label.new(); vp.custom_minimum_size=Vector2(hud.size.x-72,0); vp.size_flags_horizontal=Control.SIZE_EXPAND_FILL; vp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; vp.vertical_alignment=VERTICAL_ALIGNMENT_TOP; vp.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; vp.text="Hai ottenuto:\n"+"\n".join(victory_loot); vp.add_theme_font_size_override("font_size",17 if victory_loot.size()>5 else 21); vscroll.add_child(vp)
   overlay_button("Continua",Vector2(vs.x/2-170,hud.position.y+hud_h-82),Vector2(340,66),func(): victory_active=false; victory_continue.call(),30)
   play_pending_fx(); return
  if combat_context=="river": overlay_button("Reliquie (%d)"%expedition_state().relics.size(),Vector2(vs.x-486,12),Vector2(142,44),func(): river_relics_open=true; river_relic_page=0; show_combat(),20)
@@ -3616,7 +3641,7 @@ func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key="",liv
  for i in 24:
   var a=TAU*i/24.0; pts.append(Vector2(pos.x+unit_size.x*.5+cos(a)*unit_size.x*.38,pos.y+unit_size.y-12+sin(a)*13))
  shadow.polygon=pts; shadow.color=Color(0,0,0,.55); parent.add_child(shadow)
- var t=TextureRect.new(); t.position=pos; t.size=unit_size; t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.flip_h=flip; t.modulate=Color(.55,.75,1.25,.55) if hp<=0 and unit_name.begins_with("Eco di ") else Color(.55,.78,1.30,1) if unit_name.begins_with("Eco di ") else Color(1,1,1,.35) if hp<=0 else SPRITE_BRIGHT
+ var t=TextureRect.new(); t.position=pos; t.size=unit_size; t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.flip_h=flip; t.modulate=Color(.55,.75,1.25,.55) if hp<=0 and (unit_name.begins_with("Eco di ") or unit_name.begins_with("Eco Boss di ")) else Color(.55,.78,1.30,1) if unit_name.begins_with("Eco di ") or unit_name.begins_with("Eco Boss di ") else Color(1,1,1,.35) if hp<=0 else SPRITE_BRIGHT
  if ResourceLoader.exists(img): t.texture=load(img)
  parent.add_child(t)
  if key!="": t.set_meta("base_pos",pos); t.set_meta("base_modulate",t.modulate); fx_units[key]=t
@@ -4149,7 +4174,7 @@ func confirm_expedition():
  if draft_mode=="river":
   fade_to(func(): start_river_run()); return
  fade_to(func():
-  state.expedition=true; state.revives=0; state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0,"pact":""}; selected_pact=""; pact_offers=[]; save_game(); show_pacts())
+  state.expedition=true; state.revives=0; state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0,"pact":"","macro":expedition_start_macro}; selected_pact=""; pact_offers=[]; save_game(); show_pacts())
 func show_pacts():
  screen="pact"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.82); play_music("portal"); var vs=get_viewport_rect().size; var land=vs.x>vs.y
  if pact_offers.size()!=2:
@@ -4240,6 +4265,7 @@ func ensure_world():
   if not state.world.has(k): state.world[k]=[]
  if not world_restored and state.world.has("current"): world_restored=true; current_location=state.world.current; selected_location=current_location; marker_pos=loc_by_id(current_location).pos
 func start_draft_world(macro=1):
+ if expedition_active_now(): show_expedition_active_block(); return # fix v91
  if river_run_active(): show_river(); return # prima concludi/abbandona la discesa: party e reliquie sono suoi
  expedition_start_macro=clampi(macro,1,3)
  if expedition_start_macro==2 and not state.get("castello_cleared",false): expedition_start_macro=1
@@ -4249,6 +4275,7 @@ func start_draft_world(macro=1):
 # aver sconfitto il Cavaliere Campanaro (fine Macroarea 1); Macroarea 3 dopo
 # aver sconfitto la Sacerdotessa (fine Macroarea 2).
 func show_lordran_start_choice():
+ if expedition_active_now(): show_expedition_active_block(); return # fix v91
  if not state.get("castello_cleared",false): start_draft_world(1); return
  screen="lordran_start"; begin_overlay("res://assets/backgrounds/portal_continents.jpg",.55); play_music("portal")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
@@ -4324,6 +4351,7 @@ const POIS=[
  {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, stanza maledetta, elite e Cavaliere Campanaro in cima. Consigliato Account Lv 3-4, boss al Lv 4."},
  {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Il Divoratore della Palude, il Rospo Gigante · combatte in solitaria · HP 210 · attacchi 27/24/32 · Corazza -35% danni fisici · si cura 3 volte (+10% HP max a 75/50/25% HP) · inghiotte 1 eroe a caso per 2 turni (turni 1-2, poi ogni 5 turni), lo sputa a inizio turno 3 con -30% HP massimi. 🔒 Richiede Account Lv 3: prima fai Caverna e quest del Villaggio."}]
 func show_continent_map():
+ expedition_state()["macro"]=1
  if state.get("palude_cleared",false) and not state.get("teddy_found",false) and not state.get("teddy_returned",false): state.palude_cleared=false # save buggato v72: Palude segnata liberata senza averla combattuta (niente orsetto)
  screen="map"; begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size
@@ -4398,6 +4426,7 @@ func macro2_poi_done(id):
  if id=="ponte": return state.get("macro2_ponte_cleared",false)
  return false
 func show_macro2_map():
+ expedition_state()["macro"]=2
  screen="map2"; begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size
  var bg=TextureRect.new(); bg.texture=load("res://assets/backgrounds/lordran_macro2.jpg"); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.modulate=Color(.22,.22,.26); overlay.add_child(bg)
@@ -4602,6 +4631,7 @@ func aurelian_enemy_text(f):
  return "%s · HP totali %d · ATK totale %d"%[", ".join(parts),hp,atk]
 func show_macro3_map():
  if not state.get("macro2_ponte_cleared",false) and expedition_start_macro!=3: show_macro2_map(); return
+ expedition_state()["macro"]=3
  screen="map3"; begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size
  var bg=TextureRect.new(); bg.texture=load("res://assets/backgrounds/lordran_macro3.jpg"); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.modulate=Color(.22,.22,.26); overlay.add_child(bg)
