@@ -25,7 +25,7 @@ func hero_front_sprite(id,pos,size):
  # Sprite frontale ritagliato che riempie pos/size (aspect mantenuto, ancorato in basso).
  var t=TextureRect.new(); t.texture=hero_front_texture(id); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; t.modulate=SPRITE_BRIGHT; t.position=pos; t.size=size; overlay.add_child(t); return t
 const HEROES={
- "julian":{"name":"Julian Leblanc","role":"DPS","hp":95,"atk":22},"altair":{"name":"Altair","role":"DPS","hp":90,"atk":24},"dante":{"name":"Dante","role":"DPS","hp":110,"atk":23},"nix":{"name":"Nix Calder","role":"DPS","hp":88,"atk":21},"malenia":{"name":"Malenia","role":"DPS","hp":105,"atk":24},
+ "julian":{"name":"Julian Leblanc","role":"DPS","hp":95,"atk":22},"altair":{"name":"Altair","role":"DPS","hp":90,"atk":24},"dante":{"name":"Dante","role":"DPS","hp":110,"atk":23},"nix":{"name":"Nix Calder","role":"Supporto","hp":88,"atk":21},"malenia":{"name":"Malenia","role":"DPS","hp":105,"atk":24},
  "deathwing":{"name":"DeathWing","role":"Tank","hp":165,"atk":20},"cassia":{"name":"Cassia Vey","role":"Tank","hp":140,"atk":18},"wraith":{"name":"Wraith","role":"Tank","hp":130,"atk":19},
  "pharos":{"name":"Pharos","role":"Supporto","hp":100,"atk":17},"tribilion":{"name":"Tribilion","role":"Supporto","hp":92,"atk":16},"tyrande":{"name":"Tyrande","role":"Supporto","hp":98,"atk":17},"vesper":{"name":"Vesper","role":"Supporto","hp":90,"atk":19}}
 const ENEMIES=[
@@ -479,7 +479,7 @@ var world_restored=false; var draft_role=0; var combat_context="dungeon"; var cu
 var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var intro_player:VideoStreamPlayer; var intro_skip:Button; var transitioning=false; var draft_choices=[]; var draft_saved_choices={}; var party=[]; var estus_menu_open=false; var estus_return=Callable(); var estus_message=""; var advance_confirm=Callable(); var advance_confirm_text=""; var advance_return=Callable(); var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var swallowed_pct=0; var swallow_action_round=-1; var spit_action_round=-1; var palude_attack_count=0; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_icons=[]; var victory_continue=Callable(); var combat_first_attack_used=false; var combat_frost_used=false; var combat_amulet_used=false; var combat_loaded_used=0; var combat_phoenix_used=false; var last_debt_paid=0; var combat_kills=0; var resilience_stacks=0; var phoenix_tear_used={}; var immortal_used={}; var kings_used=false; var fate_bonus=0.0; var last_wish_active=false; var reality_pending=false
 var estus_users={}; var estus_pick_user=false; var estus_pick_target=-1; var dice_panel_open=false; var boss_heals_used=0
 # Kit reali DPS (Firma veri): stato combattimento
-var dante_style=0; var dante_finale_used=false; var dante_attack_seq=0; var dante_devil_base_maxhp=0; var dante_devil_film=false; var malenia_parry_count=0; var malenia_next_bonus=0.0; var malenia_both100=false; var malenia_guardia=false; var malenia_ultima_used=false; var malenia_ultima_rounds=0; var malenia_ultima_trigger_round=-1; var malenia_guaranteed_dead=false; var arsene_shield_used=false; var arsene_revive_used=false; var julian_turn_damage=0; var altair_combo=0; var altair_invis_attacks=0; var altair_invis_expires=false
+var dante_style=0; var dante_finale_used=false; var dante_attack_seq=0; var dante_devil_base_maxhp=0; var dante_devil_film=false; var malenia_parry_count=0; var malenia_next_bonus=0.0; var malenia_both100=false; var malenia_guardia=false; var malenia_ultima_used=false; var malenia_ultima_rounds=0; var malenia_ultima_trigger_round=-1; var malenia_guaranteed_dead=false; var arsene_shield_used=false; var arsene_revive_used=false; var julian_turn_damage=0; var altair_combo=0; var altair_invis_attacks=0; var altair_invis_expires=false; var malenia_counter=0; var malenia_counter_round=-1; var deathwing_fury=0.0; var wraith_second_life_used=false; var wraith_apotheosis_healed=false
 func apply_ui_theme():
  # Tema globale DICES: nero/blu notte + oro, coerente su ogni schermata.
  var th=Theme.new(); th.default_font_size=24
@@ -755,9 +755,10 @@ func expedition_state():
  for k in ["relics","hero_deaths","yellow_nodes"]: if not state.expedition_state.has(k) or not state.expedition_state[k] is Array: state.expedition_state[k]=[]
  if not state.expedition_state.has("hero_levels") or not state.expedition_state.hero_levels is Dictionary: state.expedition_state["hero_levels"]={}
  state.expedition_state.relics=state.expedition_state.relics.filter(func(id): return RELICS.has(id))
- for k in ["unsecured_gold","unsecured_shards","yellow_stars","attack_count","tris_count","gold_collected","debt_count","phoenix_used","divine_tris_bonus","servo_pct","arsene_absorbed_hp","arsene_absorbed_atk","nix_catalyst","nix_vials"]: if not state.expedition_state.has(k): state.expedition_state[k]=0
+ for k in ["unsecured_gold","unsecured_shards","yellow_stars","attack_count","tris_count","gold_collected","debt_count","phoenix_used","divine_tris_bonus","servo_pct","arsene_absorbed_hp","arsene_absorbed_atk","nix_catalyst","nix_vials","nix_effects","wraith_ampolla","wraith_damage_pool"]: if not state.expedition_state.has(k): state.expedition_state[k]=0
  if not state.expedition_state.has("active"): state.expedition_state["active"]=state.get("expedition",false)
  if not state.expedition_state.has("arsene_hp"): state.expedition_state["arsene_hp"]=-1
+ if not state.expedition_state.has("cassia_paradox_used"): state.expedition_state["cassia_paradox_used"]=false
  if not PACTS.has(state.expedition_state.get("pact","")) and state.expedition_state.get("pact","")!="none": state.expedition_state["pact"]="" # "none" e' una scelta valida e immutabile in run (fix v91)
  return state.expedition_state
 # --- Run roguelike Lordran (Fase 1, 1 gennaio 2027) ---
@@ -779,7 +780,7 @@ func reset_run_nodes():
  state["macro3_floor_cleared"]=0; state["macro3_cleared"]=false
 func clear_run_progression(es):
  es["hero_levels"]={}; es["yellow_stars"]=0; es["yellow_nodes"]=[]
- es["arsene_absorbed_hp"]=0.0; es["arsene_absorbed_atk"]=0.0; es["arsene_hp"]=-1; es["servo_pct"]=0
+ es["arsene_absorbed_hp"]=0.0; es["arsene_absorbed_atk"]=0.0; es["arsene_hp"]=-1; es["servo_pct"]=0; es["cassia_paradox_used"]=false; es["nix_catalyst"]=0; es["nix_vials"]=0; es["nix_effects"]=0; es["wraith_ampolla"]=0.0; es["wraith_damage_pool"]=0.0
 func combat_node_key():
  match combat_context:
   "cave": return "cave_%d"%cave_room
@@ -816,7 +817,7 @@ func relic_text():
  var names=[]
  for id in r: names.append(RELICS[id].name)
  return "Reliquie temporanee (%d): %s"%[r.size(),", ".join(names)]
-func loot_text(): return "Non assicurato: %d oro · %d Schegge (estratto al Portale)"%[expedition_state().unsecured_gold,expedition_state().unsecured_shards]
+func loot_text(): return "Non assicurato: %d oro · %d Schegge (estratto al Portale)%s"%[expedition_state().unsecured_gold,expedition_state().unsecured_shards,(" · "+wraith_text()) if wraith_in_party() else ""]
 func add_loot(gold,shards,combat=false,boss=false,elite=false):
  if has_relic("greedy_goblet"): gold=int(ceil(gold*1.5))
  if has_pact("miser"): gold*=2; shards*=2
@@ -866,7 +867,7 @@ func apply_debt():
  return last_debt_paid
 func extract_loot():
  var es=expedition_state(); apply_debt(); sync_relic_maxhp(true); var g=es.unsecured_gold; var sh=es.unsecured_shards
- state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es); es.active=false; state.expedition=false; party=[]; betrayal_active=false; betrayal_heroes=[]
+ state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["nix_catalyst"]=0; es["nix_vials"]=0; es["nix_effects"]=0; clear_run_progression(es); es.active=false; state.expedition=false; party=[]; betrayal_active=false; betrayal_heroes=[]
  return [g,sh]
 
 var talent_selected_branch=0; var talent_selected_tier=0
@@ -1034,6 +1035,37 @@ func arsene_after_combat():
  elif j.hp<=0 and arsene_hp()<=0:
   log_lines.append("Arsené resta caduto: Julian è morto, niente rianimazione post-combattimento")
 func nix_duration(): return 3 if firma("nix",0) else 2
+func nix_alive(): var ni=party_index("nix"); return ni>=0 and party[ni].hp>0 and ni!=swallowed_idx
+func deathwing_fury_cap(): return .80 if firma("deathwing",0) else .50
+func deathwing_fury_step(): return .08 if firma("deathwing",0) else .05
+func cassia_slow_pct(e): return maxi(int(e.status.get("distortion_atk",0)),maxi(int(e.status.get("distortion_hit",0)),int(e.status.get("eternity_slow",0))))
+func apply_distortion(e,pct,turns,kind):
+ if e==null or e.hp<=0: return
+ var key="distortion_atk" if kind=="atk" else "distortion_hit"; var tkey=key+"_turns"
+ if pct>=int(e.status.get(key,0)): e.status[key]=pct; e.status[tkey]=turns
+ else: e.status[tkey]=maxi(int(e.status.get(tkey,0)),turns)
+ log_lines.append("Distorsione Temporale: %s infligge -%d%% danni per %d turn%s (prevale il valore maggiore, non si somma)"%[e.name,cassia_slow_pct(e),turns,"o" if turns==1 else "i"])
+ queue_fx("enemy_%d"%enemies.find(e),"DISTORSIONE -%d%%"%cassia_slow_pct(e),Color(.65,.85,2),"defend","",true)
+func malenia_threshold(): return 2 if firma("malenia",1) else 3
+func apply_marcescenza(e,hi):
+ if e==null or e.hp<=0: return
+ if not e.has("marcescenza_base_maxhp"): e["marcescenza_base_maxhp"]=int(e.get("mark_base_maxhp",e.maxhp)); e["marcescenza_total"]=0.0
+ var cap=.25 if is_boss_combat() or combat_is_miniboss or e.get("palude",false) or e.get("palude2",false) or e.get("river_boss",false) or int(e.get("lives_total",1))>1 else .40
+ var step=.08 if firma("malenia",2) else .05
+ var old_total=float(e.get("marcescenza_total",0.0)); var new_total=minf(cap,old_total+step); e["marcescenza_total"]=new_total
+ var base=float(e.marcescenza_base_maxhp); var mark_factor=.90 if is_marked(e) else 1.0
+ e.maxhp=maxi(1,int(floor(base*(1.0-new_total)*mark_factor))); e.hp=mini(e.hp,e.maxhp)
+ var pure_pct=.07 if firma("malenia",0) else .05; var pure=maxi(1,int(round(base*pure_pct)))
+ e.hp-=pure; wraith_charge_damage(pure)
+ queue_fx("enemy_%d"%enemies.find(e),"-%d MARCESCENZA"%pure,Color(2,.45,.75),"heavy","hero_%d"%hi,true)
+ log_lines.append("Marcescenza Scarlatta su %s: danno puro %d (%d%% HP massimi base) e HP massimi ridotti del %d%% cumulativo (tetto %d%%, ora %d/%d)"%[e.name,pure,int(pure_pct*100),int(round(new_total*100)),int(cap*100),maxi(0,e.hp),e.maxhp])
+ if e.hp<=0: on_enemy_killed(e,hi)
+ elif firma("malenia",4):
+  var extra=maxi(1,int(round(hero_atk("malenia")*marked_mult(e))))
+  if e.get("palude",false): extra=max(1,int(extra*.65))
+  e.hp-=extra; wraith_charge_damage(extra); queue_fx("enemy_%d"%enemies.find(e),"-%d DEA"%extra,Color(2,.6,.9),"heavy","hero_%d"%hi,true)
+  log_lines.append("Dea della Marcescenza: attacco automatico extra su %s per %d danni (100%% ATK, non incrementa il contatore)"%[e.name,extra])
+  if e.hp<=0: on_enemy_killed(e,hi)
 # Kit Altair (Salvatore 1 gennaio 2027, numeri approvati): Combo/invisibilita'/critici.
 func dante_style_pct(): return .05 if firma("dante",2) else .03
 func altair_threshold(): return 9 if firma("altair",3) else 12
@@ -1044,25 +1076,68 @@ func altair_expire_invis(face):
   altair_invis_attacks=0; altair_invis_expires=false
   log_lines.append("Altair: invisibilità scaduta (azione non numerica), torna visibile")
 func nix_status_name(k): return "Fuoco" if k=="fire" else "Veleno" if k=="poison" else "Fulmine"
+func wraith_in_party(): return party_index("wraith")>=0
+func wraith_charge(): return clampf(float(expedition_state().get("wraith_ampolla",0.0)),0.0,100.0)
+func wraith_thresholds(): return [20,40,60,85] if firma("wraith",2) else [25,50,75,95]
+func wraith_ally_bonus():
+ if not wraith_in_party(): return 0.0
+ var th=wraith_thresholds(); var c=wraith_charge()
+ if c>=th[3]: return .20 if firma("wraith",4) else .15
+ if c>=th[1]: return .10
+ return 0.0
+func wraith_text():
+ var th=wraith_thresholds(); var c=wraith_charge()
+ var active=[]
+ if c>=th[0]: active.append("Risveglio +10% ATK Wraith")
+ if c>=th[1]: active.append("Energia Necrotica alleati +%d%% danni"%int(round(wraith_ally_bonus()*100)))
+ if c>=th[2]: active.append("Manifestazione -%d%% danni ricevuti Wraith"%(30 if firma("wraith",4) else 20))
+ if c>=th[3]: active.append("Apoteosi")
+ return "Ampolla %.0f/100 (+%.1f%% danni Wraith, tetto +30%%)%s · Seconda Vita %s"%[c,minf(30.0,c*.3),(" · "+(", ".join(active))) if active.size()>0 else "",("pronta (Ampolla >=%d%%)"%(10 if firma("wraith",3) else 15)) if not wraith_second_life_used and c>=(10 if firma("wraith",3) else 15) else "usata in questo fight" if wraith_second_life_used else "non pronta"]
+func wraith_charge_damage(amount):
+ if amount<=0 or not wraith_in_party() or enemies.is_empty(): return
+ var es=expedition_state(); var before=wraith_charge(); var pool=float(es.get("wraith_damage_pool",0.0))+float(amount)
+ var step=12.0 if firma("wraith",0) else 15.0; var gained=int(pool/step)
+ if gained>0:
+  pool-=gained*step; es["wraith_ampolla"]=minf(100.0,before+float(gained))
+ es["wraith_damage_pool"]=pool
+ var after=wraith_charge(); var th=wraith_thresholds()
+ if after>before:
+  for i in th.size():
+   if before<th[i] and after>=th[i]:
+    var names=["Risveglio: Wraith +10% ATK","Energia Necrotica: alleati +10% danni","Manifestazione: Wraith -%d%% danni ricevuti"%(30 if firma("wraith",4) else 20),"Apoteosi: alleati +%d%% danni"%(20 if firma("wraith",4) else 15)]
+    log_lines.append("Ampolla delle Anime %d%% — %s (carica ora %.0f/100)"%[th[i],names[i],after])
+    queue_fx("hero_%d"%party_index("wraith"),"AMPOLLA %d%%"%th[i],Color(.75,.9,2),"heal","",true)
+    if i==3 and not wraith_apotheosis_healed:
+     wraith_apotheosis_healed=true; var wi=party_index("wraith")
+     if wi>=0 and party[wi].hp>0:
+      var heal=int(round(party[wi].maxhp*(.40 if firma("wraith",4) else .25))); party[wi].hp=mini(party[wi].maxhp,party[wi].hp+heal)
+      log_lines.append("Apoteosi: Wraith cura %d HP (%d%% HP massimi, 1 volta per combattimento)"%[heal,40 if firma("wraith",4) else 25])
+func wraith_consume(amount,when):
+ if not wraith_in_party(): return
+ var es=expedition_state(); var before=wraith_charge(); es["wraith_ampolla"]=maxf(0.0,before-amount)
+ if before>0: log_lines.append("Ampolla delle Anime consuma %d%% %s: %.0f/100"%[int(amount),when,wraith_charge()])
 func kit_text(h):
  match h.id:
   "julian": return "Scarica Abissale %d nemici · Marchio -10%% HP max / -%d%% danni · Arsené HP %d/%d ATK %s (assorbito +%d HP/+%s ATK)"%[3 if firma("julian",0) else 2,mark_damage_down_pct(),maxi(0,arsene_hp()),arsene_maxhp(),str(snappedf(arsene_atk(),.1)),int(round(arsene_absorbed_hp())),str(snappedf(arsene_absorbed_atk(),.1))]
   "altair": return "Combo %d/%d (+%d%% danni)%s"%[altair_combo,altair_threshold(),altair_combo*2,(" · INVISIBILE: %d attacchi critici x%s"%[altair_invis_attacks,str(altair_crit_mult()).replace(".",",")]) if altair_invis_attacks>0 else ""]
   "dante": return "Stile %d/10 (+%d%% danni) · prossimo attacco: %s%s"%[dante_style,int(round(dante_style*dante_style_pct()*100)),"SPADA 160%" if (dante_attack_seq+1)%3==0 else "pistole 100%"," · DEVIL TRIGGER" if dante_devil else ""]
-  "nix": return "Catalizzatore %d/5 · fiale %d round"%[int(expedition_state().get("nix_catalyst",0)),nix_duration()]
-  "malenia":
-   if malenia_ultima_rounds>0: return "ULTIMA LAMA: immortale %d turni, +50%% danni, non curabile"%malenia_ultima_rounds
-   return "Parry %d/%d questo round%s%s"%[malenia_parry_count,3 if firma("malenia",2) else 2,(" · prossimo attacco +%d%%"%int(round(malenia_next_bonus*100))) if malenia_next_bonus>0 else "",(" · entrambi i bersagli 100%%" if malenia_both100 else "")]
+  "nix": return "Supporto · Catalizzatore %d/5 · fiale %d round · Cura party 8%%+purifica"%[int(expedition_state().get("nix_catalyst",0)),nix_duration()]
+  "malenia": return "Marcescenza %d/%d attacchi%s"%[malenia_counter,malenia_threshold()," · Difendi contrattacco %d%% ATK"%(100 if firma("malenia",3) else 50)]
+  "deathwing": return "Furia +%d%% danni (tetto +%d%%)%s%s"%[int(round(deathwing_fury*100)),int(deathwing_fury_cap()*100)," · Istinto -%d%% subiti"%(35 if firma("deathwing",1) else 25) if h.hp<h.maxhp*.4 else ""," · Fame lifesteal %d%%"%(35 if firma("deathwing",2) else 25) if h.hp<h.maxhp*.2 else ""]
+  "cassia": return "Distorsione · Paradosso %s (rianima party %d%%)"%["usato" if bool(expedition_state().get("cassia_paradox_used",false)) else "pronto",100 if firma("cassia",1) else 50]
+  "wraith": return wraith_text()
  return ""
 func enemy_status_text(e):
  var parts=[]
  if is_marked(e): parts.append("Marchio (-10%% HP max, -%d%% danni)"%mark_damage_down_pct())
  if e.status.get("fire",0)>0: parts.append("Fuoco %d (+%d%% subiti)"%[int(e.status.fire),8 if firma("nix",1) and party_index("nix")>=0 else 5])
  if e.status.get("poison",0)>0: parts.append("Veleno %d (-%d%% HP/round)"%[int(e.status.poison),4 if firma("nix",1) and party_index("nix")>=0 else 3])
- if e.status.get("lightning",0)>0: parts.append("Fulmine %d"%int(e.status.lightning))
+ if e.status.get("lightning",0)>0: parts.append("Elettro %d (salta azione; miniboss/boss -30%% danni)"%int(e.status.lightning))
  if e.status.get("toxic",0)>0: parts.append("Tossico -5%%/round")
  if e.status.get("item_poison",0)>0: parts.append("Fiala Tossica %d (-4%%%% HP/round)"%int(e.status.item_poison))
  if e.status.get("frozen",0)>0: parts.append("Congelato")
+ if cassia_slow_pct(e)>0: parts.append("Distorsione -%d%% danni"%cassia_slow_pct(e))
+ if float(e.get("marcescenza_total",0.0))>0: parts.append("Marcescenza -%d%% HP max"%int(round(float(e.marcescenza_total)*100)))
  return ("\n"+" · ".join(parts)) if parts.size()>0 else ""
 func talent_sum(id,code):
  var total=0.0
@@ -1090,13 +1165,16 @@ func evolution_text(id):
  if lv>=10: return "Primo potenziamento sbloccabile (account 10)"
  return "Forma base"
 func talent_desc(id,b,t):
- if b==0 and id in ["julian","altair","dante","nix","malenia"]:
+ if b==0 and id in ["julian","altair","dante","nix","malenia","deathwing","cassia","wraith"]:
   var firma_desc={
    "julian":["Marchio Universale: a inizio combattimento il Marchio va su TUTTI i nemici (HP massimi -10%, danni inflitti -15%) e Scarica Abissale colpisce 3 nemici (100%/70%/70%) invece di 2.","Scudo (non-)umano: una volta per combattimento, quando un compagno (Julian incluso) sta per subire danni fatali, Arsené intercetta tutto il danno al suo posto e può morire.","Marchio della Condanna: i nemici Marchiati infliggono -25% danni invece di -15% (HP massimi sempre -10%).","Fame Demoniaca: Arsené assorbe il 5% delle statistiche totali dei nemici Marchiati uccisi invece del 3% (boss una volta sola, tetto +100% statistiche base).","Rianimazione Demoniaca: una volta per combattimento, la faccia Cura di Julian su se stesso (5% HP max) rianima anche Arsené al 30% HP max, oltre alla rianimazione post-combattimento al 10%."],
    "altair":["Esecuzione: l'attacco numerico di Altair elimina subito un nemico non boss sotto il 5% dei suoi HP massimi.","Assassino nell'Ombra: quando Altair uccide un nemico, diventa invisibile per il prossimo attacco (critico x2; scade se l'azione successiva non è numerica).","Colpo Letale: i critici da invisibile salgono da x2 a x2,5.","Fantasma: la soglia Combo per l'invisibilità automatica scende da 12 a 9 punti.","Morte Silenziosa: attaccando da invisibile, Altair esegue un secondo attacco automatico al 50% dei danni del primo, sullo stesso bersaglio o sul nemico con meno HP se è morto."],
    "dante":["Devil Trigger Potenziato: l'immunità del Devil Trigger dura 3 turni invece di 1.","Blood Devil: in Devil Trigger, Dante cura il 5% dei danni inflitti.","Style Master: ogni carica Stile vale +5% danni invece di +3% (max 10 cariche: +50%).","Unlimited Ammo: le pistole Corvo e Colomba infliggono +20% danni e danno +2 cariche Stile a attacco invece di +1.","Devil's Wrath: in Devil Trigger, l'attacco pesante di spada (160%) colpisce TUTTI i nemici invece di uno solo."],
-   "nix":["Le fiale di Nix (Fuoco, Veleno, Fulmine) durano 3 round invece di 2.","Fuoco fa subire +8% danni invece di +5%; Veleno toglie 4% HP max/round invece di 3%.","Ogni 2 fiale lanciate, il Catalizzatore guadagna +1 carica extra: esplode in media ogni 4 effetti invece di 5.","Fulmine contro boss/miniboss riduce i loro danni del 40% invece del 30% (contro nemici normali continua a interrompere l'azione).","Con faccia 6 Nix lancia 3 fiale invece di 2; l'esplosione del Catalizzatore sale da 150% a 180% dell'ATK di Nix (+10% per effetto sul nemico)."],
-   "malenia":["Il contrattacco del Parry sale da 60% a 75% dell'ATK di Malenia.","Un Parry riuscito dà +35% al prossimo attacco invece di +25%.","Parry massimo 3 volte per round invece di 2.","Dopo 2 Parry riusciti nello stesso round, il prossimo attacco di Malenia colpisce entrambi i bersagli al 100% invece di 100%/70%.","Il primo Parry di ogni round fa subire solo il 25% dei danni invece del 50% (i successivi restano al 50%)."]}
+   "nix":["Distillazione Prolungata: Fuoco, Veleno ed Elettro durano 3 turni invece di 2.","Concentrazione Alchemica: Fuoco fa subire +8% danni invece di +5%; Veleno toglie 4% HP massimi a turno invece di 3%.","Catalizzatore Instabile: ogni 2 effetti alchemici applicati, +1 carica extra al Catalizzatore.","Sovraccarico Elettrico: fiale 30% Fuoco, 30% Veleno, 30% Elettro, 10% Reazione Tripla.","Gran Finale: faccia 6 lancia 3 fiale invece di 2; esplosione Catalizzatore 180% ATK invece di 150% (+10% per effetto sul nemico)."],
+   "malenia":["Marcescenza Profonda: danno puro della Marcescenza 7% HP massimi base invece di 5%.","Lama della Decadenza: Marcescenza ogni 2 attacchi a segno invece di ogni 3.","Fiore della Marcescenza: degradazione HP massimi 8% per applicazione invece di 5% (tetto 25% miniboss/boss, 40% normali).","Contrattacco Completo: Difendi riduce i danni ricevuti del 50% e contrattacca al 100% ATK (1 volta per round).","Dea della Marcescenza: a ogni applicazione, attacco automatico extra al 100% ATK sullo stesso bersaglio, senza incrementare il contatore."],
+   "deathwing":["Sangue Bollente: Furia +8% danni per attacco invece di +5%, tetto +80% invece di +50%.","Pelle di Drago: Istinto di Sopravvivenza sotto 40% HP riduce i danni ricevuti del 35% invece di 25%.","Sete Insaziabile: Fame di Sangue sotto 20% HP lifesteal 35% invece di 25%.","Berserker: sotto 20% HP, +25% danni inflitti.","Apocalisse Draconica: sotto 10% HP, attacchi a danno finale doppio."],
+   "wraith":["Ampolla Capiente: Ampolla +1% ogni 12 danni inflitti dal party invece di ogni 15.","Consumo Lento: Ampolla consuma 1% a round e 2% tra un combattimento e l'altro invece di 2% e 5%.","Soglie Anticipate: soglie Ampolla 20/40/60/85% invece di 25/50/75/95%.","Seconda Vita Rinnovata: Seconda Vita richiede Ampolla almeno 10% invece di 15% e rianima al 60% HP massimi invece di 40%.","Apoteosi Suprema: Apoteosi alleati +20% danni invece di +15%, cura Wraith 40% HP massimi invece di 25%; Manifestazione -30% danni ricevuti invece di -20%."],
+   "cassia":["Tempo Dilatato: Distorsione da attacco Cassia -20% danni nemico per 2 turni invece di -15%.","Paradosso: al wipe il party rianima al 100% HP massimi invece di 50% (1 volta per spedizione/discesa).","Secondi Rubati: +40% danni Cassia contro nemici già rallentati invece di +25%.","Regressione Perfetta: Difendi riduce i danni ricevuti del 75% invece di 50%, proteggendo il party.","Eternità: dopo Paradosso Temporale, tutti i nemici infliggono -30% danni per 2 turni."]}
   return firma_desc[id][t]
  var node=TALENT_TREES[id].branches[b][1][t]; var code=node[1]; var v=float(node[2]); var pct=int(round(v*100)); var nm=HEROES[id].name
  match code:
@@ -1241,7 +1319,10 @@ func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
   if face in ["2","3"]: m+=talent_sum(tid,"dmg_dielow")
   if party[hi].hp<party[hi].maxhp*.5: m+=talent_sum(tid,"dmg_selflow")
   if tid=="dante": m+=dante_style*dante_style_pct()
-  if tid=="malenia" and malenia_ultima_rounds>0: m+=.50
+  if tid=="deathwing": m+=deathwing_fury+(.25 if firma("deathwing",3) and party[hi].hp<party[hi].maxhp*.2 else 0.0)
+  if wraith_in_party():
+   if tid=="wraith": m+=minf(.30,wraith_charge()*.003)+(.10 if wraith_charge()>=wraith_thresholds()[0] else 0.0)
+   else: m+=wraith_ally_bonus()
   if hero_level(tid)>=70: m+=float(TALENT_TREES[tid].capstone[2])
   if target!=null:
    if target.hp<target.maxhp*.5: m+=talent_sum(tid,"dmg_low")
@@ -1291,12 +1372,15 @@ func incoming_mult(hi=-1):
   if hero_level(party[hi].id)>=70: m*=.90
   if has_relic("wall") and party[hi].hp<party[hi].maxhp*.3: m*=.75
   if party[hi].hp<party[hi].maxhp*.3: m*=1.0-minf(.30,rune_sum("incoming_low"))
+  if party[hi].id=="deathwing" and party[hi].hp<party[hi].maxhp*.4: m*=.65 if firma("deathwing",1) else .75
+  if party[hi].id=="wraith" and wraith_charge()>=wraith_thresholds()[2]: m*=.70 if firma("wraith",4) else .80
   if has_relic("balance") and assigned.has(hi) and dice[assigned[hi]] in ["2","4","6"]: m*=.90
   if int(shield_rounds.get(hi,0))>0: m*=.60
  return m
 func enemy_damage_factor(e):
  var m=1.0-minf(.30,party_talent_sum("enemy_down"))
  if is_marked(e): m*=1.0-mark_damage_down_pct()/100.0
+ if cassia_slow_pct(e)>0: m*=1.0-cassia_slow_pct(e)/100.0
  var lf=float(e.get("lightning_factor",1.0)); e["lightning_factor"]=1.0; m*=lf
  if has_relic("chains_of_hell"): m*=.80
  if has_pact("devourer"): m*=1.25
@@ -1308,7 +1392,8 @@ func on_enemy_killed(e,killer=-1):
  if e.hp<=0 and int(e.get("revives_left",0))>0:
   var was_marked=is_marked(e)
   e["revives_left"]=int(e.revives_left)-1
-  e.hp=int(e.get("mark_base_maxhp",e.maxhp)); e.maxhp=e.hp; e.status={}; e["kill_healed"]=false; e["lightning_factor"]=1.0
+  var bar_base=int(e.get("marcescenza_base_maxhp",e.get("mark_base_maxhp",e.maxhp)))
+  e.maxhp=maxi(1,int(floor(float(bar_base)*(1.0-float(e.get("marcescenza_total",0.0)))))); e.hp=e.maxhp; e.status={}; e["kill_healed"]=false; e["lightning_factor"]=1.0
   if was_marked: apply_mark(e,false)
   var bar=int(e.get("lives_total",1))-int(e.revives_left)
   queue_fx("enemy_%d"%enemies.find(e),"RINASCE! BARRA %d/%d"%[bar,int(e.lives_total)],Color(2,1.2,.35),"heal","",true)
@@ -1358,18 +1443,17 @@ func damage_hero(hi,dmg,attacker=null,enemy_attack=false):
  if enemy_attack and dodge_chance>0 and randf()<dodge_chance:
   queue_fx("hero_%d"%hi,"SCHIVATO",Color(.7,1.6,2),"defend","enemy_%d"%enemies.find(attacker) if attacker!=null else ""); log_lines.append("Schivata: %s evita l'attacco"%HEROES[h.id].name); return 0
  var was_alive=h.hp>0
- if h.id=="malenia" and malenia_ultima_rounds>0:
-  queue_fx("hero_%d"%hi,"ULTIMA LAMA · IMMORTALE",Color(2,.55,.75),"defend","",true); log_lines.append("Ultima Lama: Malenia è immortale, resta a 1 HP"); return 0
- if firma("julian",1) and not arsene_shield_used and arsene_active() and h.hp-dmg<=0 and not (h.id=="malenia" and not malenia_ultima_used):
+ if firma("julian",1) and not arsene_shield_used and arsene_active() and h.hp-dmg<=0 :
   arsene_shield_used=true
   log_lines.append("Scudo (non-)umano: Arsené intercetta il colpo fatale destinato a %s (1 volta per combattimento)"%HEROES[h.id].name)
   queue_fx("hero_%d"%hi,"ARSENÉ INTERCETTA!",Color(2,.55,.75),"defend","enemy_%d"%enemies.find(attacker) if attacker!=null else "",true)
   damage_arsene(dmg,attacker,"Scudo (non-)umano")
   return 0
- if h.id=="malenia" and not malenia_ultima_used and h.hp-dmg<=0:
-  malenia_ultima_used=true; malenia_ultima_rounds=2; malenia_ultima_trigger_round=combat_round; var dealt_ultima=max(0,h.hp-1); h.hp=1
-  queue_fx("hero_%d"%hi,"ULTIMA LAMA!",Color(2,.45,.7),"heavy","",true); log_lines.append("ULTIMA LAMA! Malenia resta a 1 HP: immortale 2 turni, +50% danni, non curabile, i nemici possono bersagliare solo lei; poi morirà definitivamente")
-  return dealt_ultima
+ if h.id=="wraith" and not wraith_second_life_used and wraith_charge()>=(10 if firma("wraith",3) else 15) and h.hp-dmg<=0:
+  wraith_second_life_used=true; var revive_pct=.60 if firma("wraith",3) else .40; h.hp=maxi(1,int(round(h.maxhp*revive_pct)))
+  queue_fx("hero_%d"%hi,"SECONDA VITA %d%%"%int(revive_pct*100),Color(.75,.9,2),"heal","",true)
+  log_lines.append("Seconda Vita: Wraith rianima al %d%% HP massimi (Ampolla %.0f/100, non azzerata; 1 volta per combattimento)"%[int(revive_pct*100),wraith_charge()])
+  return dmg
  if assigned_die_id(hi)=="phoenix" and not phoenix_die_used and h.hp-dmg<=0:
   phoenix_die_used=true; h.hp=max(1,int(h.maxhp*.25)); queue_fx("hero_%d"%hi,"FENICE · 25% HP",Color(2,1.1,.35),"heal","",true); log_lines.append("Dado della Fenice: %s resta a 1 HP e cura 25%% HP max (una volta per combattimento)"%HEROES[h.id].name); return dmg
  if rune_sum("revive")>0 and not rune_revive_used and h.hp-dmg<=0:
@@ -1386,7 +1470,7 @@ func damage_hero(hi,dmg,attacker=null,enemy_attack=false):
   phoenix_tear_used[hi]=true; h.hp=min(h.maxhp,h.hp+int(h.maxhp*.15*heal_mult())); queue_fx("hero_%d"%hi,"PHOENIX TEAR +15%",Color(2,1.2,.35),"heal","",true); log_lines.append("Phoenix Tear: %s cura 15%% HP max"%HEROES[h.id].name)
  var reflect_pct=(.10 if has_relic("mirror") else 0.0)+talent_sum(h.id,"reflect")
  if attacker!=null and reflect_pct>0 and dmg>0:
-  var reflected=max(1,int(dmg*reflect_pct)); attacker.hp-=reflected; queue_fx("enemy_%d"%enemies.find(attacker),"-%d specchio"%reflected,Color(1.5,1.5,2),"hit"); log_lines.append("Riflesso: %d danni a %s"%[reflected,attacker.name])
+  var reflected=max(1,int(dmg*reflect_pct)); attacker.hp-=reflected; wraith_charge_damage(reflected); queue_fx("enemy_%d"%enemies.find(attacker),"-%d specchio"%reflected,Color(1.5,1.5,2),"hit"); log_lines.append("Riflesso: %d danni a %s"%[reflected,attacker.name])
   if attacker.hp<=0: on_enemy_killed(attacker)
  if was_alive and h.hp<=0: on_hero_death(hi)
  return dmg
@@ -1397,46 +1481,39 @@ func apply_enemy_hit(hi,dmg,attacker,tank_absorb=false):
   log_lines.append("Altair è invisibile: l'attacco diretto di %s va a vuoto, 0 danni"%(attacker.name if attacker!=null else "nemico"))
   return 0
  if tank_absorb:
-  dmg=int(dmg*.75)
+  dmg=int(dmg*(.25 if target.id=="cassia" and firma("cassia",3) else .50 if target.id=="cassia" else .75))
  elif target.get("defend",false):
   var factor=.5
   if target.id=="julian" and arsene_active(): factor=0.0
   elif target.id=="nix": factor=.60
-  elif target.id=="malenia" and firma("malenia",4) and malenia_parry_count==0: factor=.25
+  elif target.id=="malenia": factor=.50 if firma("malenia",3) else 1.0
+  elif target.id=="cassia": factor=.25 if firma("cassia",3) else .50
   if target.id=="julian" and arsene_active():
    var arsene_dmg=int(dmg*incoming_mult(hi))
    log_lines.append("Julian Difendi: Arsené prende il 100%% dei danni diretti al posto di Julian, Julian subisce 0")
    damage_arsene(arsene_dmg,attacker,"Difendi di Julian")
   dmg=int(dmg*factor)
   if target.id=="nix" and attacker!=null and attacker.hp>0:
-   attacker.status["poison"]=maxi(nix_duration(),int(attacker.status.get("poison",0)))
-   log_lines.append("Nix Difendi: subisce il 60%% dei danni; %s viene sempre avvelenato (%d round, -%d%% HP max/round)"%[attacker.name,nix_duration(),4 if firma("nix",1) and party_index("nix")>=0 else 3])
- var mi=party_index("malenia")
- if malenia_guardia and mi>=0 and hi!=mi and party[mi].hp>0:
-  var gf=.10 if party[mi].hp<party[mi].maxhp*.5 else .20
-  dmg=int(dmg*gf); log_lines.append("Guardia di Malenia: %s subisce solo il %d%% dei danni"%[HEROES[target.id].name,int(gf*100)])
+   log_lines.append("Nix Difendi: subisce il 60%% dei danni; %s viene sempre avvelenato"%attacker.name)
+   apply_nix_effect(attacker,"poison","Difendi di Nix")
  if is_dante_devil(target.id) and dante_devil_immune>0:
   dmg=0; log_lines.append("Dante Devil Trigger è immune")
  dmg=int(dmg*incoming_mult(hi)); var dealt=damage_hero(hi,dmg,attacker,true)
  if target.id=="julian" and target.get("defend",false) and arsene_active(): queue_fx("arsene","ASSORBE 100%",Color(2,.55,.6),"defend","enemy_%d"%enemies.find(attacker) if attacker!=null else "")
  queue_fx("hero_%d"%hi,"-%d"%dealt,Color(2,.5,.4),"heavy" if attacker!=null and attacker.get("palude",false) else "enemy_hit","enemy_%d"%enemies.find(attacker) if attacker!=null else "",attacker!=null and attacker.get("palude",false))
  maybe_trigger_devil(target)
- # Parry di Malenia: contrattacco reale, max 2/round (3 col nodo)
- if target.id=="malenia" and target.get("defend",false) and attacker!=null and attacker.hp>0 and (dealt>0 or malenia_ultima_rounds>0):
-  var parry_max=3 if firma("malenia",2) else 2
-  if malenia_parry_count<parry_max:
-   malenia_parry_count+=1
-   var counter=int(hero_atk("malenia")*(.75 if firma("malenia",0) else .60)*marked_mult(attacker))
-   if attacker.get("palude",false): counter=max(1,int(counter*.65))
-   attacker.hp-=counter
-   malenia_next_bonus=.35 if firma("malenia",1) else .25
-   if malenia_parry_count>=2 and firma("malenia",3): malenia_both100=true
-   queue_fx("enemy_%d"%enemies.find(attacker),"-%d PARRY"%counter,Color(2,.75,.9),"hit","hero_%d"%hi)
-   log_lines.append("Parry di Malenia (%d/%d): contrattacco %d danni a %s; prossimo attacco +%d%%%s"%[malenia_parry_count,parry_max,counter,attacker.name,int(round(malenia_next_bonus*100)),"; entrambi i bersagli al 100%" if malenia_both100 else ""])
-   if attacker.hp<=0: on_enemy_killed(attacker,hi)
-  else: log_lines.append("Parry di Malenia esaurito questo round (%d/%d): niente contrattacco"%[malenia_parry_count,parry_max])
+ if target.id=="cassia" and attacker!=null and attacker.hp>0 and dealt>0: apply_distortion(attacker,10,1,"hit")
+ # Contrattacco Malenia: 1/round, primo attaccante, non incrementa contatore.
+ if target.id=="malenia" and target.get("defend",false) and attacker!=null and attacker.hp>0 and malenia_counter_round!=combat_round:
+  malenia_counter_round=combat_round
+  var counter=maxi(1,int(round(hero_atk("malenia")*(1.0 if firma("malenia",3) else .50)*marked_mult(attacker))))
+  if attacker.get("palude",false): counter=max(1,int(counter*.65))
+  attacker.hp-=counter; wraith_charge_damage(counter)
+  queue_fx("enemy_%d"%enemies.find(attacker),"-%d CONTRATTACCO"%counter,Color(2,.75,.9),"hit","hero_%d"%hi)
+  log_lines.append("Contrattacco %s di Malenia: %d danni a %s (%d%% ATK, 1 volta per round, contatore Marcescenza invariato %d/%d)"%["Completo" if firma("malenia",3) else "Incompleto",counter,attacker.name,100 if firma("malenia",3) else 50,malenia_counter,malenia_threshold()])
+  if attacker.hp<=0: on_enemy_killed(attacker,hi)
  if assigned_die_id(hi)=="guardian" and target.get("defend",false) and attacker!=null and attacker.hp>0 and dealt>0:
-  var grefl=max(1,int(dealt*.25)); attacker.hp-=grefl; queue_fx("enemy_%d"%enemies.find(attacker),"-%d GUARDIANO"%grefl,Color(1.6,1.4,.6),"hit","hero_%d"%hi); log_lines.append("Dado del Guardiano: riflette %d danni a %s"%[grefl,attacker.name])
+  var grefl=max(1,int(dealt*.25)); attacker.hp-=grefl; wraith_charge_damage(grefl); queue_fx("enemy_%d"%enemies.find(attacker),"-%d GUARDIANO"%grefl,Color(1.6,1.4,.6),"hit","hero_%d"%hi); log_lines.append("Dado del Guardiano: riflette %d danni a %s"%[grefl,attacker.name])
   if attacker.hp<=0: on_enemy_killed(attacker,hi)
  return dealt
 func boss_revives(e):
@@ -1465,10 +1542,10 @@ func start_combat_relics():
  combat_first_attack_used=false; combat_frost_used=false; combat_amulet_used=false; combat_loaded_used=0; combat_phoenix_used=false; combat_kills=0; resilience_stacks=0; phoenix_tear_used={}; immortal_used={}; kings_used=false; fate_bonus=0.0; last_wish_active=false; reality_pending=has_relic("reality_fracture")
  boss_heals_used=0; shield_rounds={}; antidote_rounds=0; item_used_round=-1; extra_rerolls=0; item_panel_open=false; phoenix_die_used=false; rune_survive_used=false; rune_revive_used=false; eternity_used=false; eternity_choosing=false; ensure_dice(); log_lines.append("Dadi equipaggiati: "+equipped_dice_text()); log_lines.append(rune_text())
  altair_combo=0; altair_invis_attacks=0; altair_invis_expires=false
- dante_style=0; dante_finale_used=false; dante_attack_seq=0; dante_devil_film=false; malenia_parry_count=0; malenia_next_bonus=0.0; malenia_both100=false; malenia_guardia=false; malenia_ultima_used=false; malenia_ultima_rounds=0; malenia_ultima_trigger_round=-1; malenia_guaranteed_dead=false
+ dante_style=0; dante_finale_used=false; dante_attack_seq=0; dante_devil_film=false; malenia_counter=0; malenia_counter_round=-1; deathwing_fury=0.0; wraith_second_life_used=false; wraith_apotheosis_healed=false
  setup_julian_combat()
  for h in party:
-  if h.id in ["julian","altair","dante","nix","malenia"]: log_lines.append("%s: %s"%[HEROES[h.id].name,kit_text(h)])
+  if h.id in ["julian","altair","dante","nix","malenia","deathwing","cassia","wraith"]: log_lines.append("%s: %s"%[HEROES[h.id].name,kit_text(h)])
  if betrayal_active: betrayal_active=false; betrayal_heroes=[]; sync_relic_maxhp()
  if combat_context!="river" and PACTS.has(expedition_state().get("pact","")): log_lines.append(pact_text())
  if has_relic("eclipse"):
@@ -2314,7 +2391,7 @@ func show_merchant():
 func lowest_hp_hero():
  var best=-1
  for i in party.size():
-  if party[i].hp>0 and i!=swallowed_idx and not (party[i].id=="malenia" and malenia_ultima_rounds>0):
+  if party[i].hp>0 and i!=swallowed_idx:
    if best<0 or float(party[i].hp)/maxf(1.0,float(party[i].maxhp))<float(party[best].hp)/maxf(1.0,float(party[best].maxhp)): best=i
  return best
 func heal_one_item(pct):
@@ -2345,7 +2422,7 @@ func use_item(id,context="combat"):
   ok=context=="combat" and alive_enemies().size()>0
   if ok:
    for e in alive_enemies():
-    var dmg=49 if e.get("palude",false) else 75; e.hp-=dmg; queue_fx("enemy_%d"%enemies.find(e),"-%d BOMBA"%dmg,Color(2,.65,.25),"heavy")
+    var dmg=49 if e.get("palude",false) else 75; e.hp-=dmg; wraith_charge_damage(dmg); queue_fx("enemy_%d"%enemies.find(e),"-%d BOMBA"%dmg,Color(2,.65,.25),"heavy")
     if e.hp<=0: on_enemy_killed(e)
    msg="Bomba: 75 danni a tutti i nemici (49 al Divoratore per Corazza -35%)."
  elif id=="return_bone":
@@ -2412,11 +2489,11 @@ const TALENT_TREES={
  "julian":{"branches":[["Firma — Marchio",[["Marchio Universale","firma",0],["Scudo (non-)umano","firma",0],["Marchio della Condanna","firma",0],["Fame Demoniaca","firma",0],["Rianimazione Demoniaca","firma",0]]],["Difesa — Arsené",[["Arsené Legato","maxhp",0.08],["Arsené Evoluto","incoming",0.08],["Assorbimento Spettrale","incoming_low",0.15],["Eredità","regen",0.01],["Arsené Sovrano","incoming_party",0.08]]],["Maestria — Ombre",[["Ombre Precoci","dmg_early",0.1],["Ombre Affamate","lifesteal",0.06],["Patto Oscuro","dmg_selflow",0.15],["Legione Minore","tris",0.08],["Apoteosi Minore","dmg_die6",0.2]]]],"capstone":["Apoteosi","Marchio e Arsené al limite massimo: +25% danni di Julian e -10% danni subiti.",0.25]},
  "altair":{"branches":[["Firma — Combo e Ombra",[["Esecuzione","firma",0],["Assassino nell'Ombra","firma",0],["Colpo Letale","firma",0],["Fantasma","firma",0],["Morte Silenziosa","firma",0]]],["Difesa — Ombra",[["Senso Allenato","dodge",0.06],["Riflesso","incoming",0.08],["Passo Leggero","incoming_low",0.15],["Velo del Corvo","regen",0.01],["Intoccabile","dodge",0.1]]],["Maestria — Assassinio",[["Colpo Basso","dmg_low",0.1],["Colpo Doppio","dmg_full",0.12],["Assassinio","dmg_exec",0.18],["Lama Opportunista","kill_heal",0.06],["Esecuzione Silenziosa","dmg_boss",0.15]]]],"capstone":["Colpo del Corvo Supremo","Critico da invisibile devastante: +25% danni di Altair e -10% danni subiti.",0.25]},
  "dante":{"branches":[["Firma — Devil Trigger",[["Devil Trigger Potenziato","firma",0],["Blood Devil","firma",0],["Style Master","firma",0],["Unlimited Ammo","firma",0],["Devil's Wrath","firma",0]]],["Difesa — Devil Trigger",[["Sangue Demoniaco","maxhp",0.08],["Pelle Demoniaca","incoming",0.08],["Devil Prolungato","incoming_low",0.15],["Rigenerazione","regen",0.01],["Ultimo in Piedi","dodge",0.08]]],["Maestria — Arsenal",[["Corvo e Colomba","dmg_early",0.1],["Cacciatore di Boss","dmg_boss",0.15],["Arsenal Pesante","dmg_low",0.1],["Colpo di Grazia","dmg_exec",0.18],["Devil Arsenal","dmg_die5",0.12]]]],"capstone":["Devil Trigger Definitivo","Forma demoniaca definitiva: +30% danni di Dante e -10% danni subiti.",0.3]},
- "nix":{"branches":[["Firma — Fiale",[["Fiale Stabilizzate","firma",0],["Fuoco Persistente","firma",0],["Veleno Concentrato","firma",0],["Fulmine Controllato","firma",0],["Doppia Fiala","firma",0]]],["Difesa — Antidoti",[["Antidoto","incoming",0.08],["Filtro Alchemico","heal",0.1],["Siero Rigenerante","regen",0.01],["Scudo Chimico","incoming_party",0.06],["Immunità","incoming_low",0.15]]],["Maestria — Catalizzatore",[["Catalizzatore Carico","dmg_late",0.12],["Esplosione a Catena","tris",0.08],["Reagenti Instabili","dmg",0.08],["Catalizzatore Evoluto","dmg_boss",0.15],["Alchimia Perfetta","dmg_exec",0.18]]]],"capstone":["Alchimia Perfetta Suprema","Tutte e tre le fiale in armonia: +25% danni di Nix e -10% danni subiti.",0.25]},
- "malenia":{"branches":[["Firma — Parry",[["Parry Affilato","firma",0],["Contrattacco","firma",0],["Parry Doppio","firma",0],["Lama Reattiva","firma",0],["Parry Perfetto","firma",0]]],["Difesa — Guardia",[["Guardia Evoluta","incoming_party",0.08],["Guardia Stretta","incoming_low",0.15],["Postura Salda","maxhp",0.08],["Muro di Lame","incoming",0.1],["Guardia Assoluta","incoming_party",0.1]]],["Maestria — Ultima Lama",[["Ultima Lama","dmg_selflow",0.15],["Lama Spezzata","dmg",0.08],["Immortale","kill_heal",0.08],["Ultimo Respiro","dmg_exec",0.18],["Fioritura","dmg_boss",0.15]]]],"capstone":["Fioritura Scarlatta","Ultima Lama potenziata e immunità ai controlli: +30% danni di Malenia e -10% danni subiti.",0.3]},
- "deathwing":{"branches":[["Firma — Rage",[["Rage Crescente","dmg_late",0.1],["Furia","dmg_selflow",0.15],["Rage Doppio","dmg_die6",0.18],["Urlo di Guerra","enemy_down",0.06],["Berserker","dmg",0.1]]],["Difesa — Pelle Corazzata",[["Pelle Corazzata","incoming",0.08],["Tank Evoluto","incoming_party",0.08],["Massa Inarrestabile","maxhp",0.1],["Furia Difensiva","incoming_low",0.15],["Muro Vivente","incoming_party",0.1]]],["Maestria — Sete",[["Sete","lifesteal",0.06],["Uccisione","kill_heal",0.08],["Sete Profonda","lifesteal",0.08],["Predatore","dmg_low",0.1],["Divoratore","dmg_exec",0.18]]]],"capstone":["Berserker Supremo","Furia totale a costo di sangue: +30% danni di DeathWing e -10% danni subiti.",0.3]},
- "cassia":{"branches":[["Firma — Tempo Denso",[["Tempo Denso","enemy_down",0.05],["Rallentamento Profondo","enemy_down",0.06],["Eco Temporale","dmg_late",0.1],["Tempo Spezzato","tris",0.08],["Signora del Tempo","dmg_boss",0.15]]],["Difesa — Stasi",[["Stasi","incoming_party",0.06],["Stasi Lunga","incoming",0.1],["Velo Cronale","dodge",0.08],["Stasi di Massa","enemy_down",0.08],["Cronostasi Difensiva","incoming_low",0.15]]],["Maestria — Riavvolgimento",[["Riavvolgimento","heal",0.1],["Secondo Respiro","regen",0.01],["Turno Rubato","dmg_early",0.12],["Destino Riscritto","kill_heal",0.08],["Cronostasi","dmg",0.1]]]],"capstone":["Cronostasi Suprema","Riavvolgimento al 70% HP e Stasi gratuita: +25% danni di Cassia e -10% danni subiti.",0.25]},
- "wraith":{"branches":[["Firma — Ampolla",[["Ampolla Capiente","dmg_late",0.1],["Artiglio","dmg",0.08],["Mietitura","dmg_low",0.12],["Ampolla Traboccante","tris",0.08],["Grido","dmg_boss",0.18]]],["Difesa — Velo",[["Velo","incoming",0.08],["Forma Caduta","incoming_low",0.15],["Seconda Vita","kill_heal",0.08],["Spettro Intangibile","dodge",0.1],["Velo Assoluto","incoming_party",0.08]]],["Maestria — Apoteosi",[["Decadimento Lento","regen",0.01],["Soglia Abbassata","dmg_early",0.1],["Apoteosi","dmg_die6",0.18],["Eco Spettrale","reflect",0.15],["Mietitore","dmg_exec",0.2]]]],"capstone":["Grido dell'Abisso","Party potenziato dall'Ampolla: +30% danni di Wraith e -10% danni subiti.",0.3]},
+ "nix":{"branches":[["Firma — Reazioni Alchemiche",[["Distillazione Prolungata","firma",0],["Concentrazione Alchemica","firma",0],["Catalizzatore Instabile","firma",0],["Sovraccarico Elettrico","firma",0],["Gran Finale","firma",0]]],["Difesa — Antidoti",[["Antidoto","incoming",0.08],["Filtro Alchemico","heal",0.1],["Siero Rigenerante","regen",0.01],["Scudo Chimico","incoming_party",0.06],["Immunità","incoming_low",0.15]]],["Maestria — Catalizzatore",[["Catalizzatore Carico","dmg_late",0.12],["Esplosione a Catena","tris",0.08],["Reagenti Instabili","dmg",0.08],["Catalizzatore Evoluto","dmg_boss",0.15],["Alchimia Perfetta","dmg_exec",0.18]]]],"capstone":["Alchimia Perfetta Suprema","Tutte e tre le fiale in armonia: +25% danni di Nix e -10% danni subiti.",0.25]},
+ "malenia":{"branches":[["Firma — Marcescenza Scarlatta",[["Marcescenza Profonda","firma",0],["Lama della Decadenza","firma",0],["Fiore della Marcescenza","firma",0],["Contrattacco Completo","firma",0],["Dea della Marcescenza","firma",0]]],["Difesa — Lama",[["Postura Evoluta","incoming_party",0.08],["Postura Stretta","incoming_low",0.15],["Postura Salda","maxhp",0.08],["Muro di Lame","incoming",0.1],["Postura Assoluta","incoming_party",0.1]]],["Maestria — Marcescenza",[["Lama Finale","dmg_selflow",0.15],["Lama Spezzata","dmg",0.08],["Immortale","kill_heal",0.08],["Ultimo Respiro","dmg_exec",0.18],["Fioritura","dmg_boss",0.15]]]],"capstone":["Fioritura Scarlatta","Marcescenza al limite: +30% danni di Malenia e -10% danni subiti.",0.3]},
+ "deathwing":{"branches":[["Firma — Furia Sanguinaria",[["Sangue Bollente","firma",0],["Pelle di Drago","firma",0],["Sete Insaziabile","firma",0],["Berserker","firma",0],["Apocalisse Draconica","firma",0]]],["Difesa — Pelle Corazzata",[["Pelle Corazzata","incoming",0.08],["Tank Evoluto","incoming_party",0.08],["Massa Inarrestabile","maxhp",0.1],["Furia Difensiva","incoming_low",0.15],["Muro Vivente","incoming_party",0.1]]],["Maestria — Sete",[["Sete","lifesteal",0.06],["Uccisione","kill_heal",0.08],["Sete Profonda","lifesteal",0.08],["Predatore","dmg_low",0.1],["Divoratore","dmg_exec",0.18]]]],"capstone":["Berserker Supremo","Furia totale a costo di sangue: +30% danni di DeathWing e -10% danni subiti.",0.3]},
+ "cassia":{"branches":[["Firma — Distorsione Temporale",[["Tempo Dilatato","firma",0],["Paradosso","firma",0],["Secondi Rubati","firma",0],["Regressione Perfetta","firma",0],["Eternità","firma",0]]],["Difesa — Tempo",[["Velo Cronale","incoming_party",0.06],["Velo Lungo","incoming",0.1],["Velo Cronale","dodge",0.08],["Velo di Massa","enemy_down",0.08],["Difesa Cronale","incoming_low",0.15]]],["Maestria — Paradosso",[["Secondo Tempo","heal",0.1],["Secondo Respiro","regen",0.01],["Turno Rubato","dmg_early",0.12],["Destino Riscritto","kill_heal",0.08],["Cronostasi","dmg",0.1]]]],"capstone":["Cronostasi Suprema","Paradosso e Distorsione al limite: +25% danni di Cassia e -10% danni subiti.",0.25]},
+ "wraith":{"branches":[["Firma — Ampolla delle Anime",[["Ampolla Capiente","firma",0],["Consumo Lento","firma",0],["Soglie Anticipate","firma",0],["Seconda Vita Rinnovata","firma",0],["Apoteosi Suprema","firma",0]]],["Difesa — Velo",[["Velo","incoming",0.08],["Forma Caduta","incoming_low",0.15],["Seconda Vita","kill_heal",0.08],["Spettro Intangibile","dodge",0.1],["Velo Assoluto","incoming_party",0.08]]],["Maestria — Apoteosi",[["Decadimento Lento","regen",0.01],["Soglia Abbassata","dmg_early",0.1],["Apoteosi","dmg_die6",0.18],["Eco Spettrale","reflect",0.15],["Mietitore","dmg_exec",0.2]]]],"capstone":["Grido dell'Abisso","Party potenziato dall'Ampolla: +30% danni di Wraith e -10% danni subiti.",0.3]},
  "pharos":{"branches":[["Firma — Orso",[["Orso Potente","dmg_late",0.12],["Forma Rapida","dmg_early",0.08],["Orso Lunare","maxhp",0.1],["Ultimo Turno","dmg_boss",0.18],["Apice Lunare","dmg_exec",0.2]]],["Difesa — Elfo",[["Elfo Guaritore","heal",0.1],["Corteccia","incoming",0.08],["Radici Protettive","incoming_party",0.06],["Rigenerazione Naturale","regen",0.015],["Guardiano della Foresta","incoming_low",0.15]]],["Maestria — Druido",[["Druido","heal",0.12],["Esausto Ridotto","dmg",0.06],["Revive Naturale","kill_heal",0.06],["Sinergia Selvaggia","tris",0.08],["Cuore della Foresta","start_heal",0.1]]]],"capstone":["Apice Lunare Supremo","Attacco finale dell'Orso: +30% danni di Pharos e -10% danni subiti.",0.3]},
  "tribilion":{"branches":[["Firma — Orchestra",[["Orchestra","dmg_late",0.1],["Assolo","dmg",0.06],["Orchestra Piena","tris",0.1],["Crescendo","dmg_die6",0.15],["Sinfonia","dmg_boss",0.15]]],["Difesa — Coro",[["Coro","heal",0.1],["Difendi Armonico","incoming_party",0.08],["Melodia Curativa","regen",0.01],["Scudo Sonoro","incoming",0.1],["Coro Celeste","start_heal",0.08]]],["Maestria — Bis",[["Bis","dmg_die5",0.1],["Encore","kill_heal",0.06],["Ritmo Incalzante","dmg_early",0.1],["Cap Spedizione","dmg_low",0.1],["Gran Finale","dmg_exec",0.18]]]],"capstone":["Sinfonia Suprema","Orchestra al massimo: +25% danni di Tribilion e -10% danni subiti.",0.25]},
  "tyrande":{"branches":[["Firma — Cura",[["Cura Potenziata","heal",0.1],["Cura Party","heal",0.12],["Luce Lunare","dmg",0.06],["Cura Suprema","heal",0.15],["Fonte di Elune","regen",0.015]]],["Difesa — Benedizione",[["Benedizione","incoming_party",0.08],["Scudo di Elune","incoming",0.1],["Grazia","dodge",0.08],["Benedizione Maggiore","incoming_party",0.1],["Aegis Lunare","incoming_low",0.15]]],["Maestria — Resurrezione",[["Revive","kill_heal",0.06],["Ordine Anti-Morte","start_heal",0.08],["Mass Resurrect","heal",0.12],["Luce Purificatrice","dmg_boss",0.12],["Resurrezione Perfetta","tris",0.08]]]],"capstone":["Resurrezione Perfetta Suprema","Mass Resurrect perfetta: +25% danni di Tyrande e -10% danni subiti.",0.25]},
@@ -2425,12 +2502,12 @@ const TALENT_TREES={
 const HERO_DETAILS={
  "julian":{"class":"Warlock","attack":"Scarica Abissale: 2 nemici, 100% sul primo e 70% sul secondo (3 nemici 100%/70%/70% con Marchio Universale). Arsené colpisce poi il Marchiato per il 50% dei danni di Julian quel turno.","defend":"Arsené prende il 100% dei danni diretti al posto di Julian (Julian subisce 0); senza Arsené, Difendi standard DPS: Julian subisce il 50%.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Marchio a inizio combattimento su 1 nemico casuale: HP massimi -10% e danni inflitti -15%; alla morte si trasferisce. Arsené è una quarta entità con HP propri (base 60% HP / 50% ATK di Julian) e assorbe il 3% delle statistiche dei Marchiati uccisi per tutta la run (tetto +100% base)."},
  "altair":{"class":"Rogue","attack":"Lame Gemelle: 1 solo nemico al 110% dei danni base. Combo +2% danni per punto (max 12 punti, +24%).","defend":"Diventa invisibile: attacchi diretti nemici a vuoto; il prossimo attacco numerico è critico x2, poi torna visibile. Se l'azione dopo non è numerica, l'invisibilità scade.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Combo: faccia numerica accumula punti pari al valore; a 12 punti invisibile per 2 attacchi critici x2 e Combo azzerata. Solo bersaglio singolo."},
- "dante":{"class":"Cacciatore di Demoni","attack":"Corvo e Colomba: 1 nemico al 100%. Ogni terzo attacco numerico: spada pesante 160% su 1 nemico. Niente secondo bersaglio.","defend":"Subisce il 50% dei danni e guadagna +1 carica Stile.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Stile: +3% danni per carica, max 10 (+30%), non si perde subendo danni. Devil Trigger solo miniboss/boss sotto il 50% HP, 1/fight: cura 30% HP max, +50% ATK, +30% HP max, immune 1 turno."},
- "nix":{"class":"Alchimista","attack":"1 bersaglio al 100% e lancia una fiala casuale: Fuoco, Veleno o Fulmine per 2 round.","defend":"Subisce il 60% dei danni; chi la attacca viene sempre avvelenato.","heal":"Cura se stessa del 5% degli HP massimi.","ability":"Catalizzatore: ogni 5 effetti applicati esplode su tutti i nemici per 150% dell'ATK di Nix, +10% per effetto presente sul nemico; le cariche persistono in spedizione. Faccia 6: due fiale. Ogni fiala: 33% Fuoco (+5% danni subiti), 33% Veleno (-3% HP max/round), 33% Fulmine (interrompe nemici normali; boss/miniboss -30% danni), 1% tutte e tre."},
- "malenia":{"class":"Cavaliere","attack":"2 bersagli: 100% sul primo, 70% sul secondo.","defend":"Parry: subisce il 50% dei danni e contrattacca al 60%, massimo 2 volte per round.","heal":"Cura se stessa del 5% degli HP massimi.","ability":"Guardia (con Difendi): gli alleati subiscono solo il 20% dei danni quel round, 10% se Malenia è sotto il 50% HP. Parry riuscito: +25% al prossimo attacco. Ultima Lama: un colpo fatale la lascia a 1 HP, immortale per 2 turni con +50% danni, non curabile, i nemici possono bersagliare solo lei, poi muore definitivamente (non rianimabile)."},
- "deathwing":{"class":"Barbaro","attack":"1 bersaglio con tutta l'azione a +35% danni; ogni attacco costa il 3% degli HP massimi, senza poterlo uccidere.","defend":"Assorbe tutti i danni del party, attenuati del 25%.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Rage e lifesteal: le uccisioni curano l'8%; sotto il 25% HP subisce il 20% di danni in meno."},
- "cassia":{"class":"Cronomante","attack":"1 bersaglio al 100%; chi attacca viene Rallentato.","defend":"Assorbe tutti i danni del party, attenuati del 25%; la seconda metà del danno che la colpisce viene dispersa.","heal":"Cura se stessa del 5% degli HP massimi.","ability":"Tempo Denso: Rallentato infligge -15% danni. Stasi blocca un nemico, ricarica 3 round. Riavvolgimento annulla un wipe una volta per spedizione, senza curare i nemici."},
- "wraith":{"class":"Entità Spettrale","attack":"1 bersaglio al 100%; la sua potenza cresce con l'Ampolla.","defend":"Assorbe tutti i danni del party, attenuati del 25%.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Ampolla persistente con soglie 25/50/75/95%. Seconda Vita dal 15%: torna al 40% HP una volta per combattimento."},
+ "dante":{"class":"Cacciatore di Demoni","attack":"Corvo e Colomba: 1 nemico al 100%. Ogni terzo attacco numerico: spada pesante 160% su 1 nemico. Niente secondo bersaglio.","defend":"Subisce il 50% dei danni e guadagna +1 carica Stile.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Stile: +3% danni per carica, max 10 (+30%), non si perde subendo danni. Devil Trigger solo boss, niente miniboss sotto il 50% HP, 1/fight: cura 30% HP max, +50% ATK, +30% HP max, immune 1 turno."},
+ "nix":{"class":"Alchemist · Support offensivo/Debuffer","attack":"1 bersaglio al 100% ATK + fiala casuale: 33% Fuoco (+5% danni subiti, 2 turni), 33% Veleno (-3% HP massimi a turno, 2 turni), 33% Elettro (salta azione; miniboss/boss -30% danni quel turno), 1% Reazione Tripla. Faccia 6: 2 fiale.","defend":"Subisce il 60% dei danni; chi la attacca viene sempre avvelenato (Veleno standard).","heal":"Elisir Purificante: cura tutto il party dell'8% HP massimi, rimuove Veleno e Veleno Pesante, rianima un compagno al 50% HP (max 3 rianimazioni per combattimento).","ability":"Reazioni Alchemiche: ogni attacco numerico alleato a segno (inclusa Nix e Arsené, una volta per attacco, non per bersaglio) ha 20% di applicare un effetto casuale. Catalizzatore: +1 carica per effetto applicato da qualsiasi fonte; ogni 5 esplode su tutti i nemici per 150% ATK di Nix, +10% per effetto sul nemico. Cariche persistono in spedizione/discesa."},
+ "malenia":{"class":"Cavaliere · Duellante","attack":"1 bersaglio al 100% ATK. Ogni 3 attacchi a segno applica Marcescenza Scarlatta e azzera il contatore.","defend":"Contrattacco Incompleto: nessuna mitigazione (subisce il 100%), risponde al primo attaccante al 50% ATK, 1 volta per round; il contrattacco non incrementa il contatore.","heal":"Cura se stessa del 5% degli HP massimi.","ability":"Marcescenza Scarlatta: danno puro immediato 5% HP massimi base del nemico e HP massimi ridotti del 5% cumulativo fino a fine combattimento (tetto degradazione 25% miniboss/boss, 40% nemici normali; sulle barre vita la riduzione vale sulla barra corrente e il tetto resta conteggiato)."},
+ "deathwing":{"class":"Barbaro · Tank offensivo/Berserker","attack":"1 bersaglio al 100% ATK. Furia Sanguinaria: ogni attacco numerico +5% danni cumulativi nel combattimento (tetto +50%) e sacrificio 3% HP massimi, che può ucciderlo.","defend":"Furia del Drago: attira tutti i danni del party, attenuati del 25% (subisce il 75%).","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Istinto di Sopravvivenza sotto 40% HP: danni ricevuti -25%. Fame di Sangue sotto 20% HP: lifesteal 25% del danno effettivamente inflitto. Le due passive si sommano."},
+ "cassia":{"class":"Chronomancer · Tank controllo temporale","attack":"1 bersaglio al 100% ATK e Distorsione Temporale: nemico colpito infligge -15% danni per 2 turni. Secondi Rubati: +25% danni contro nemici già rallentati prima dell'attacco.","defend":"Regressione Temporale: attira tutti i danni del party e li riduce del 50% (subisce il 50%, danno mitigato annullato).","heal":"Cura se stessa del 5% degli HP massimi.","ability":"Distorsione anche quando viene attaccata: attaccante -10% danni per 1 turno; i due rallentamenti non si sommano, prevale il maggiore. Paradosso Temporale: 1 volta per spedizione/discesa, al wipe tutto il party rianima al 50% HP massimi, anche se Cassia è morta o ultima a cadere."},
+ "wraith":{"class":"Entità Spettrale · Tank che scala","attack":"1 bersaglio al 100% ATK +0,3% danni per punto Ampolla (tetto +30% a 100).","defend":"Assorbe tutti i danni del party, attenuati del 25% (subisce il 75%).","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Ampolla delle Anime 0-100 in spedizione/discesa: +1% ogni 15 danni inflitti dal party in combattimento, consuma 2% a round e 5% tra un fight e l'altro. Soglie 25% Wraith +10% ATK, 50% alleati +10% danni, 75% Wraith -20% danni ricevuti, 95% alleati +15% danni e Wraith cura 25% HP max 1/fight. Seconda Vita: Ampolla almeno 15%, rianima al 40% HP 1/fight senza azzerare l'Ampolla."},
  "pharos":{"class":"Druido","attack":"Da elfo 1 bersaglio al 100%. Nei round 4-7 diventa Orso: +50% danni.","defend":"Da elfo mitiga il 10% dei danni del party. Da Orso il dado Difendi è inefficace.","heal":"Da elfo cura tutto il party del 10% e può rianimare. Da Orso il dado Cura è inefficace.","ability":"Forma Orso automatica nei round 4-7. Dopo la trasformazione è Esausto: -10% danni, -5% cure, +3% danni subiti."},
  "tribilion":{"class":"Bardo","attack":"1 bersaglio al 100%, potenziato dall'Orchestra.","defend":"Mitiga il 10% dei danni del party e cura se stesso del 5%.","heal":"Cura tutto il party del 10% e può rianimare un compagno.","ability":"Orchestra Continua: parte da +5%, cresce del 3,5% a round, massimo +30% in combattimento. Bis: un alleato con faccia 6 aggiunge un round di Orchestra."},
  "tyrande":{"class":"Sacerdote","attack":"1 bersaglio al 100% con luce lunare.","defend":"Mitiga il 10% dei danni del party.","heal":"Cura tutto il party del 10% e può rianimare un compagno al 50% HP.","ability":"Mass Resurrect: solo in caso di wipe, riporta tutto il party al 100% HP una volta per spedizione."},
@@ -2446,12 +2523,12 @@ const HERO_DETAILS={
 const HERO_SHEETS={
  "julian":{"brief":"Warlock DPS Debuffer/Evoker: Marchia un nemico indebolendolo, mentre Arsené, il suo servo demoniaco, combatte come quarta entità e cresce assorbendo i Marchiati uccisi.","ability_name":"Scarica Abissale, Marchio e Arsené","ability_long":"Scarica Abissale colpisce 2 nemici (100% sul primo, 70% sul secondo; 3 nemici con Marchio Universale). A inizio combattimento Julian applica il Marchio a un nemico casuale: HP massimi -10% (HP correnti ridotti subito) e danni inflitti -15% (-25% con Marchio della Condanna); quando il Marchiato muore, il Marchio si trasferisce a un altro nemico vivo. Arsené è una quarta entità con barra HP propria: base 60% degli HP massimi e 50% dell'ATK di Julian. Quando Julian attacca con un dado numerico, Arsené colpisce il nemico Marchiato per il 50% dei danni inflitti da Julian quel turno; con Cura/Difendi/Salta non attacca. Ogni nemico Marchiato ucciso mentre Arsené è vivo gli fa assorbire il 3% delle sue statistiche totali (5% con Fame Demoniaca; boss una volta sola, non per barra vita), permanente per tutta la run fino a +100% delle statistiche base. Se Arsené muore resta fuori per lo scontro e non assorbe più, ma l'assorbito resta; a fine combattimento, se Julian è vivo, rianima al 10% HP massimi. Difendi: Arsené prende il 100% dei danni diretti al posto di Julian (Julian subisce 0); senza Arsené, Julian subisce il 50%. Cura: 5% solo su Julian.","tips":"Punti forti: debuff costante, un quarto combattente e crescita nella run. Punti deboli: se Arsené cade perdi attacco e assorbimento per lo scontro. Dagli facce numeriche per far attaccare Arsené e proteggi Julian: se cade lui, Arsené smette di combattere."},
  "altair":{"brief":"Hybrid Assassin a bersaglio singolo: accumula Combo con le facce numeriche, sparisce e colpisce con critici x2.","ability_name":"Lame Gemelle, Combo e Invisibilità","ability_long":"Lame Gemelle: l'attacco numerico colpisce 1 solo nemico al 110% dei danni base, niente secondo bersaglio. Combo: ogni faccia numerica accumula punti pari al valore (max 12), ogni punto vale +2% danni sugli attacchi successivi (max +24%); la Combo vive solo nel combattimento. A 12 punti Altair diventa invisibile per 2 attacchi critici x2 e la Combo si azzera. Da invisibile non può essere bersagliato da attacchi diretti (le aree possono colpirlo). Difendi: invisibile subito, attacchi diretti a vuoto; il prossimo attacco numerico è critico x2 e poi torna visibile, se l'azione successiva non è numerica l'invisibilità scade. Cura: 5% HP massimi su se stesso.","tips":"Punti forti: critici x2 e intoccabile da invisibile. Punti deboli: bersaglio singolo, fragile, Combo da costruire. Dagli facce numeriche alte per arrivare presto a 12, o Difendi per sparire subito."},
- "dante":{"brief":"Combo pistole/spada: due colpi di Corvo e Colomba, poi la spada pesante. Contro miniboss e boss, il Devil Trigger.","ability_name":"Stile, Spada e Devil Trigger","ability_long":"Attacco numerico: pistole Corvo e Colomba su 1 nemico al 100%; ogni terzo attacco numerico è la spada pesante al 160% su 1 nemico. La sequenza resta nel combattimento, Cura e Difendi non la azzerano. Ogni attacco numerico a segno dà +1 carica Stile: +3% danni per carica, max 10 cariche (+30%); subire danni non fa perdere Stile, a fine combattimento si azzera. Difendi: subisce il 50% dei danni e +1 Stile. Cura: 5% HP massimi. Devil Trigger: solo contro miniboss/boss, automatico 1 volta per combattimento sotto il 50% HP: cura 30% HP massimi, +50% ATK e +30% HP massimi per il resto del combattimento, immune 1 turno, forma demoniaca e OST Devil.","tips":"Punti forti: spada 160% ogni tre attacchi e seconda fase contro i boss. Punti deboli: bersaglio singolo, Devil solo contro miniboss/boss. Dagli facce numeriche per far girare sequenza e Stile."},
- "nix":{"brief":"Alchimista DPS a bersaglio singolo: ogni attacco lancia una fiala casuale e carica un Catalizzatore che esplode su tutti i nemici.","ability_name":"Fiale e Catalizzatore","ability_long":"A differenza degli altri DPS, Nix colpisce 1 solo bersaglio al 100% e in più lancia una fiala casuale (2 fiale con faccia 6): 33% Fuoco (il nemico subisce +5% danni), 33% Veleno (-3% HP massimi a round), 33% Fulmine (interrompe l'azione dei nemici normali; boss e miniboss infliggono -30% danni), 1% tutte e tre insieme. Ogni effetto dura 2 round e carica il Catalizzatore: ogni 5 effetti esplode su TUTTI i nemici per il 150% dell'ATK di Nix, +10% per ogni effetto presente su quel nemico. Le cariche restano per tutta la spedizione.","tips":"Punti forti: danni nel tempo, controllo e un'esplosione ad area che premia la costanza. Punti deboli: bersaglio singolo e fiale casuali. Dagli facce numeriche spesso: ogni fiala avvicina l'esplosione."},
- "malenia":{"brief":"Cavaliere DPS da contrattacco: si difende con il Parry, punisce chi la attacca e protegge gli alleati. Se cade, l'Ultima Lama la rende immortale per due turni.","ability_name":"Parry, Guardia e Ultima Lama","ability_long":"Con Difendi, Malenia attiva Parry e Guardia insieme: subisce solo il 50% dei danni, contrattacca al 60% del suo ATK (massimo 2 volte per round) e gli alleati subiscono solo il 20% dei danni quel round (10% se Malenia è sotto il 50% HP). Un Parry riuscito dà +25% al suo prossimo attacco. Ultima Lama: un colpo che dovrebbe ucciderla la lascia a 1 HP, immortale per 2 turni con +50% danni; non può essere curata, i nemici possono bersagliare solo lei, poi muore definitivamente e non può essere rianimata.","tips":"Punti forti: il Difendi più forte tra i DPS, protegge il party e contrattacca. Punti deboli: Ultima Lama è un'arma a doppio taglio, dopo muore davvero. Alterna Difendi (Parry) e attacco potenziato."},
- "deathwing":{"brief":"Barbaro Tank da singolo bersaglio: assorbe i danni del party e li ripaga con colpi pesantissimi, pagando HP a ogni attacco.","ability_name":"Rage e Sete di Sangue","ability_long":"DeathWing concentra tutta l'azione su 1 bersaglio con +35% danni, ma ogni attacco gli costa il 3% degli HP massimi (non può uccidersi da solo): è il prezzo della sua Rage. Quando uccide un nemico cura l'8% degli HP massimi e sotto il 25% HP subisce il 20% di danni in meno, diventando più duro proprio quando è quasi morto.","tips":"Punti forti: HP altissimi, colpi singoli enormi e auto-cura sulle uccisioni. Punti deboli: si ferisce attaccando e non colpisce ad area. Fagli chiudere i nemici quasi morti per curarsi con le uccisioni."},
- "cassia":{"brief":"Cronomante Tank del tempo: rallenta chi la attacca, blocca i nemici in Stasi e può riavvolgere un intero wipe.","ability_name":"Tempo Denso, Stasi e Riavvolgimento","ability_long":"Chi attacca Cassia, o viene attaccato da lei, viene Rallentato e infligge -15% danni. Stasi blocca un nemico, con ricarica di 3 round. Riavvolgimento: una volta per spedizione, se tutto il party muore, Cassia annulla il wipe e riporta il party in combattimento senza curare i nemici: è un'assicurazione contro la sconfitta totale.","tips":"Punti forti: riduce i danni nemici e salva la spedizione dal wipe. Punti deboli: ATK basso, danni quasi nulli. Il suo valore è restare viva: Difendi e Cura su di lei valgono più dei suoi attacchi."},
- "wraith":{"brief":"Entità Spettrale Tank che si carica con i danni del party: più il combattimento va avanti, più l'Ampolla lo rende potente. Anche caduto, può tornare.","ability_name":"Ampolla e Seconda Vita","ability_long":"L'Ampolla si riempie con i danni subiti dal party e persiste per tutta la spedizione, con soglie al 25%, 50%, 75% e 95%: a ogni soglia Wraith diventa più forte e potenzia il party. Seconda Vita: se l'Ampolla è almeno al 15% quando Wraith cade, torna in combattimento al 40% HP, una volta per combattimento.","tips":"Punti forti: scala nei combattimenti lunghi e ha una seconda vita. Punti deboli: all'inizio è il Tank più debole. Dagli tempo: più danni assorbe il party, più l'Ampolla sale."},
+ "dante":{"brief":"Combo pistole/spada: due colpi di Corvo e Colomba, poi la spada pesante. Contro i boss, il Devil Trigger.","ability_name":"Stile, Spada e Devil Trigger","ability_long":"Attacco numerico: pistole Corvo e Colomba su 1 nemico al 100%; ogni terzo attacco numerico è la spada pesante al 160% su 1 nemico. La sequenza resta nel combattimento, Cura e Difendi non la azzerano. Ogni attacco numerico a segno dà +1 carica Stile: +3% danni per carica, max 10 cariche (+30%); subire danni non fa perdere Stile, a fine combattimento si azzera. Difendi: subisce il 50% dei danni e +1 Stile. Cura: 5% HP massimi. Devil Trigger: solo contro boss, niente miniboss, automatico 1 volta per combattimento sotto il 50% HP: cura 30% HP massimi, +50% ATK e +30% HP massimi per il resto del combattimento, immune 1 turno, forma demoniaca e OST Devil.","tips":"Punti forti: spada 160% ogni tre attacchi e seconda fase contro i boss. Punti deboli: bersaglio singolo, Devil solo contro boss, niente miniboss. Dagli facce numeriche per far girare sequenza e Stile."},
+ "nix":{"brief":"Alchemist Support offensivo/Debuffer: non potenzia il party, indebolisce i nemici con Fuoco, Veleno ed Elettro e fa esplodere il Catalizzatore.","ability_name":"Reazioni Alchemiche e Catalizzatore","ability_long":"Attacco numerico: 1 bersaglio al 100% ATK più una fiala casuale (2 con faccia 6): 33% Fuoco (danni subiti +5% per 2 turni), 33% Veleno (-3% HP massimi a turno per 2 turni), 33% Elettro (il nemico salta la prossima azione; miniboss/boss infliggono -30% danni quel turno), 1% Reazione Tripla con tutti e tre. Gli effetti coesistono. Passiva: ogni attacco numerico alleato a segno, inclusa Nix e Arsené, una volta per attacco e non per bersaglio, ha 20% di applicare un effetto casuale al nemico colpito. Catalizzatore: ogni effetto applicato da qualsiasi fonte dà 1 carica; ogni 5 cariche esplode su tutti i nemici per 150% ATK di Nix, +10% per ogni effetto presente sul singolo nemico; le cariche persistono per tutta la spedizione o discesa. Difendi: subisce il 60% dei danni e avvelena sempre chi la attacca. Cura Elisir Purificante: party +8% HP massimi, rimuove Veleno e Veleno Pesante, rianima un compagno al 50% HP, massimo 3 rianimazioni per combattimento.","tips":"Punti forti: debuff costanti, purificazione e esplosioni frequenti col party che attacca. Punti deboli: cura 8% invece di 10% e fiale casuali. Tienila viva: senza Nix niente Reazioni né Catalizzatore."},
+ "malenia":{"brief":"Cavaliere DPS Duellante da logoramento: più colpisce lo stesso nemico, più la Marcescenza Scarlatta lo consuma.","ability_name":"Lama di Miquella e Marcescenza Scarlatta","ability_long":"Attacco numerico: 1 bersaglio al 100% ATK, contatore personale +1 a ogni attacco a segno. Ogni 3 attacchi applica Marcescenza Scarlatta al bersaglio e azzera il contatore: danno puro immediato pari al 5% degli HP massimi base del nemico e HP massimi ridotti permanentemente del 5% fino a fine combattimento. La degradazione è cumulativa con tetto totale 25% su miniboss/boss e 40% su nemici normali; sulle barre vita la riduzione si applica alla barra corrente, alla rinascita la nuova barra nasce già ridotta e il tetto resta conteggiato. Difendi Contrattacco Incompleto: nessuna mitigazione, subisce il 100% dei danni e risponde al primo attaccante del round al 50% ATK, 1 volta per round; il contrattacco non incrementa il contatore. Cura: 5% HP massimi su se stessa.","tips":"Punti forti: scioglie boss e nemici coriacei nei combattimenti lunghi. Punti deboli: bersaglio singolo e Difendi senza mitigazione finché non sblocchi Contrattacco Completo. Concentrala su un bersaglio per far salire la Marcescenza."},
+ "deathwing":{"brief":"Barbaro Tank Berserker: sacrifica HP a ogni attacco per colpire sempre più forte, e vicino alla morte diventa resistente e si ricarica colpendo.","ability_name":"Furia Sanguinaria, Istinto e Fame di Sangue","ability_long":"Attacco numerico: 1 bersaglio al 100% ATK. Furia Sanguinaria: ogni attacco numerico aggiunge +5% danni cumulativi per il combattimento, tetto +50%, e costa il 3% degli HP massimi come sacrificio volontario, che può ucciderlo; il bonus non si azzera subendo danni. Istinto di Sopravvivenza: sotto il 40% HP danni ricevuti -25%. Fame di Sangue: sotto il 20% HP lifesteal 25% del danno effettivamente inflitto; le due passive si sommano. Difendi Furia del Drago: attira tutti i danni del party attenuati del 25%, subisce il 75%. Cura: 5% HP massimi su se stesso.","tips":"Punti forti: HP altissimi, danni crescenti e altalena sotto soglia con lifesteal. Punti deboli: si ferisce attaccando e può uccidersi da solo. Decidi tu se curarlo o lasciarlo sanguinare per tenere Istinto e Fame attivi."},
+ "cassia":{"brief":"Chronomancer Tank di controllo: rallenta i nemici, punisce chi è già rallentato e una volta per run riavvolge un wipe intero.","ability_name":"Distorsione, Secondi Rubati e Paradosso Temporale","ability_long":"Attacco numerico: 1 bersaglio al 100% ATK e Distorsione Temporale, il nemico colpito infligge -15% danni per 2 turni. Quando Cassia viene attaccata, l'attaccante viene rallentato del 10% per 1 turno; i due effetti non si sommano, prevale il valore maggiore. Secondi Rubati: +25% danni di Cassia contro nemici già rallentati prima del suo attacco. Difendi Regressione Temporale: attira tutti i danni del party e li riduce del 50%, subisce il 50% e il danno mitigato è annullato. Cura: 5% HP massimi su se stessa. Paradosso Temporale: una volta per spedizione o discesa River, quando tutto il party muore rianima tutti al 50% HP massimi, anche se Cassia è già morta o è l'ultima a cadere.","tips":"Punti forti: riduce i danni nemici, Difendi da Tank vero e assicurazione anti-wipe. Punti deboli: ATK basso. Attaccala o falla attaccare per rallentare, poi colpiscili con Secondi Rubati."},
+ "wraith":{"brief":"Entità Spettrale Tank che si carica con i danni inflitti dal party: più la run avanza in combattimento, più l'Ampolla potenzia lui e gli alleati.","ability_name":"Ampolla delle Anime e Seconda Vita","ability_long":"Ampolla delle Anime 0-100, risorsa di spedizione/discesa: guadagna 1% ogni 15 danni inflitti da chiunque del party in combattimento (Arsené incluso), persiste tra un fight e l'altro, consuma 2% a round di combattimento e 5% tra un combattimento e l'altro. Attacco numerico singolo al 100% ATK con +0,3% danni per punto carica, tetto +30% a carica 100. Soglie attive solo sopra soglia: 25% Risveglio Wraith +10% ATK; 50% Energia Necrotica alleati +10% danni; 75% Manifestazione Wraith -20% danni ricevuti; 95% Apoteosi alleati +15% danni (sostituisce il +10%) e Wraith cura 25% HP massimi una volta per combattimento al raggiungimento. Seconda Vita: se Wraith cade con Ampolla almeno 15%, rianima al 40% HP massimi una volta per combattimento e l'Ampolla non si azzera. Difendi: attira i danni del party attenuati del 25%. Cura: 5% HP massimi su se stesso.","tips":"Punti forti: scala in run e nei fight lunghi, buffa gli alleati e ha una seconda vita. Punti deboli: a carica bassa è un Tank normale e l'Ampolla si consuma col tempo. Non sprecare round: carica in fretta."},
  "pharos":{"brief":"Druido Supporto che cura il party da elfo e a metà combattimento si trasforma in un Orso devastante, ma indifeso.","ability_name":"Forma Orso ed Esausto","ability_long":"Nei round 1-3 Pharos è un elfo: cura tutto il party del 10% con la faccia Cura e può rianimare un compagno. Nei round 4-7 si trasforma automaticamente in Orso: +50% danni, ma le facce Cura e Difendi su di lui sono inefficaci, quindi in forma Orso dagli solo facce numeriche. Dopo la trasformazione è Esausto: -10% danni, -5% cure, +3% danni subiti.","tips":"Punti forti: cura di gruppo e una finestra di danni enormi da Orso. Punti deboli: da Orso non si cura e non si difende. Pianifica: cure nei primi 3 round, poi dadi numerici dal round 4."},
  "tribilion":{"brief":"Bardo Supporto da combattimenti lunghi: la sua Orchestra cresce ogni round e potenzia tutto il party, mentre lui cura.","ability_name":"Orchestra Continua e Bis","ability_long":"Orchestra Continua parte da +5% danni per il party e cresce del 3,5% a ogni round, fino a un massimo di +30% in combattimento: più il combattimento dura, più il party colpisce forte. Bis: quando un alleato ottiene faccia 6, l'Orchestra guadagna un round extra di crescita. Tribilion cura tutto il party del 10% con la faccia Cura e può rianimare un compagno.","tips":"Punti forti: il miglior potenziamento di gruppo nei combattimenti lunghi e contro i boss. Punti deboli: danni personali bassissimi e Orchestra lenta a partire. Tienilo vivo: se cade, l'Orchestra si spegne."},
  "tyrande":{"brief":"Sacerdote Supporto, la curatrice più affidabile: cure di gruppo, rianimazioni e un Mass Resurrect che ribalta i wipe.","ability_name":"Mass Resurrect","ability_long":"Con la faccia Cura, Tyrande cura tutto il party del 10% e può rianimare un compagno caduto al 50% HP. Mass Resurrect: solo se tutto il party muore, Tyrande lo riporta in vita al 100% HP, una volta per spedizione, anche se lei era già caduta. Se muore solo lei, il Mass Resurrect non viene consumato.","tips":"Punti forti: cure costanti e l'unica vera assicurazione contro il wipe insieme a Cassia. Punti deboli: danni bassi. Dagli la faccia Cura quando il party è ferito; non sprecarla a HP pieni."},
@@ -2672,7 +2749,7 @@ func show_hero_sheet(vs,land):
  var how=sheet_card(body,"COME SI GIOCA UN EROE",Color(.85,.85,.95))
  sheet_label(how,"Ogni round tiri i 6 dadi equipaggiati e ne assegni 1 a ciascuno dei 3 eroi del party (Tank, DPS, Supporto); gli altri 3 vengono scartati. La faccia assegnata decide cosa fa %s quel round: faccia numerica = attacco, Cura = cura, Difendi = difesa, Salta = nessuna azione. Se tutti e tre gli eroi ricevono la stessa faccia è un Tris: +10%% danni del party quel round (+15%% con Tris di 6)."%hero.name,20)
  # Facce numeriche con numeri reali calcolati sull'ATK attuale.
- var atk=hero_atk(id); var two=hero.role=="DPS" and id!="nix"
+ var atk=hero_atk(id); var two=id=="julian"
  var faces=sheet_card(body,"FACCE NUMERICHE — ATTACCO",Color(1,.62,.48))
  sheet_label(faces,detail.attack,20)
  sheet_label(faces,"Formula: danni = ATK × faccia / 4 (ATK attuale %d), prima di Tris, rune, patti e potenziamenti. L'ATK cresce del 2,5%% a ogni livello dell'eroe."%int(round(atk)),19,Color(.84,.86,.92))
@@ -2686,14 +2763,15 @@ func show_hero_sheet(vs,land):
  # Cura / Difendi / Salta.
  var heal=sheet_card(body,"FACCIA CURA",Color(.48,.95,.60))
  sheet_icon_row(heal,"heal",detail.heal,20)
- var heal_pct=25 if id=="vesper" else 10 if hero.role=="Supporto" else 5
+ var heal_pct=25 if id=="vesper" else 8 if id=="nix" else 10 if hero.role=="Supporto" else 5
  sheet_label(heal,"Con gli HP massimi attuali (%d) sono circa %d HP%s. Le cure non superano mai gli HP massimi e sono modificate da rune e patti."%[hero_base_maxhp(id),int(hero_base_maxhp(id)*heal_pct/100.0)," a ogni eroe del party" if hero.role=="Supporto" and id!="vesper" else ""],19,Color(.84,.86,.92))
  if hero.role=="Supporto" and id!="vesper":
   sheet_label(heal,"Se un compagno è caduto, la Cura di un Supporto lo rianima al 50% HP (massimo 3 rianimazioni per combattimento).",19,Color(.84,.86,.92))
  var defend=sheet_card(body,"FACCIA DIFENDI",Color(.55,.74,1))
  sheet_icon_row(defend,"defend",detail.defend,20)
  if hero.role=="Tank":
-  sheet_label(defend,"Esempio: se i nemici infliggono 100 danni al party, %s li assorbe tutti e ne subisce 75 (attenuati del 25%%); gli alleati non subiscono nulla."%hero.name,19,Color(.84,.86,.92))
+  var tank_subisce=25 if id=="cassia" and firma("cassia",3) else 50 if id=="cassia" else 75
+  sheet_label(defend,"Esempio: se i nemici infliggono 100 danni al party, %s li assorbe tutti e ne subisce %d; gli alleati non subiscono nulla."%[hero.name,tank_subisce],19,Color(.84,.86,.92))
  var skip=sheet_card(body,"FACCIA SALTA",Color(.80,.80,.88))
  sheet_icon_row(skip,"skip_turn","%s salta il turno: non attacca, non cura e non si difende quel round. Assegnala a chi ha meno bisogno di agire, oppure usala per completare un Tris: tre Salta assegnate danno comunque il Tris (+10%% danni del party)." % hero.name,20)
  # Abilita' unica: icona dedicata ability_<id>.png (fallback sprite
@@ -3033,7 +3111,7 @@ func start_river_draft():
 func start_river_run():
  # Conferma draft River: nuova discesa dal piano 1, contatori reliquia azzerati.
  draft_mode="expedition"; combat_context="river"; state.revives=0; ensure_river(); ensure_estus(); ensure_runes()
- var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["attack_count"]=0; es["tris_count"]=0; es["gold_collected"]=0; es["debt_count"]=0; es["divine_tris_bonus"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es)
+ var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["attack_count"]=0; es["tris_count"]=0; es["gold_collected"]=0; es["debt_count"]=0; es["divine_tris_bonus"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; es["nix_effects"]=0; clear_run_progression(es)
  for h in party: h.hp=h.maxhp
  sync_relic_maxhp()
  for h in party: h.hp=h.maxhp
@@ -3059,7 +3137,7 @@ func resume_river_run():
  else: show_river_floor()
 func end_river_run():
  var run=river_run(); run["active"]=false; run["phase"]="floor"
- var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["divine_tris_bonus"]=0; es["tris_count"]=0; es["attack_count"]=0; es["gold_collected"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es)
+ var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["divine_tris_bonus"]=0; es["tris_count"]=0; es["attack_count"]=0; es["gold_collected"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; es["nix_effects"]=0; clear_run_progression(es)
  sync_relic_maxhp(true); party=[]; river_preview=[]; river_preview_floor=0; river_relics_open=false; combat_context="world"; save_game()
 func show_river_floor():
  if not river_run_active(): show_river(); return
@@ -3068,7 +3146,7 @@ func show_river_floor():
  if river_preview_floor!=f or river_preview.is_empty(): river_preview=river_make_enemies(f); river_preview_floor=f
  var boss=f%10==0; var first=river_first_time(f); var rew=river_floor_rewards(f,first)
  overlay_label(("PIANO %d/100 · ECO BOSS"%f) if boss else "PIANO %d/100"%f,Vector2(0,12),Vector2(vs.x,52),38 if land else 34)
- overlay_label("Party: %s · Reliquie temporanee: %d · Record piano %d · Ciclo %d"%[party_text(),expedition_state().relics.size(),int(state.river_record),int(state.river_cycle)],Vector2(16,64),Vector2(vs.x-32,40),18)
+ overlay_label("Party: %s · Reliquie temporanee: %d · Record piano %d · Ciclo %d%s"%[party_text(),expedition_state().relics.size(),int(state.river_record),int(state.river_cycle),(" · "+wraith_text()) if wraith_in_party() else ""],Vector2(16,64),Vector2(vs.x-32,54),18)
  # Anteprima nemici esatta: sprite bluastri, HP/ATK veri del combattimento.
  var n=river_preview.size(); var ew=minf((vs.x-60)/maxf(1.0,float(n)),300.0); var eh=minf(vs.y*(.24 if land else .30),ew*1.4); var ey=104.0 if land else 112.0
  for i in n:
@@ -3226,8 +3304,8 @@ func show_river_relics(back_fn):
  river_relics_back=back_fn; screen="river_relics"; begin_overlay("res://assets/backgrounds/river_of_life.jpg",.60); play_music("portal")
  draw_river_relics_panel(func(): show_river_relics(back_fn),back_fn)
 const ABILITIES={
- "julian":"Marchio -10% HP/-15% danni · Arsené","altair":"Combo · invisibilità · critico x2","dante":"Pistole/spada · Stile · Devil Trigger","nix":"Fiale Fuoco/Veleno/Fulmine · Catalizzatore","malenia":"Parry · Ultima Lama",
- "deathwing":"Singolo bersaglio +35% · furia e lifesteal","cassia":"Rallenta i nemici · riavvolge il wipe","wraith":"Ampolla spettrale · Seconda Vita",
+ "julian":"Marchio -10% HP/-15% danni · Arsené","altair":"Combo · invisibilità · critico x2","dante":"Pistole/spada · Stile · Devil Trigger","nix":"Supporto · Reazioni 20% · Catalizzatore","malenia":"Marcescenza Scarlatta · contrattacco",
+ "deathwing":"Furia +5%/attacco · sacrificio HP · lifesteal","cassia":"Distorsione · Paradosso anti-wipe","wraith":"Ampolla 0-100 · soglie · Seconda Vita",
  "pharos":"Cura party 10% · forma Orso","tribilion":"Orchestra crescente · cura party 10%","tyrande":"Cura party 10% · Mass Resurrect","vesper":"Party lifesteal 15% · marchio cremisi"}
 func fade_to(fn):
  if transitioning: return
@@ -3352,14 +3430,13 @@ func show_estus_menu():
   var healed=mini(h.maxhp,maxi(0,h.hp)+amount)
   var status="MORTO · rianima a %d HP"%healed if h.hp<=0 else "HP %d/%d · cura a %d HP"%[h.hp,h.maxhp,healed]
   var b=overlay_button("%s · %s\n%s (+%d HP, 75%% HP max)"%[HEROES[h.id].name,HEROES[h.id].role,status,healed-maxi(0,h.hp)],Vector2(px+32,y+i*(bh+12)),Vector2(pw-64,bh),use_estus_expedition.bind(i),22)
-  b.disabled=int(state.estus)<=0 or (h.hp>0 and h.hp>=h.maxhp) or (h.id=="malenia" and malenia_guaranteed_dead)
+  b.disabled=int(state.estus)<=0 or (h.hp>0 and h.hp>=h.maxhp)
   if h.hp>0 and h.hp>=h.maxhp: b.text="%s · %s\nHP %d/%d · già al massimo"%[HEROES[h.id].name,HEROES[h.id].role,h.hp,h.maxhp]
  overlay_button("Chiudi",Vector2(px+pw/2-160,py+ph-76),Vector2(320,60),func(): estus_menu_open=false; estus_message=""; estus_return.call(),25)
 func use_estus_expedition(idx):
  ensure_estus()
  if idx<0 or idx>=party.size() or not state.get("estus_unlocked",false) or int(state.estus)<=0: return
  var h=party[idx]
- if h.id=="malenia" and malenia_guaranteed_dead: return
  if h.hp>0 and h.hp>=h.maxhp: return
  var was_dead=h.hp<=0; var amount=int(ceil(h.maxhp*.75*heal_mult()))
  state.estus=int(state.estus)-1
@@ -3392,6 +3469,7 @@ func show_party():
   sheet_label(card,"Difendi: "+detail.defend,18)
   sheet_label(card,"Cura: "+detail.heal,18)
   sheet_label(card,"Abilità: "+detail.ability,18)
+  if id in ["nix","malenia","deathwing","cassia","wraith"]: sheet_label(card,"Stato kit: "+kit_text(h),18)
   var up=Button.new(); up.text="Sali a Lv %d · %d Stelle Gialle"%[lv+1,cost] if can_level_hero(id) else "Sali a Lv %d · servono %d Stelle Gialle (hai %d)"%[lv+1,cost,run_yellow()]
   up.custom_minimum_size=Vector2(0,58); up.add_theme_font_size_override("font_size",21); up.disabled=not can_level_hero(id)
   var hid=id; up.pressed.connect(func(): level_up_hero(hid); show_party()); card.add_child(up)
@@ -3417,7 +3495,7 @@ func heal_party(p):
  var tear=1.25 if has_relic("tear_of_eternity") else 1.0
  for i in party.size():
   var h=party[i]
-  if h.hp>0 and i!=swallowed_idx and not (h.id=="malenia" and malenia_ultima_rounds>0): h.hp=min(h.maxhp,h.hp+int(h.maxhp*p*heal_mult()*tear))
+  if h.hp>0 and i!=swallowed_idx: h.hp=min(h.maxhp,h.hp+int(h.maxhp*p*heal_mult()*tear))
 func use_heal(kind):
  if kind=="large": use_item("large_potion","dungeon"); return
  if kind=="estus":
@@ -3425,7 +3503,6 @@ func use_heal(kind):
   if not state.get("estus_unlocked",false) or int(state.estus)<=0: return
   var best=-1
   for i in party.size():
-   if party[i].id=="malenia" and malenia_guaranteed_dead: continue
    if best<0 or float(maxi(0,party[i].hp))/maxf(1.0,float(party[i].maxhp))<float(maxi(0,party[best].hp))/maxf(1.0,float(party[best].maxhp)): best=i
   if best<0: return
   state.estus=int(state.estus)-1
@@ -3539,7 +3616,7 @@ func process_swallow_start_round():
   swallow_action_round=combat_round # azione del boss di questo turno, anche se fallisce
   var candidates=[]
   for i in party.size():
-   if party[i].hp>0 and not (is_dante_devil(party[i].id) and dante_devil_immune>0) and not (party[i].id=="malenia" and malenia_ultima_rounds>0) and not (party[i].id=="altair" and altair_invisible()): candidates.append(i)
+   if party[i].hp>0 and not (is_dante_devil(party[i].id) and dante_devil_immune>0) and not (party[i].id=="altair" and altair_invisible()): candidates.append(i)
   if candidates.is_empty():
    log_lines.append("INGHIOTTIMENTO fallisce: nessun eroe inghiottibile"); return false
   if has_relic("talisman") and randf()<.20:
@@ -3590,7 +3667,7 @@ func hero_combat_flip(id,idx,pose="idle"):
  return true
 func maybe_trigger_devil(h):
  if h.id!="dante" or dante_devil_used: return
- if not is_boss_combat() and not combat_is_miniboss: return
+ if not is_boss_combat(): return # Devil Trigger SOLO boss, niente miniboss (Salvatore 1 gennaio 2027)
  if h.hp>=h.maxhp*0.50: return
  dante_devil_used=true; dante_devil=true; dante_devil_film=true
  dante_devil_base_maxhp=h.maxhp; h.maxhp=int(round(h.maxhp*1.30))
@@ -3720,7 +3797,7 @@ func show_combat():
   var poison_text=""
   if int(h.get("poison_rounds",0))>0: poison_text+=" · ☠ Veleno %d"%int(h.get("poison_rounds",0))
   if int(h.get("heavy_poison_rounds",0))>0: poison_text+=" · ☠☠ Pesante %d"%int(h.get("heavy_poison_rounds",0))
-  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · sputo tra %d turn%s -%d%% HP max"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_turns_left(),"o" if swallowed_turns_left()==1 else "i",swallowed_pct]) if i==swallowed_idx else ("%s · %s%s\nHP %d/%d · %s%s%s"%[HEROES[h.id].role,HEROES[h.id].name," · Orso" if is_pharos_bear(h.id) else " · DEVIL" if is_dante_devil(h.id) else "",max(h.hp,0),h.maxhp,action,poison_text,("\n"+kit_text(h)) if h.id in ["altair","dante"] else ""])
+  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · sputo tra %d turn%s -%d%% HP max"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_turns_left(),"o" if swallowed_turns_left()==1 else "i",swallowed_pct]) if i==swallowed_idx else ("%s · %s%s\nHP %d/%d · %s%s%s"%[HEROES[h.id].role,HEROES[h.id].name," · Orso" if is_pharos_bear(h.id) else " · DEVIL" if is_dante_devil(h.id) else "",max(h.hp,0),h.maxhp,action,poison_text,("\n"+kit_text(h)) if h.id in ["altair","dante","nix","malenia","deathwing","cassia","wraith"] else ""])
   card.add_theme_font_size_override("font_size",20); card.add_theme_stylebox_override("normal",gold_panel(Color(.10,.03,.04,.96) if h.hp<=0 else Color(.07,.07,.12,.96))); overlay.add_child(card)
   if assigned.has(i): ui_icon(face_icon_name(dice[assigned[i]]),card.position+Vector2(6,6),Vector2(34,34))
   elif estus_users.has(i): ui_icon("heal",card.position+Vector2(6,6),Vector2(34,34))
@@ -3910,7 +3987,7 @@ func estus_choose_hero(idx):
   estus_pick_user=false; estus_pick_target=idx; play_sfx("click"); show_combat(); return
  if estus_pick_target>=0:
   var user=estus_pick_target
-  if idx==swallowed_idx or (party[idx].id=="malenia" and malenia_guaranteed_dead): return
+  if idx==swallowed_idx: return
   if party[idx].hp>0 and party[idx].hp>=party[idx].maxhp: return
   ensure_estus()
   if not state.get("estus_unlocked",false) or int(state.estus)<=0: estus_pick_target=-1; show_combat(); return
@@ -3969,13 +4046,18 @@ func resolve_round():
    if h.id=="altair": altair_expire_invis(face)
    # Cure riviste (Salvatore 28 dicembre): Supporto 10% a tutto il party,
    # Vesper 25% solo su se stessa, Tank/DPS 5% solo su se stessi.
-   if hero.role=="Supporto" and h.id!="vesper":
+   if h.id=="nix":
+    for pi in party.size():
+     if pi!=swallowed_idx: party[pi]["poison_rounds"]=0; party[pi]["heavy_poison_rounds"]=0
+    heal_party(.08); log_lines.append("Nix Elisir Purificante: Cura party 8% HP max e rimuove Veleno/Veleno Pesante dagli alleati")
+    var dead_nix=party.filter(func(x): return x.hp<=0)
+    if dead_nix.size()>0 and state.revives<3: dead_nix[0].hp=int(dead_nix[0].maxhp*.5); state.revives+=1; log_lines.append("Nix rianima un compagno al 50% HP (rianimazioni %d/3)"%int(state.revives))
+   elif hero.role=="Supporto" and h.id!="vesper":
     for pi in party.size():
      if party[pi].hp>0 and pi!=swallowed_idx: queue_fx("hero_%d"%pi,"+%d"%mini(party[pi].maxhp-party[pi].hp,int(party[pi].maxhp*.10*heal_mult())),Color(.45,2,.45),"heal" if pi==0 else "","",false,"hero_%d"%hi)
     heal_party(.10); log_lines.append(hero.name+": Cura party 10% HP max")
-    var dead=party.filter(func(x): return x.hp<=0 and not (x.id=="malenia" and malenia_guaranteed_dead))
+    var dead=party.filter(func(x): return x.hp<=0)
     if dead.size()>0 and state.revives<3: dead[0].hp=int(dead[0].maxhp*.5); state.revives+=1; log_lines.append(hero.name+" rianima un compagno al 50% HP")
-   elif h.id=="malenia" and malenia_ultima_rounds>0: log_lines.append("Ultima Lama: Malenia non è curabile, resta a 1 HP")
    else:
     var self_pct=.25 if h.id=="vesper" else .05
     queue_fx("hero_%d"%hi,"+%d"%mini(h.maxhp-h.hp,int(h.maxhp*self_pct*heal_mult())),Color(.45,2,.45),"heal","",false,"hero_%d"%hi); h.hp=min(h.maxhp,h.hp+int(h.maxhp*self_pct*heal_mult())); log_lines.append("%s: Cura %d%% HP max su se stesso"%[hero.name,int(self_pct*100)])
@@ -3983,14 +4065,16 @@ func resolve_round():
      arsene_revive_used=true; expedition_state()["arsene_hp"]=maxi(1,int(round(arsene_maxhp()*.30)))
      queue_fx("arsene","RIANIMATO 30%",Color(.6,2,.8),"heal","hero_%d"%hi,true)
      log_lines.append("Rianimazione Demoniaca: la Cura di Julian rianima Arsené al 30%% HP max (%d/%d, 1 volta per combattimento)"%[arsene_hp(),arsene_maxhp()])
-   if assigned_die_id(hi)=="tides" and h.hp>0 and not (h.id=="malenia" and malenia_ultima_rounds>0):
+   if assigned_die_id(hi)=="tides" and h.hp>0:
     h.hp=min(h.maxhp,h.hp+int(h.maxhp*.10*heal_mult())); queue_fx("hero_%d"%hi,"+10% MAREE",Color(.45,1.6,2),"heal","",false,"hero_%d"%hi); log_lines.append("Dado delle Maree: %s cura extra +10%% HP max"%hero.name)
   elif face=="Difendi":
    h["defend"]=true; queue_fx("hero_%d"%hi,"DIFESA",Color(.55,.8,2),"defend","",false,"hero_%d"%hi)
    if h.id=="dante":
     dante_style=mini(10,dante_style+1); log_lines.append("Dante Difendi: subisce il 50%% dei danni, Stile %d/10 (+1 carica, +%d%% danni)"%[dante_style,int(round(dante_style*dante_style_pct()*100))])
-   if h.id=="malenia":
-    malenia_guardia=true; log_lines.append("Malenia Difendi: Parry (subisce il %d%%, contrattacco %d%% ATK, max %d/round) e Guardia: alleati subiscono solo il %d%% dei danni questo round"%[25 if firma("malenia",4) and malenia_parry_count==0 else 50,75 if firma("malenia",0) else 60,3 if firma("malenia",2) else 2,10 if h.hp<h.maxhp*.5 else 20])
+   if h.id=="malenia": log_lines.append("Malenia Difendi · Contrattacco %s: %s, risponde al primo attaccante al %d%% ATK (1/round, contatore Marcescenza %d/%d invariato)"%["Completo" if firma("malenia",3) else "Incompleto","subisce il 50% dei danni" if firma("malenia",3) else "nessuna mitigazione, subisce il 100% dei danni",100 if firma("malenia",3) else 50,malenia_counter,malenia_threshold()])
+   if h.id=="cassia": log_lines.append("Cassia Difendi · Regressione Temporale: attira i danni del party e li riduce del %d%% (subisce il %d%%)"%[75 if firma("cassia",3) else 50,25 if firma("cassia",3) else 50])
+   if h.id=="wraith": log_lines.append("Wraith Difendi: attira i danni del party attenuati del 25%% (subisce il 75%%) · %s"%wraith_text())
+   if h.id=="deathwing": log_lines.append("DeathWing Difendi · Furia del Drago: attira i danni del party, attenuati del 25% (subisce il 75%)")
    if h.id=="julian": log_lines.append("Julian Difendi: %s"%("Arsené prende il 100% dei danni diretti al posto di Julian, Julian subisce 0" if arsene_active() else "Arsené caduto: Difendi standard DPS, Julian subisce il 50% dei danni"))
    if h.id=="nix": log_lines.append("Nix Difendi: subisce il 60% dei danni; chi la attacca viene sempre avvelenato")
    if h.id=="altair":
@@ -4011,7 +4095,7 @@ func resolve_round():
    if has_relic("spider") and expedition_state().attack_count%3==0: action_mult+=.25; log_lines.append("Ragno: 3° attacco +25% danni")
    if has_relic("fates_die") and face=="6": fate_bonus+=.10; log_lines.append("Fate's Die: prossimo dado assegnato +10% danni")
    var dante_sword=h.id=="dante" and (dante_attack_seq+1)%3==0
-   var n=(3 if firma("julian",0) else 2) if h.id=="julian" else 1 if h.id in ["altair","dante"] else 2 if hero.role=="DPS" and h.id!="nix" else 1
+   var n=(3 if firma("julian",0) else 2) if h.id=="julian" else 1 # Altair/Dante/Malenia/Nix e Tank/Supporto: bersaglio singolo
    if dante_sword and dante_devil and firma("dante",4): n=alive_enemies().size()
    var dante_factor=1.0
    if h.id=="dante": dante_factor=1.60 if dante_sword else (1.20 if firma("dante",3) else 1.0)
@@ -4020,7 +4104,11 @@ func resolve_round():
    var altair_first_dmg=0; var altair_first_target=null
    if h.id=="julian": julian_turn_damage=0
    var style_before=dante_style
-   if h.id=="malenia" and malenia_next_bonus>0: action_mult+=malenia_next_bonus; log_lines.append("Parry riuscito: attacco di Malenia +%d%%"%int(round(malenia_next_bonus*100)))
+   var deathwing_was_low=h.id=="deathwing" and h.hp<h.maxhp*.2
+   if h.id=="deathwing":
+    deathwing_fury=minf(deathwing_fury_cap(),deathwing_fury+deathwing_fury_step())
+    log_lines.append("Furia Sanguinaria: DeathWing +%d%% danni cumulativi (tetto +%d%%), sacrificio 3%% HP max a fine attacco"%[int(round(deathwing_fury*100)),int(deathwing_fury_cap()*100)])
+   var first_hit_target=null; var first_hit_actual=0; var cassia_was_slowed=false
    var volleys=1
    var distinct_hit={}
    for volley in volleys:
@@ -4028,18 +4116,23 @@ func resolve_round():
     for ti in min(n,targets.size()):
      var e=targets[ti]; var target_factor=1.0 if n==1 or ti==0 else .7
      if dante_sword and dante_devil and firma("dante",4): target_factor=1.0
-     if ti==1 and h.id=="malenia" and malenia_both100: target_factor=1.0
      if volley==1: target_factor*=.5
      var altair_factor=1.0
      if h.id=="altair": altair_factor=1.10*(1.0+altair_combo*.02)*(altair_crit_mult() if altair_was_invis else 1.0)
+     if h.id=="cassia" and cassia_slow_pct(e)>0: altair_factor*=1.40 if firma("cassia",2) else 1.25; cassia_was_slowed=true
+     if h.id=="deathwing" and firma("deathwing",4) and h.hp<h.maxhp*.1: altair_factor*=2.0
      var dmg=int(hero_atk(h.id)*mult*tris_mult*hero_damage_mult(face,hi,e,action_mult)*target_factor*altair_factor*dante_factor*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0)*marked_mult(e))
      if h.id=="altair" and firma("altair",0) and e.hp>0 and e.hp<e.maxhp*.05 and not is_boss_combat() and not combat_is_miniboss and not e.get("palude",false) and not e.get("palude2",false) and not e.get("river_boss",false) and int(e.get("revives_left",0))<=0:
       dmg=e.hp; log_lines.append("Esecuzione: Altair elimina %s sotto il 5%% HP massimi"%e.name)
      if e.status.get("fire",0)>0: dmg=int(dmg*(1.08 if firma("nix",1) and party_index("nix")>=0 else 1.05))
      if e.get("palude",false): dmg=max(1,int(dmg*.65))
-     e.hp-=dmg; distinct_hit[enemies.find(e)]=true
-     if talent_sum(h.id,"lifesteal")>0 and h.hp>0 and not (h.id=="malenia" and malenia_ultima_rounds>0): h.hp=min(h.maxhp,h.hp+int(maxi(0,dmg)*talent_sum(h.id,"lifesteal")))
-     if assigned_die_id(hi)=="vampiric" and h.hp>0 and not (h.id=="malenia" and malenia_ultima_rounds>0):
+     var hp_before=maxi(0,e.hp); e.hp-=dmg; wraith_charge_damage(mini(maxi(0,dmg),hp_before)); distinct_hit[enemies.find(e)]=true
+     if first_hit_target==null: first_hit_target=e; first_hit_actual=mini(maxi(0,dmg),hp_before)
+     if h.id=="deathwing" and deathwing_was_low and h.hp>0:
+      var ls_pct=.35 if firma("deathwing",2) else .25; var ls_heal=int(mini(maxi(0,dmg),hp_before)*ls_pct)
+      if ls_heal>0: h.hp=mini(h.maxhp,h.hp+ls_heal); log_lines.append("Fame di Sangue: DeathWing lifesteal %d%%, cura %d HP (HP %d/%d)"%[int(ls_pct*100),ls_heal,h.hp,h.maxhp])
+     if talent_sum(h.id,"lifesteal")>0 and h.hp>0: h.hp=min(h.maxhp,h.hp+int(maxi(0,dmg)*talent_sum(h.id,"lifesteal")))
+     if assigned_die_id(hi)=="vampiric" and h.hp>0:
       var vamp=mini(int(maxi(0,dmg)*.20),int(h.maxhp*.15)); h.hp=min(h.maxhp,h.hp+vamp); log_lines.append("Dado Vampirico: %s cura %d HP (20%% dei danni, max 15%% HP max)"%[hero.name,vamp])
      if assigned_die_id(hi)=="frost" and face=="6" and ti==0 and volley==0 and e.hp>0:
       e.status["frozen"]=1; queue_fx("enemy_%d"%enemies.find(e),"CONGELATO",Color(.55,1.5,2),"defend","hero_%d"%hi,true); log_lines.append("Dado del Gelo: %s Congelato (salta la prossima azione; boss/miniboss -30%% danni)"%e.name)
@@ -4050,15 +4143,30 @@ func resolve_round():
      queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) else ""," (Marchiato)" if is_marked(e) else ""])
      if e.hp<=0: on_enemy_killed(e,hi)
      elif h.id=="nix" and volley==0: apply_nix(e,face)
+     if h.id=="cassia" and e.hp>0: apply_distortion(e,20 if firma("cassia",0) else 15,2,"atk")
    if h.id=="julian" and arsene_active() and julian_turn_damage>0:
     var marked_targets=alive_enemies().filter(func(x): return is_marked(x))
     if not marked_targets.is_empty():
      var at=marked_targets[0]
      for x in marked_targets: if x.hp<at.hp: at=x
      var admg=maxi(1,int(round(julian_turn_damage*.50)))
-     at.hp-=admg; queue_fx("enemy_%d"%enemies.find(at),"-%d ARSENÉ"%admg,Color(1.5,.7,2),"hit","arsene")
+     at.hp-=admg; wraith_charge_damage(admg); queue_fx("enemy_%d"%enemies.find(at),"-%d ARSENÉ"%admg,Color(1.5,.7,2),"hit","arsene")
      log_lines.append("Arsené attacca %s per %d danni (50%% dei %d danni di Julian questo turno; ATK Arsené %s, HP %d/%d)"%[at.name,admg,julian_turn_damage,str(snappedf(arsene_atk(),.1)),arsene_hp(),arsene_maxhp()])
      if at.hp<=0: on_enemy_killed(at,hi)
+     nix_reaction_roll(at,"Arsené")
+   if first_hit_target!=null: nix_reaction_roll(first_hit_target,hero.name)
+   if h.id=="malenia" and first_hit_target!=null:
+    malenia_counter+=1
+    log_lines.append("Malenia contatore Marcescenza %d/%d"%[malenia_counter,malenia_threshold()])
+    if malenia_counter>=malenia_threshold() and first_hit_target.hp>0:
+     malenia_counter=0; apply_marcescenza(first_hit_target,hi)
+    elif malenia_counter>=malenia_threshold(): log_lines.append("Marcescenza pronta: il bersaglio è morto, si applicherà al prossimo attacco a segno")
+   if h.id=="cassia" and cassia_was_slowed: log_lines.append("Secondi Rubati: Cassia +%d%% danni contro nemico già rallentato"%(40 if firma("cassia",2) else 25))
+   if h.id=="deathwing" and h.hp>0:
+    var sacrifice=maxi(1,int(round(h.maxhp*.03))); h.hp-=sacrifice
+    queue_fx("hero_%d"%hi,"-%d SACRIFICIO"%sacrifice,Color(2,.35,.3),"enemy_hit","",true,"hero_%d"%hi)
+    log_lines.append("Furia Sanguinaria: DeathWing sacrifica %d HP (3%% HP max, costo volontario; HP %d/%d)%s"%[sacrifice,maxi(0,h.hp),h.maxhp," — muore per il sacrificio" if h.hp<=0 else ""])
+    if h.hp<=0: on_hero_death(hi)
    if h.id=="altair":
     if altair_was_invis and firma("altair",4) and altair_first_dmg>0:
      var second_target=altair_first_target
@@ -4066,7 +4174,7 @@ func resolve_round():
       var rest=alive_enemies(); second_target=null
       for x in rest: if second_target==null or x.hp<second_target.hp: second_target=x
      if second_target!=null:
-      var dmg2=maxi(1,int(altair_first_dmg*.50)); second_target.hp-=dmg2
+      var dmg2=maxi(1,int(altair_first_dmg*.50)); second_target.hp-=dmg2; wraith_charge_damage(dmg2)
       queue_fx("enemy_%d"%enemies.find(second_target),"-%d MORTE SILENZIOSA"%dmg2,Color(1.2,.7,2),"heavy","hero_%d"%hi,true)
       log_lines.append("Morte Silenziosa: secondo attacco automatico su %s per %d danni (50%% del primo)"%[second_target.name,dmg2])
       if second_target.hp<=0: on_enemy_killed(second_target,hi)
@@ -4087,7 +4195,6 @@ func resolve_round():
     if dante_devil and firma("dante",1) and dante_turn_damage>0 and h.hp>0:
      var blood_heal=maxi(1,int(dante_turn_damage*.05)); h.hp=mini(h.maxhp,h.hp+blood_heal)
      log_lines.append("Blood Devil: Dante cura %d HP (5%% dei danni inflitti)"%blood_heal)
-   if h.id=="malenia": malenia_next_bonus=0.0; malenia_both100=false
  if tris[1]!="" and has_relic("spiral"): expedition_state().tris_count+=1; log_lines.append("Spirale: prossimo Tris +%d%% danni extra"%(expedition_state().tris_count*10))
  maybe_boss_heal()
  if alive_enemies().is_empty(): combat_won(); return
@@ -4106,22 +4213,22 @@ func resolve_round():
     queue_fx("hero_%d"%hi2,"-%d VELENO PESANTE"%hdmg,Color(1.6,.35,2),"hit","",true); log_lines.append("Veleno Pesante: %s perde %d HP (7%% HP max, minimo 1 HP; restano %d round)"%[HEROES[hh.id].name,hdmg,int(hh.heavy_poison_rounds)])
  for e in alive_enemies():
   if e.status.get("ember",0)>0:
-   var edmg=int(e.maxhp*.03); e.hp-=edmg
+   var edmg=int(e.maxhp*.03); e.hp-=edmg; wraith_charge_damage(edmg)
    if e.hp<=0: on_enemy_killed(e)
    queue_fx("enemy_%d"%enemies.find(e),"-%d brace"%edmg,Color(2,.55,.2),"hit"); e.status.ember-=1
   if e.hp<=0: continue
   if e.status.get("toxic",0)>0:
-   var tdmg=int(e.maxhp*.05); e.hp-=tdmg
+   var tdmg=int(e.maxhp*.05); e.hp-=tdmg; wraith_charge_damage(tdmg)
    if e.hp<=0: on_enemy_killed(e)
    queue_fx("enemy_%d"%enemies.find(e),"-%d tossico"%tdmg,Color(1.4,.5,2),"hit")
   if e.hp<=0: continue
   if e.status.get("item_poison",0)>0:
-   var idmg=int(e.maxhp*.04); e.hp-=idmg
+   var idmg=int(e.maxhp*.04); e.hp-=idmg; wraith_charge_damage(idmg)
    if e.hp<=0: on_enemy_killed(e)
    queue_fx("enemy_%d"%enemies.find(e),"-%d fiala tossica"%idmg,Color(1.3,.5,2),"hit"); e.status.item_poison-=1
   if e.hp<=0: continue
   if e.status.get("poison",0)>0:
-   var pdmg=int(e.maxhp*(.04 if firma("nix",1) and party_index("nix")>=0 else .03)); e.hp-=pdmg
+   var pdmg=int(e.maxhp*(.04 if firma("nix",1) and party_index("nix")>=0 else .03)); e.hp-=pdmg; wraith_charge_damage(pdmg)
    if e.hp<=0: on_enemy_killed(e)
    queue_fx("enemy_%d"%enemies.find(e),"-%d veleno"%pdmg,Color(1.4,.5,2),"hit"); e.status.poison-=1
   if e.status.get("fire",0)>0: e.status.fire-=1
@@ -4147,18 +4254,16 @@ func resolve_round():
   if e.status.get("lightning",0)>0:
    e.status.lightning-=1
    if is_boss_combat() or combat_is_miniboss:
-    e["lightning_factor"]=.60 if firma("nix",3) and party_index("nix")>=0 else .70
-    log_lines.append("Fulmine su boss/miniboss: %s infligge -%d%% danni questo turno"%[e.name,40 if firma("nix",3) and party_index("nix")>=0 else 30])
-   else: log_lines.append(e.name+" interrotto dal Fulmine"); continue
+    e["lightning_factor"]=.70
+    log_lines.append("Elettro su boss/miniboss: %s infligge -30%% danni questo turno"%e.name)
+   else: log_lines.append(e.name+" interrotto da Elettro: salta l'azione"); continue
   var living=[]
   for li in party.size():
    if party[li].hp>0 and li!=swallowed_idx and not (party[li].id=="altair" and altair_invisible()): living.append(li)
   if living.is_empty(): break
   var tank=party[0]; var dmg=int(e.atk*enemy_damage_factor(e))
-  var mi2=party_index("malenia"); var hit_idx=-1
-  if mi2>=0 and mi2!=swallowed_idx and party[mi2].hp>0 and malenia_ultima_rounds>0:
-   hit_idx=mi2; dmg=apply_enemy_hit(mi2,dmg,e); log_lines.append("Ultima Lama: %s può bersagliare solo Malenia (%d danni)"%[e.name,dmg])
-  elif swallowed_idx!=0 and tank.hp>0 and tank.get("defend",false):
+  var hit_idx=-1
+  if swallowed_idx!=0 and tank.hp>0 and tank.get("defend",false):
    hit_idx=0; dmg=apply_enemy_hit(0,dmg,e,true); log_lines.append("Tank assorbe %d danni attenuati"%dmg)
   else:
    var target_idx=living[randi()%living.size()]; hit_idx=target_idx
@@ -4178,19 +4283,16 @@ func resolve_round():
   heal_party(party_talent_sum("regen")); log_lines.append("Talenti: party cura %s%% HP max"%str(party_talent_sum("regen")*100))
  if has_relic("regenerative_blood") and party_can_fight():
   heal_party(.01); log_lines.append("Regenerative Blood: party cura 1% HP max")
+ for e in enemies:
+  for dk in ["distortion_atk","distortion_hit","eternity_slow"]:
+   var tk=dk+"_turns"
+   if int(e.status.get(tk,0))>0:
+    e.status[tk]=int(e.status[tk])-1
+    if int(e.status[tk])<=0: e.status[dk]=0
+ wraith_consume(1.0 if firma("wraith",1) else 2.0,"a fine round")
  for h in party: h["defend"]=false
  for shi in shield_rounds.keys(): shield_rounds[shi]=maxi(0,int(shield_rounds[shi])-1)
  antidote_rounds=maxi(0,antidote_rounds-1)
- malenia_parry_count=0; malenia_guardia=false
- if malenia_ultima_rounds>0 and malenia_ultima_trigger_round<combat_round:
-  malenia_ultima_rounds-=1
-  if malenia_ultima_rounds<=0:
-   var mi3=party_index("malenia")
-   if mi3>=0 and party[mi3].hp>0:
-    party[mi3].hp=0; malenia_guaranteed_dead=true; queue_fx("hero_%d"%mi3,"ULTIMA LAMA · MORTE",Color(2,.45,.7),"heavy","",true)
-    log_lines.append("Ultima Lama: Malenia muore definitivamente (non rianimabile)"); on_hero_death(mi3)
-   else: malenia_guaranteed_dead=true
-  else: log_lines.append("Ultima Lama: Malenia immortale ancora %d turno"%malenia_ultima_rounds)
  if dante_devil and party.any(func(h): return h.id=="dante" and h.hp<=0):
   end_devil_form()
   if boss_index>=0: play_music(BOSSES[boss_index].music)
@@ -4223,7 +4325,7 @@ func palude_enemy_turn(e):
  if e.status.get("frozen",0)>0:
   e.status.frozen-=1; lightning_factor*=.70; log_lines.append("Congelato: danni del Divoratore -30% questo turno (boss)")
  if e.status.get("lightning",0)>0:
-  e.status.lightning-=1; lightning_factor*=(.60 if firma("nix",3) and party_index("nix")>=0 else .70); log_lines.append("Fulmine sul boss: danni del Divoratore -%d%% questo turno"%(40 if firma("nix",3) and party_index("nix")>=0 else 30))
+  e.status.lightning-=1; lightning_factor*=.70; log_lines.append("Elettro sul boss: danni del Divoratore -30% questo turno")
  var cycle=palude_attack_count%3; palude_attack_count+=1
  var atk_name=["Morso Devastante","Colpo di Zampa","Carica Brutale"][cycle]
  var dmg=int([27,24,32][cycle]*lightning_factor*enemy_damage_factor(e))
@@ -4235,10 +4337,8 @@ func palude_enemy_turn(e):
  if cycle==1:
   target_idx=living[0]
   for i in living: if party[i].hp<party[target_idx].hp: target_idx=i
- var mi4=party_index("malenia"); var tank_absorb=false
- if mi4>=0 and party[mi4].hp>0 and malenia_ultima_rounds>0 and mi4!=swallowed_idx:
-  target_idx=mi4; log_lines.append("Ultima Lama: il Divoratore può bersagliare solo Malenia")
- elif party[0].hp>0 and swallowed_idx!=0 and party[0].get("defend",false):
+ var tank_absorb=false
+ if party[0].hp>0 and swallowed_idx!=0 and party[0].get("defend",false):
   target_idx=0; tank_absorb=true
  var target=party[target_idx]
  dmg=apply_enemy_hit(target_idx,dmg,e,tank_absorb); log_lines.append("%s: %s colpisce %s per %d"%[e.name,atk_name,HEROES[target.id].name,dmg])
@@ -4282,29 +4382,38 @@ func nix_charge(amount):
   var ni=party_index("nix")
   for other in alive_enemies():
    var effects=0
-   for k in ["fire","poison","lightning","toxic"]:
+   for k in ["fire","poison","lightning"]:
     if other.status.get(k,0)>0: effects+=1
    var xdmg=int(hero_atk("nix")*pct*(1.0+.10*effects)*marked_mult(other))
    if other.get("palude",false): xdmg=max(1,int(xdmg*.65))
-   other.hp-=xdmg; queue_fx("enemy_%d"%enemies.find(other),"-%d CATALIZZATORE"%xdmg,Color(2,.8,.3),"heavy","hero_%d"%ni if ni>=0 else "",true)
+   other.hp-=xdmg; wraith_charge_damage(xdmg); queue_fx("enemy_%d"%enemies.find(other),"-%d CATALIZZATORE"%xdmg,Color(2,.8,.3),"heavy","hero_%d"%ni if ni>=0 else "",true)
    log_lines.append("Catalizzatore colpisce %s per %d danni (%d effetti sul nemico)"%[other.name,xdmg,effects])
    if other.hp<=0: on_enemy_killed(other,ni)
+func apply_nix_effect(e,k,source):
+ if e==null or e.hp<=0 or not nix_alive(): return
+ e.status[k]=maxi(nix_duration(),int(e.status.get(k,0)))
+ var detail="danni subiti +%d%%"%(8 if firma("nix",1) else 5) if k=="fire" else "-%d%% HP massimi a turno"%(4 if firma("nix",1) else 3) if k=="poison" else "salta azione, miniboss/boss -30%% danni"
+ log_lines.append("%s: %s su %s per %d turni (%s)"%[source,nix_status_name(k),e.name,nix_duration(),detail])
+ queue_fx("enemy_%d"%enemies.find(e),nix_status_name(k).to_upper(),Color(2,.65,.3) if k=="fire" else Color(1.3,2,.6) if k=="poison" else Color(.65,.9,2),"hit","hero_%d"%party_index("nix"))
+ nix_charge(1)
+ var es=expedition_state(); es["nix_effects"]=int(es.get("nix_effects",0))+1
+ if firma("nix",2) and int(es.nix_effects)%2==0:
+  log_lines.append("Catalizzatore Instabile: +1 carica extra (ogni 2 effetti alchemici applicati)"); nix_charge(1)
+ log_lines.append("Catalizzatore: %d/5 cariche"%int(expedition_state().get("nix_catalyst",0)))
+func nix_random_kind():
+ return ["fire","poison","lightning"][randi()%3]
+func nix_reaction_roll(e,source):
+ if e==null or e.hp<=0 or not nix_alive(): return
+ if randf()<.20: apply_nix_effect(e,nix_random_kind(),"Reazioni Alchemiche 20%% da attacco di %s"%source)
 func apply_nix(e,face):
  var vials=3 if face=="6" and firma("nix",4) else 2 if face=="6" else 1
- var kinds=["fire","poison","lightning"]
  for v in vials:
-  if e.hp<=0: return
-  var applied=[]
-  if randf()<.01: applied=kinds.duplicate()
-  else: applied=[kinds[randi()%3]]
-  for k in applied:
-   e.status[k]=maxi(nix_duration(),int(e.status.get(k,0)))
-   log_lines.append("Fiala di Nix: %s su %s per %d round%s"%[nix_status_name(k),e.name,nix_duration()," (1%: tutte e tre le fiale!)" if applied.size()==3 else ""])
-   nix_charge(1)
+  if e.hp<=0 or not nix_alive(): return
+  var roll=randf(); var triple_chance=.10 if firma("nix",3) else .01
+  var applied=["fire","poison","lightning"] if roll<triple_chance else [nix_random_kind()]
+  if applied.size()==3: log_lines.append("Reazione Tripla (%d%%): Fuoco, Veleno ed Elettro insieme su %s"%[int(triple_chance*100),e.name])
+  for k in applied: apply_nix_effect(e,k,"Fiala di Nix")
   var es=expedition_state(); es["nix_vials"]=int(es.get("nix_vials",0))+1
-  if firma("nix",2) and int(es.nix_vials)%2==0:
-   log_lines.append("Veleno Concentrato: +1 carica extra al Catalizzatore (ogni 2 fiale)"); nix_charge(1)
-  log_lines.append("Catalizzatore: %d/5 cariche"%int(expedition_state().get("nix_catalyst",0)))
 # XP account Lordran tarata sul percorso: Caverna+quest -> Lv3, Palude1 Lv3, Campanaro Lv4 -> Lv5,
 # Castello Piccolo -> Lv6, Palude2 Lv6, Chiesa -> Lv7, Sacerdotessa Lv7 -> Lv8, Ponte Lv8,
 # Giga Castello -> Lv9, Aurelian Lv9 -> Lv10 (max Lordran). Ripetizioni: meta' XP.
@@ -4319,6 +4428,7 @@ func lordran_combat_xp(defeated,is_elite):
  return 70 if is_boss_combat() else 45 if combat_is_miniboss and not is_elite else 35 if is_elite else 15+defeated*5
 func combat_won():
  if victory_active: return
+ wraith_consume(2.0 if firma("wraith",1) else 5.0,"tra un combattimento e l'altro")
  end_devil_form()
  arsene_after_combat()
  if betrayal_active: betrayal_active=false; betrayal_heroes=[]; sync_relic_maxhp()
@@ -4424,9 +4534,9 @@ func combat_won():
   var heal_msg=""
   if rf%10==0:
    for h in party:
-    if not (h.id=="malenia" and malenia_guaranteed_dead): h.hp=h.maxhp
+    h.hp=h.maxhp
    if julian_party_member()!=null: expedition_state()["arsene_hp"]=arsene_maxhp()
-   heal_msg="Checkpoint piano %d: cura piena e rianima tutti%s. Estus non ricaricata (solo Veyrath)."%[rf," tranne Malenia, morta definitivamente da Ultima Lama" if malenia_guaranteed_dead else ""]
+   heal_msg="Checkpoint piano %d: cura piena e rianima tutti. Estus non ricaricata (solo Veyrath)."%rf
   else:
    heal_party(.15)
    if arsene_active(): expedition_state()["arsene_hp"]=mini(arsene_maxhp(),arsene_hp()+int(round(arsene_maxhp()*.15)))
@@ -4441,13 +4551,24 @@ func combat_won():
  # le reliquie temporanee esistono solo nel River (river_offer_relic a fine piano).
  save_game(); victory_active=true; show_combat()
 func defeat():
+ if party.size()==3 and party_index("cassia")>=0 and not party.any(func(h): return h.hp>0) and not bool(expedition_state().get("cassia_paradox_used",false)):
+  expedition_state()["cassia_paradox_used"]=true; resolving=false; resolution_poses={}; pending_fx=[]
+  var pct=1.0 if firma("cassia",1) else .50
+  for h in party: h.hp=maxi(1,int(round(h.maxhp*pct)))
+  swallowed_idx=-1; swallowed_until_round=-1; swallowed_pct=0
+  log_lines.append("PARADOSSO TEMPORALE! Cassia riavvolge il wipe: tutto il party rianima al %d%% HP massimi (1 volta per %s, anche con Cassia caduta)"%[int(pct*100),"discesa River" if combat_context=="river" else "spedizione"])
+  if firma("cassia",4):
+   for e in alive_enemies(): e.status["eternity_slow"]=30; e.status["eternity_slow_turns"]=2
+   log_lines.append("Eternità: tutti i nemici infliggono -30% danni per 2 turni dopo il Paradosso")
+  for i in party.size(): queue_fx("hero_%d"%i,"PARADOSSO %d%%"%int(pct*100),Color(.65,.9,2),"heal","",true)
+  combat_round+=1; roll_dice(); show_combat(); return
  end_devil_form()
  if combat_context=="river":
   resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose"); ensure_river()
   var run=river_run(); run["defeat_floor"]=river_combat_floor; run["defeat_relics"]=expedition_state().relics.size()
   end_river_run(); show_river_defeat(); return
  resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose"); swallowed_idx=-1; swallowed_until_round=-1; swallowed_pct=0
- var es=expedition_state(); sync_relic_maxhp(true); var kept_gold=int(es.unsecured_gold); var kept_shards=int(es.unsecured_shards); state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es); es.active=false; state.expedition=false; state.floor=0; party=[]; betrayal_active=false; betrayal_heroes=[]; save_game()
+ var es=expedition_state(); sync_relic_maxhp(true); var kept_gold=int(es.unsecured_gold); var kept_shards=int(es.unsecured_shards); state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["nix_catalyst"]=0; es["nix_vials"]=0; es["nix_effects"]=0; clear_run_progression(es); es.active=false; state.expedition=false; state.floor=0; party=[]; betrayal_active=false; betrayal_heroes=[]; save_game()
  clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("La spedizione finisce qui: livelli eroe, Stelle Gialle e Patto azzerati, nodi Lordran da rigiocare dalla Macroarea 1.\nMantieni tutto: XP account, Stelle Nere, %d oro e %d Schegge guadagnati nella run."%[kept_gold,kept_shards]); button("Veyrath",show_town)
 func victory():
  var got=extract_loot(); state.floor=0; save_game(); clear_screen("Lordran conquistata","res://assets/backgrounds/throne.jpg"); label("Aurelian è caduto."); button("Veyrath",show_town)
