@@ -479,7 +479,7 @@ var world_restored=false; var draft_role=0; var combat_context="dungeon"; var cu
 var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var intro_player:VideoStreamPlayer; var intro_skip:Button; var transitioning=false; var draft_choices=[]; var draft_saved_choices={}; var party=[]; var estus_menu_open=false; var estus_return=Callable(); var estus_message=""; var advance_confirm=Callable(); var advance_confirm_text=""; var advance_return=Callable(); var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var swallowed_pct=0; var swallow_action_round=-1; var spit_action_round=-1; var palude_attack_count=0; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_icons=[]; var victory_continue=Callable(); var combat_first_attack_used=false; var combat_frost_used=false; var combat_amulet_used=false; var combat_loaded_used=0; var combat_phoenix_used=false; var last_debt_paid=0; var combat_kills=0; var resilience_stacks=0; var phoenix_tear_used={}; var immortal_used={}; var kings_used=false; var fate_bonus=0.0; var last_wish_active=false; var reality_pending=false
 var estus_users={}; var estus_pick_user=false; var estus_pick_target=-1; var dice_panel_open=false; var boss_heals_used=0
 # Kit reali DPS (Firma veri): stato combattimento
-var dante_style=0; var dante_finale_used=false; var dante_attack_seq=0; var dante_devil_base_maxhp=0; var dante_devil_film=false; var malenia_parry_count=0; var malenia_next_bonus=0.0; var malenia_both100=false; var malenia_guardia=false; var malenia_ultima_used=false; var malenia_ultima_rounds=0; var malenia_ultima_trigger_round=-1; var malenia_guaranteed_dead=false; var arsene_shield_used=false; var arsene_revive_used=false; var julian_turn_damage=0; var altair_combo=0; var altair_invis_attacks=0; var altair_invis_expires=false; var malenia_counter=0; var malenia_counter_round=-1; var deathwing_fury=0.0; var wraith_second_life_used=false; var wraith_apotheosis_healed=false
+var dante_style=0; var dante_finale_used=false; var dante_attack_seq=0; var dante_devil_base_maxhp=0; var dante_devil_film=false; var malenia_parry_count=0; var malenia_next_bonus=0.0; var malenia_both100=false; var malenia_guardia=false; var malenia_ultima_used=false; var malenia_ultima_rounds=0; var malenia_ultima_trigger_round=-1; var malenia_guaranteed_dead=false; var arsene_shield_used=false; var arsene_revive_used=false; var julian_turn_damage=0; var altair_combo=0; var altair_invis_attacks=0; var altair_invis_expires=false; var malenia_counter=0; var malenia_counter_round=-1; var deathwing_fury=0.0; var wraith_second_life_used=false; var wraith_apotheosis_healed=false; var pharos_lunar=0; var pharos_bear_turns=0; var tribilion_orchestra=5.0; var vesper_pact_until=-1; var vesper_communion_healed=0; var tyrande_shield_until=-1
 func apply_ui_theme():
  # Tema globale DICES: nero/blu notte + oro, coerente su ogni schermata.
  var th=Theme.new(); th.default_font_size=24
@@ -759,6 +759,7 @@ func expedition_state():
  if not state.expedition_state.has("active"): state.expedition_state["active"]=state.get("expedition",false)
  if not state.expedition_state.has("arsene_hp"): state.expedition_state["arsene_hp"]=-1
  if not state.expedition_state.has("cassia_paradox_used"): state.expedition_state["cassia_paradox_used"]=false
+ if not state.expedition_state.has("tyrande_mass_used"): state.expedition_state["tyrande_mass_used"]=false
  if not PACTS.has(state.expedition_state.get("pact","")) and state.expedition_state.get("pact","")!="none": state.expedition_state["pact"]="" # "none" e' una scelta valida e immutabile in run (fix v91)
  return state.expedition_state
 # --- Run roguelike Lordran (Fase 1, 1 gennaio 2027) ---
@@ -780,7 +781,7 @@ func reset_run_nodes():
  state["macro3_floor_cleared"]=0; state["macro3_cleared"]=false
 func clear_run_progression(es):
  es["hero_levels"]={}; es["yellow_stars"]=0; es["yellow_nodes"]=[]
- es["arsene_absorbed_hp"]=0.0; es["arsene_absorbed_atk"]=0.0; es["arsene_hp"]=-1; es["servo_pct"]=0; es["cassia_paradox_used"]=false; es["nix_catalyst"]=0; es["nix_vials"]=0; es["nix_effects"]=0; es["wraith_ampolla"]=0.0; es["wraith_damage_pool"]=0.0
+ es["arsene_absorbed_hp"]=0.0; es["arsene_absorbed_atk"]=0.0; es["arsene_hp"]=-1; es["servo_pct"]=0; es["cassia_paradox_used"]=false; es["tyrande_mass_used"]=false; es["nix_catalyst"]=0; es["nix_vials"]=0; es["nix_effects"]=0; es["wraith_ampolla"]=0.0; es["wraith_damage_pool"]=0.0
 func combat_node_key():
  match combat_context:
   "cave": return "cave_%d"%cave_room
@@ -1094,6 +1095,7 @@ func wraith_text():
  if c>=th[3]: active.append("Apoteosi")
  return "Ampolla %.0f/100 (+%.1f%% danni Wraith, tetto +30%%)%s · Seconda Vita %s"%[c,minf(30.0,c*.3),(" · "+(", ".join(active))) if active.size()>0 else "",("pronta (Ampolla >=%d%%)"%(10 if firma("wraith",3) else 15)) if not wraith_second_life_used and c>=(10 if firma("wraith",3) else 15) else "usata in questo fight" if wraith_second_life_used else "non pronta"]
 func wraith_charge_damage(amount):
+ vesper_communion(amount)
  if amount<=0 or not wraith_in_party() or enemies.is_empty(): return
  var es=expedition_state(); var before=wraith_charge(); var pool=float(es.get("wraith_damage_pool",0.0))+float(amount)
  var step=12.0 if firma("wraith",0) else 15.0; var gained=int(pool/step)
@@ -1116,6 +1118,59 @@ func wraith_consume(amount,when):
  if not wraith_in_party(): return
  var es=expedition_state(); var before=wraith_charge(); es["wraith_ampolla"]=maxf(0.0,before-amount)
  if before>0: log_lines.append("Ampolla delle Anime consuma %d%% %s: %.0f/100"%[int(amount),when,wraith_charge()])
+# Kit Support (Salvatore 1 gennaio 2027): Pharos/Tribilion/Tyrande/Vesper.
+func pharos_threshold(): return 2 if firma("pharos",0) else 3
+func pharos_alive(): var i=party_index("pharos"); return i>=0 and party[i].hp>0 and i!=swallowed_idx
+func pharos_bear_active(): return pharos_bear_turns>0 and party_index("pharos")>=0
+func tribilion_alive(): var i=party_index("tribilion"); return i>=0 and party[i].hp>0 and i!=swallowed_idx
+func orchestra_bonus(): return tribilion_orchestra/100.0 if tribilion_alive() else 0.0
+func orchestra_growth(): return 4.5 if firma("tribilion",1) else 3.5
+func vesper_alive(): var i=party_index("vesper"); return i>=0 and party[i].hp>0 and i!=swallowed_idx
+func vesper_pact_active(): return vesper_alive() and combat_round<vesper_pact_until
+func tyrande_shield_active(): return combat_round<tyrande_shield_until
+func support_defending(id):
+ var i=party_index(id)
+ return i>=0 and party[i].hp>0 and i!=swallowed_idx and assigned.has(i) and dice[assigned[i]]=="Difendi"
+func effective_face(hi,face):
+ if hi>=0 and hi<party.size() and party[hi].id=="pharos" and firma("pharos",4) and face in ["2","3","4","5","6"]:
+  return str(mini(6,int(face)+1))
+ return face
+func apply_blood_mark(e,sovereign=true):
+ if e==null or e.hp<=0: return
+ var pct=20 if firma("vesper",0) else 15
+ e.status["blood_mark"]=2; e.status["blood_mark_pct"]=pct
+ queue_fx("enemy_%d"%enemies.find(e),"MARCHIO +%d%%"%pct,Color(2,.3,.45),"hit","hero_%d"%party_index("vesper"),true)
+ log_lines.append("Marchio Ematico su %s: subisce +%d%% danni da tutti gli attacchi per 2 turni"%[e.name,pct])
+ if sovereign and firma("vesper",4):
+  var others=alive_enemies().filter(func(x): return x!=e)
+  if not others.is_empty():
+   log_lines.append("Sovranità Ematica: Marchio applica anche Catene Ematiche a un secondo nemico")
+   apply_blood_chains(others[randi()%others.size()],false)
+func apply_blood_chains(e,sovereign=true):
+ if e==null or e.hp<=0: return
+ var pct=30 if firma("vesper",3) else 25
+ e.status["blood_chains"]=2; e.status["blood_chains_pct"]=pct
+ queue_fx("enemy_%d"%enemies.find(e),"CATENE -%d%%"%pct,Color(1.6,.35,.8),"defend","hero_%d"%party_index("vesper"),true)
+ log_lines.append("Catene Ematiche su %s: infligge -%d%% danni per 2 turni"%[e.name,pct])
+ if sovereign and firma("vesper",4):
+  var others=alive_enemies().filter(func(x): return x!=e)
+  if not others.is_empty():
+   log_lines.append("Sovranità Ematica: Catene applica anche Marchio Ematico a un secondo nemico")
+   apply_blood_mark(others[randi()%others.size()],false)
+func vesper_communion(amount):
+ if amount<=0 or not vesper_alive() or enemies.is_empty(): return
+ var target=-1; var lowest=2.0
+ for i in party.size():
+  if party[i].hp>0 and i!=swallowed_idx:
+   var frac=float(party[i].hp)/maxf(1.0,float(party[i].maxhp))
+   if frac<lowest: lowest=frac; target=i
+ if target<0: return
+ var cap=int(round(party[target].maxhp*(.15 if firma("vesper",1) else .10)))
+ var heal=mini(mini(int(amount*.10),cap-vesper_communion_healed),party[target].maxhp-party[target].hp)
+ if heal<=0: return
+ vesper_communion_healed+=heal; party[target].hp+=heal
+ queue_fx("hero_%d"%target,"+%d COMUNIONE"%heal,Color(2,.45,.6),"heal","hero_%d"%party_index("vesper"))
+ log_lines.append("Comunione Cremisi: 10%% dei danni degli alleati cura %s di %d HP (tetto %d%% HP max a round, curati %d/%d)"%[HEROES[party[target].id].name,heal,15 if firma("vesper",1) else 10,vesper_communion_healed,cap])
 func kit_text(h):
  match h.id:
   "julian": return "Scarica Abissale %d nemici · Marchio -10%% HP max / -%d%% danni · Arsené HP %d/%d ATK %s (assorbito +%d HP/+%s ATK)"%[3 if firma("julian",0) else 2,mark_damage_down_pct(),maxi(0,arsene_hp()),arsene_maxhp(),str(snappedf(arsene_atk(),.1)),int(round(arsene_absorbed_hp())),str(snappedf(arsene_absorbed_atk(),.1))]
@@ -1126,6 +1181,10 @@ func kit_text(h):
   "deathwing": return "Furia +%d%% danni (tetto +%d%%)%s%s"%[int(round(deathwing_fury*100)),int(deathwing_fury_cap()*100)," · Istinto -%d%% subiti"%(35 if firma("deathwing",1) else 25) if h.hp<h.maxhp*.4 else ""," · Fame lifesteal %d%%"%(35 if firma("deathwing",2) else 25) if h.hp<h.maxhp*.2 else ""]
   "cassia": return "Distorsione · Paradosso %s (rianima party %d%%)"%["usato" if bool(expedition_state().get("cassia_paradox_used",false)) else "pronto",100 if firma("cassia",1) else 50]
   "wraith": return wraith_text()
+  "pharos": return ("ORSO LUNARE %d turni · attacco %d%% puro%s · Cura self 15%% · Difendi -50%% self"%[pharos_bear_turns,210 if firma("pharos",1) else 180," +25% ATK" if firma("pharos",3) else ""]) if pharos_bear_active() else "Contatore Lunare %d/%d · alleati +%d%% danni · Cura party 10%%"%[pharos_lunar,pharos_threshold(),15 if firma("pharos",2) else 10]
+  "tribilion": return "Orchestra +%s%% danni party (max +30%%, +%s%%/round) · attacco %d%%"%[str(snappedf(tribilion_orchestra,.5)).replace(".",","),str(orchestra_growth()).replace(".",","),150 if tribilion_orchestra>=30.0 and firma("tribilion",4) else 130 if firma("tribilion",0) else 120]
+  "tyrande": return "Cura party %d%% rianima %d%% · Mass Resurrect %s%s"%[13 if firma("tyrande",0) else 10,65 if firma("tyrande",1) else 50,"usato" if bool(expedition_state().get("tyrande_mass_used",false)) else "pronto"," · protezione -20% subiti" if tyrande_shield_active() else ""]
+  "vesper": return "Marchio +%d%% subiti · Comunione 10%% danni in cura · Patto %s · Cura self 25%%+Patto"%[20 if firma("vesper",0) else 15,"attivo +%d%% danni party"%(20 if firma("vesper",2) else 15) if vesper_pact_active() else "non attivo"]
  return ""
 func enemy_status_text(e):
  var parts=[]
@@ -1138,6 +1197,8 @@ func enemy_status_text(e):
  if e.status.get("frozen",0)>0: parts.append("Congelato")
  if cassia_slow_pct(e)>0: parts.append("Distorsione -%d%% danni"%cassia_slow_pct(e))
  if float(e.get("marcescenza_total",0.0))>0: parts.append("Marcescenza -%d%% HP max"%int(round(float(e.marcescenza_total)*100)))
+ if int(e.status.get("blood_mark",0))>0: parts.append("Marchio Ematico +%d%% subiti (%d)"%[int(e.status.get("blood_mark_pct",15)),int(e.status.blood_mark)])
+ if int(e.status.get("blood_chains",0))>0: parts.append("Catene Ematiche -%d%% danni (%d)"%[int(e.status.get("blood_chains_pct",25)),int(e.status.blood_chains)])
  return ("\n"+" · ".join(parts)) if parts.size()>0 else ""
 func talent_sum(id,code):
  var total=0.0
@@ -1165,7 +1226,7 @@ func evolution_text(id):
  if lv>=10: return "Primo potenziamento sbloccabile (account 10)"
  return "Forma base"
 func talent_desc(id,b,t):
- if b==0 and id in ["julian","altair","dante","nix","malenia","deathwing","cassia","wraith"]:
+ if b==0 and id in ["julian","altair","dante","nix","malenia","deathwing","cassia","wraith","pharos","tribilion","tyrande","vesper"]:
   var firma_desc={
    "julian":["Marchio Universale: a inizio combattimento il Marchio va su TUTTI i nemici (HP massimi -10%, danni inflitti -15%) e Scarica Abissale colpisce 3 nemici (100%/70%/70%) invece di 2.","Scudo (non-)umano: una volta per combattimento, quando un compagno (Julian incluso) sta per subire danni fatali, Arsené intercetta tutto il danno al suo posto e può morire.","Marchio della Condanna: i nemici Marchiati infliggono -25% danni invece di -15% (HP massimi sempre -10%).","Fame Demoniaca: Arsené assorbe il 5% delle statistiche totali dei nemici Marchiati uccisi invece del 3% (boss una volta sola, tetto +100% statistiche base).","Rianimazione Demoniaca: una volta per combattimento, la faccia Cura di Julian su se stesso (5% HP max) rianima anche Arsené al 30% HP max, oltre alla rianimazione post-combattimento al 10%."],
    "altair":["Esecuzione: l'attacco numerico di Altair elimina subito un nemico non boss sotto il 5% dei suoi HP massimi.","Assassino nell'Ombra: quando Altair uccide un nemico, diventa invisibile per il prossimo attacco (critico x2; scade se l'azione successiva non è numerica).","Colpo Letale: i critici da invisibile salgono da x2 a x2,5.","Fantasma: la soglia Combo per l'invisibilità automatica scende da 12 a 9 punti.","Morte Silenziosa: attaccando da invisibile, Altair esegue un secondo attacco automatico al 50% dei danni del primo, sullo stesso bersaglio o sul nemico con meno HP se è morto."],
@@ -1174,6 +1235,10 @@ func talent_desc(id,b,t):
    "malenia":["Marcescenza Profonda: danno puro della Marcescenza 7% HP massimi base invece di 5%.","Lama della Decadenza: Marcescenza ogni 2 attacchi a segno invece di ogni 3.","Fiore della Marcescenza: degradazione HP massimi 8% per applicazione invece di 5% (tetto 25% miniboss/boss, 40% normali).","Contrattacco Completo: Difendi riduce i danni ricevuti del 50% e contrattacca al 100% ATK (1 volta per round).","Dea della Marcescenza: a ogni applicazione, attacco automatico extra al 100% ATK sullo stesso bersaglio, senza incrementare il contatore."],
    "deathwing":["Sangue Bollente: Furia +8% danni per attacco invece di +5%, tetto +80% invece di +50%.","Pelle di Drago: Istinto di Sopravvivenza sotto 40% HP riduce i danni ricevuti del 35% invece di 25%.","Sete Insaziabile: Fame di Sangue sotto 20% HP lifesteal 35% invece di 25%.","Berserker: sotto 20% HP, +25% danni inflitti.","Apocalisse Draconica: sotto 10% HP, attacchi a danno finale doppio."],
    "wraith":["Ampolla Capiente: Ampolla +1% ogni 12 danni inflitti dal party invece di ogni 15.","Consumo Lento: Ampolla consuma 1% a round e 2% tra un combattimento e l'altro invece di 2% e 5%.","Soglie Anticipate: soglie Ampolla 20/40/60/85% invece di 25/50/75/95%.","Seconda Vita Rinnovata: Seconda Vita richiede Ampolla almeno 10% invece di 15% e rianima al 60% HP massimi invece di 40%.","Apoteosi Suprema: Apoteosi alleati +20% danni invece di +15%, cura Wraith 40% HP massimi invece di 25%; Manifestazione -30% danni ricevuti invece di -20%."],
+   "pharos":["Luna Crescente: soglia Contatore Lunare 2 risultati 6 del party invece di 3 per trasformarsi in Orso.","Artigli Lunari: attacco Orso 210% ATK danno puro invece di 180%.","Benedizione della Luna: in forma druida gli alleati infliggono +15% danni invece di +10%.","Istinto Predatorio: in forma Orso Pharos ha +25% ATK.","Intuizione Lunare: i risultati numerici di Pharos aumentano di +1, massimo 6 (un 5 diventa 6 e alimenta il Contatore Lunare)."],
+   "tribilion":["Voce Potenziata: Nota Stonata 130% ATK invece di 120%.","Crescendo: Orchestra cresce +4,5% a round invece di +3,5% (massimo sempre +30%).","Bis Straordinario: ogni 6 di un alleato dà 2 round extra di crescita Orchestra invece di 1.","Armonia Protettiva: Difendi mitiga il 15% dei danni del party invece del 10% (e cura Tribilion 5% HP max).","Gran Finale: con Orchestra al massimo +30%, Nota Stonata infligge 150% ATK."],
+   "tyrande":["Luce Benedetta: Cura party 13% HP massimi invece di 10%.","Mani della Dea: alleati rianimati con Cura tornano al 65% HP massimi invece di 50%.","Protezione Divina: Difendi mitiga il 15% dei danni del party invece del 10%.","Grazia Celestiale: la Cura di Tyrande rimuove anche Veleno e Veleno Pesante dagli alleati.","Resurrezione Suprema: dopo Mass Resurrect il party subisce -20% danni per 2 turni."],
+   "vesper":["Sangue Corrotto: Marchio Ematico fa subire +20% danni invece di +15% per 2 turni.","Trasfusione Superiore: tetto Comunione Cremisi 15% HP massimi del bersaglio a round invece di 10%.","Patto Sanguinario: Patto Cremisi party +20% danni invece di +15% per 2 turni.","Legame Mortale: Catene Ematiche -30% danni inflitti invece di -25% per 2 turni.","Sovranità Ematica: applicando Marchio o Catene, l'altra abilità va automaticamente a un secondo nemico casuale vivente, senza catene infinite."],
    "cassia":["Tempo Dilatato: Distorsione da attacco Cassia -20% danni nemico per 2 turni invece di -15%.","Paradosso: al wipe il party rianima al 100% HP massimi invece di 50% (1 volta per spedizione/discesa).","Secondi Rubati: +40% danni Cassia contro nemici già rallentati invece di +25%.","Regressione Perfetta: Difendi riduce i danni ricevuti del 75% invece di 50%, proteggendo il party.","Eternità: dopo Paradosso Temporale, tutti i nemici infliggono -30% danni per 2 turni."]}
   return firma_desc[id][t]
  var node=TALENT_TREES[id].branches[b][1][t]; var code=node[1]; var v=float(node[2]); var pct=int(round(v*100)); var nm=HEROES[id].name
@@ -1319,6 +1384,9 @@ func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
   if face in ["2","3"]: m+=talent_sum(tid,"dmg_dielow")
   if party[hi].hp<party[hi].maxhp*.5: m+=talent_sum(tid,"dmg_selflow")
   if tid=="dante": m+=dante_style*dante_style_pct()
+  if pharos_alive() and not pharos_bear_active() and tid!="pharos": m+=.15 if firma("pharos",2) else .10
+  m+=orchestra_bonus()
+  if vesper_pact_active(): m+=.20 if firma("vesper",2) else .15
   if tid=="deathwing": m+=deathwing_fury+(.25 if firma("deathwing",3) and party[hi].hp<party[hi].maxhp*.2 else 0.0)
   if wraith_in_party():
    if tid=="wraith": m+=minf(.30,wraith_charge()*.003)+(.10 if wraith_charge()>=wraith_thresholds()[0] else 0.0)
@@ -1366,6 +1434,11 @@ func incoming_mult(hi=-1):
  if is_boss_combat() or combat_is_miniboss: m*=1.0-minf(.30,rune_sum("incoming_boss"))
  for bhi in assigned.keys():
   if assigned_die_id(bhi)=="bell" and dice[assigned[bhi]]=="Difendi": m*=.90; break
+ if support_defending("tribilion"): m*=.85 if firma("tribilion",3) else .90
+ if support_defending("tyrande"): m*=.85 if firma("tyrande",2) else .90
+ if support_defending("vesper"): m*=.90
+ if support_defending("pharos") and not pharos_bear_active() and hi!=party_index("pharos"): m*=.85
+ if tyrande_shield_active(): m*=.80
  if hi>=0 and hi<party.size():
   m*=1.0-minf(.40,talent_sum(party[hi].id,"incoming"))
   if party[hi].hp<party[hi].maxhp*.5: m*=1.0-minf(.40,talent_sum(party[hi].id,"incoming_low"))
@@ -1381,6 +1454,7 @@ func enemy_damage_factor(e):
  var m=1.0-minf(.30,party_talent_sum("enemy_down"))
  if is_marked(e): m*=1.0-mark_damage_down_pct()/100.0
  if cassia_slow_pct(e)>0: m*=1.0-cassia_slow_pct(e)/100.0
+ if int(e.status.get("blood_chains",0))>0: m*=1.0-int(e.status.get("blood_chains_pct",25))/100.0
  var lf=float(e.get("lightning_factor",1.0)); e["lightning_factor"]=1.0; m*=lf
  if has_relic("chains_of_hell"): m*=.80
  if has_pact("devourer"): m*=1.25
@@ -1488,6 +1562,7 @@ func apply_enemy_hit(hi,dmg,attacker,tank_absorb=false):
   elif target.id=="nix": factor=.60
   elif target.id=="malenia": factor=.50 if firma("malenia",3) else 1.0
   elif target.id=="cassia": factor=.25 if firma("cassia",3) else .50
+  elif target.id=="pharos" and pharos_bear_active(): factor=.50
   if target.id=="julian" and arsene_active():
    var arsene_dmg=int(dmg*incoming_mult(hi))
    log_lines.append("Julian Difendi: Arsené prende il 100%% dei danni diretti al posto di Julian, Julian subisce 0")
@@ -1542,10 +1617,10 @@ func start_combat_relics():
  combat_first_attack_used=false; combat_frost_used=false; combat_amulet_used=false; combat_loaded_used=0; combat_phoenix_used=false; combat_kills=0; resilience_stacks=0; phoenix_tear_used={}; immortal_used={}; kings_used=false; fate_bonus=0.0; last_wish_active=false; reality_pending=has_relic("reality_fracture")
  boss_heals_used=0; shield_rounds={}; antidote_rounds=0; item_used_round=-1; extra_rerolls=0; item_panel_open=false; phoenix_die_used=false; rune_survive_used=false; rune_revive_used=false; eternity_used=false; eternity_choosing=false; ensure_dice(); log_lines.append("Dadi equipaggiati: "+equipped_dice_text()); log_lines.append(rune_text())
  altair_combo=0; altair_invis_attacks=0; altair_invis_expires=false
- dante_style=0; dante_finale_used=false; dante_attack_seq=0; dante_devil_film=false; malenia_counter=0; malenia_counter_round=-1; deathwing_fury=0.0; wraith_second_life_used=false; wraith_apotheosis_healed=false
+ dante_style=0; dante_finale_used=false; dante_attack_seq=0; dante_devil_film=false; malenia_counter=0; malenia_counter_round=-1; deathwing_fury=0.0; wraith_second_life_used=false; wraith_apotheosis_healed=false; pharos_lunar=0; pharos_bear_turns=0; tribilion_orchestra=5.0; vesper_pact_until=-1; vesper_communion_healed=0; tyrande_shield_until=-1
  setup_julian_combat()
  for h in party:
-  if h.id in ["julian","altair","dante","nix","malenia","deathwing","cassia","wraith"]: log_lines.append("%s: %s"%[HEROES[h.id].name,kit_text(h)])
+  if h.id in ["julian","altair","dante","nix","malenia","deathwing","cassia","wraith","pharos","tribilion","tyrande","vesper"]: log_lines.append("%s: %s"%[HEROES[h.id].name,kit_text(h)])
  if betrayal_active: betrayal_active=false; betrayal_heroes=[]; sync_relic_maxhp()
  if combat_context!="river" and PACTS.has(expedition_state().get("pact","")): log_lines.append(pact_text())
  if has_relic("eclipse"):
@@ -2494,10 +2569,10 @@ const TALENT_TREES={
  "deathwing":{"branches":[["Firma — Furia Sanguinaria",[["Sangue Bollente","firma",0],["Pelle di Drago","firma",0],["Sete Insaziabile","firma",0],["Berserker","firma",0],["Apocalisse Draconica","firma",0]]],["Difesa — Pelle Corazzata",[["Pelle Corazzata","incoming",0.08],["Tank Evoluto","incoming_party",0.08],["Massa Inarrestabile","maxhp",0.1],["Furia Difensiva","incoming_low",0.15],["Muro Vivente","incoming_party",0.1]]],["Maestria — Sete",[["Sete","lifesteal",0.06],["Uccisione","kill_heal",0.08],["Sete Profonda","lifesteal",0.08],["Predatore","dmg_low",0.1],["Divoratore","dmg_exec",0.18]]]],"capstone":["Berserker Supremo","Furia totale a costo di sangue: +30% danni di DeathWing e -10% danni subiti.",0.3]},
  "cassia":{"branches":[["Firma — Distorsione Temporale",[["Tempo Dilatato","firma",0],["Paradosso","firma",0],["Secondi Rubati","firma",0],["Regressione Perfetta","firma",0],["Eternità","firma",0]]],["Difesa — Tempo",[["Velo Cronale","incoming_party",0.06],["Velo Lungo","incoming",0.1],["Velo Cronale","dodge",0.08],["Velo di Massa","enemy_down",0.08],["Difesa Cronale","incoming_low",0.15]]],["Maestria — Paradosso",[["Secondo Tempo","heal",0.1],["Secondo Respiro","regen",0.01],["Turno Rubato","dmg_early",0.12],["Destino Riscritto","kill_heal",0.08],["Cronostasi","dmg",0.1]]]],"capstone":["Cronostasi Suprema","Paradosso e Distorsione al limite: +25% danni di Cassia e -10% danni subiti.",0.25]},
  "wraith":{"branches":[["Firma — Ampolla delle Anime",[["Ampolla Capiente","firma",0],["Consumo Lento","firma",0],["Soglie Anticipate","firma",0],["Seconda Vita Rinnovata","firma",0],["Apoteosi Suprema","firma",0]]],["Difesa — Velo",[["Velo","incoming",0.08],["Forma Caduta","incoming_low",0.15],["Seconda Vita","kill_heal",0.08],["Spettro Intangibile","dodge",0.1],["Velo Assoluto","incoming_party",0.08]]],["Maestria — Apoteosi",[["Decadimento Lento","regen",0.01],["Soglia Abbassata","dmg_early",0.1],["Apoteosi","dmg_die6",0.18],["Eco Spettrale","reflect",0.15],["Mietitore","dmg_exec",0.2]]]],"capstone":["Grido dell'Abisso","Party potenziato dall'Ampolla: +30% danni di Wraith e -10% danni subiti.",0.3]},
- "pharos":{"branches":[["Firma — Orso",[["Orso Potente","dmg_late",0.12],["Forma Rapida","dmg_early",0.08],["Orso Lunare","maxhp",0.1],["Ultimo Turno","dmg_boss",0.18],["Apice Lunare","dmg_exec",0.2]]],["Difesa — Elfo",[["Elfo Guaritore","heal",0.1],["Corteccia","incoming",0.08],["Radici Protettive","incoming_party",0.06],["Rigenerazione Naturale","regen",0.015],["Guardiano della Foresta","incoming_low",0.15]]],["Maestria — Druido",[["Druido","heal",0.12],["Esausto Ridotto","dmg",0.06],["Revive Naturale","kill_heal",0.06],["Sinergia Selvaggia","tris",0.08],["Cuore della Foresta","start_heal",0.1]]]],"capstone":["Apice Lunare Supremo","Attacco finale dell'Orso: +30% danni di Pharos e -10% danni subiti.",0.3]},
- "tribilion":{"branches":[["Firma — Orchestra",[["Orchestra","dmg_late",0.1],["Assolo","dmg",0.06],["Orchestra Piena","tris",0.1],["Crescendo","dmg_die6",0.15],["Sinfonia","dmg_boss",0.15]]],["Difesa — Coro",[["Coro","heal",0.1],["Difendi Armonico","incoming_party",0.08],["Melodia Curativa","regen",0.01],["Scudo Sonoro","incoming",0.1],["Coro Celeste","start_heal",0.08]]],["Maestria — Bis",[["Bis","dmg_die5",0.1],["Encore","kill_heal",0.06],["Ritmo Incalzante","dmg_early",0.1],["Cap Spedizione","dmg_low",0.1],["Gran Finale","dmg_exec",0.18]]]],"capstone":["Sinfonia Suprema","Orchestra al massimo: +25% danni di Tribilion e -10% danni subiti.",0.25]},
- "tyrande":{"branches":[["Firma — Cura",[["Cura Potenziata","heal",0.1],["Cura Party","heal",0.12],["Luce Lunare","dmg",0.06],["Cura Suprema","heal",0.15],["Fonte di Elune","regen",0.015]]],["Difesa — Benedizione",[["Benedizione","incoming_party",0.08],["Scudo di Elune","incoming",0.1],["Grazia","dodge",0.08],["Benedizione Maggiore","incoming_party",0.1],["Aegis Lunare","incoming_low",0.15]]],["Maestria — Resurrezione",[["Revive","kill_heal",0.06],["Ordine Anti-Morte","start_heal",0.08],["Mass Resurrect","heal",0.12],["Luce Purificatrice","dmg_boss",0.12],["Resurrezione Perfetta","tris",0.08]]]],"capstone":["Resurrezione Perfetta Suprema","Mass Resurrect perfetta: +25% danni di Tyrande e -10% danni subiti.",0.25]},
- "vesper":{"branches":[["Firma — Sete Cremisi",[["Sete","lifesteal",0.05],["Sete Profonda","lifesteal",0.07],["Brand","dmg_low",0.1],["Brand Profondo","dmg",0.08],["Patto Cremisi","dmg_boss",0.15]]],["Difesa — Chains",[["Chains","enemy_down",0.06],["Chains Pesanti","enemy_down",0.08],["Velo di Sangue","incoming",0.08],["Catene Difensive","incoming_party",0.06],["Chains Supreme","incoming_low",0.15]]],["Maestria — Communion",[["Communion","heal",0.1],["Scarlet Judgment","tris",0.08],["Communion Profonda","regen",0.01],["Giudizio Cremisi","dmg_exec",0.18],["Comunione Cremisi","kill_heal",0.08]]]],"capstone":["Comunione Cremisi Suprema","Communion al massimo: +25% danni di Vesper e -10% danni subiti.",0.25]},
+ "pharos":{"branches":[["Firma — Luna",[["Luna Crescente","firma",0],["Artigli Lunari","firma",0],["Benedizione della Luna","firma",0],["Istinto Predatorio","firma",0],["Intuizione Lunare","firma",0]]],["Difesa — Elfo",[["Elfo Guaritore","heal",0.1],["Corteccia","incoming",0.08],["Radici Protettive","incoming_party",0.06],["Rigenerazione Naturale","regen",0.015],["Guardiano della Foresta","incoming_low",0.15]]],["Maestria — Druido",[["Druido","heal",0.12],["Cuore Lunare","dmg",0.06],["Revive Naturale","kill_heal",0.06],["Sinergia Selvaggia","tris",0.08],["Cuore della Foresta","start_heal",0.1]]]],"capstone":["Apice Lunare Supremo","Attacco finale dell'Orso: +30% danni di Pharos e -10% danni subiti.",0.3]},
+ "tribilion":{"branches":[["Firma — Orchestra",[["Voce Potenziata","firma",0],["Crescendo","firma",0],["Bis Straordinario","firma",0],["Armonia Protettiva","firma",0],["Gran Finale","firma",0]]],["Difesa — Coro",[["Coro","heal",0.1],["Difendi Armonico","incoming_party",0.08],["Melodia Curativa","regen",0.01],["Scudo Sonoro","incoming",0.1],["Coro Celeste","start_heal",0.08]]],["Maestria — Bis",[["Bis","dmg_die5",0.1],["Encore","kill_heal",0.06],["Ritmo Incalzante","dmg_early",0.1],["Cap Spedizione","dmg_low",0.1],["Gran Finale","dmg_exec",0.18]]]],"capstone":["Sinfonia Suprema","Orchestra al massimo: +25% danni di Tribilion e -10% danni subiti.",0.25]},
+ "tyrande":{"branches":[["Firma — Luce",[["Luce Benedetta","firma",0],["Mani della Dea","firma",0],["Protezione Divina","firma",0],["Grazia Celestiale","firma",0],["Resurrezione Suprema","firma",0]]],["Difesa — Benedizione",[["Benedizione","incoming_party",0.08],["Scudo di Elune","incoming",0.1],["Grazia","dodge",0.08],["Benedizione Maggiore","incoming_party",0.1],["Aegis Lunare","incoming_low",0.15]]],["Maestria — Resurrezione",[["Revive","kill_heal",0.06],["Ordine Anti-Morte","start_heal",0.08],["Mass Resurrect","heal",0.12],["Luce Purificatrice","dmg_boss",0.12],["Resurrezione Perfetta","tris",0.08]]]],"capstone":["Resurrezione Perfetta Suprema","Mass Resurrect perfetta: +25% danni di Tyrande e -10% danni subiti.",0.25]},
+ "vesper":{"branches":[["Firma — Sangue",[["Sangue Corrotto","firma",0],["Trasfusione Superiore","firma",0],["Patto Sanguinario","firma",0],["Legame Mortale","firma",0],["Sovranità Ematica","firma",0]]],["Difesa — Catene",[["Catene","enemy_down",0.06],["Catene Pesanti","enemy_down",0.08],["Velo di Sangue","incoming",0.08],["Catene Difensive","incoming_party",0.06],["Catene Supreme","incoming_low",0.15]]],["Maestria — Communion",[["Communion","heal",0.1],["Scarlet Judgment","tris",0.08],["Communion Profonda","regen",0.01],["Giudizio Cremisi","dmg_exec",0.18],["Comunione Cremisi","kill_heal",0.08]]]],"capstone":["Comunione Cremisi Suprema","Communion al massimo: +25% danni di Vesper e -10% danni subiti.",0.25]},
 }
 const HERO_DETAILS={
  "julian":{"class":"Warlock","attack":"Scarica Abissale: 2 nemici, 100% sul primo e 70% sul secondo (3 nemici 100%/70%/70% con Marchio Universale). Arsené colpisce poi il Marchiato per il 50% dei danni di Julian quel turno.","defend":"Arsené prende il 100% dei danni diretti al posto di Julian (Julian subisce 0); senza Arsené, Difendi standard DPS: Julian subisce il 50%.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Marchio a inizio combattimento su 1 nemico casuale: HP massimi -10% e danni inflitti -15%; alla morte si trasferisce. Arsené è una quarta entità con HP propri (base 60% HP / 50% ATK di Julian) e assorbe il 3% delle statistiche dei Marchiati uccisi per tutta la run (tetto +100% base)."},
@@ -2508,10 +2583,10 @@ const HERO_DETAILS={
  "deathwing":{"class":"Barbaro · Tank offensivo/Berserker","attack":"1 bersaglio al 100% ATK. Furia Sanguinaria: ogni attacco numerico +5% danni cumulativi nel combattimento (tetto +50%) e sacrificio 3% HP massimi, che può ucciderlo.","defend":"Furia del Drago: attira tutti i danni del party, attenuati del 25% (subisce il 75%).","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Istinto di Sopravvivenza sotto 40% HP: danni ricevuti -25%. Fame di Sangue sotto 20% HP: lifesteal 25% del danno effettivamente inflitto. Le due passive si sommano."},
  "cassia":{"class":"Chronomancer · Tank controllo temporale","attack":"1 bersaglio al 100% ATK e Distorsione Temporale: nemico colpito infligge -15% danni per 2 turni. Secondi Rubati: +25% danni contro nemici già rallentati prima dell'attacco.","defend":"Regressione Temporale: attira tutti i danni del party e li riduce del 50% (subisce il 50%, danno mitigato annullato).","heal":"Cura se stessa del 5% degli HP massimi.","ability":"Distorsione anche quando viene attaccata: attaccante -10% danni per 1 turno; i due rallentamenti non si sommano, prevale il maggiore. Paradosso Temporale: 1 volta per spedizione/discesa, al wipe tutto il party rianima al 50% HP massimi, anche se Cassia è morta o ultima a cadere."},
  "wraith":{"class":"Entità Spettrale · Tank che scala","attack":"1 bersaglio al 100% ATK +0,3% danni per punto Ampolla (tetto +30% a 100).","defend":"Assorbe tutti i danni del party, attenuati del 25% (subisce il 75%).","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Ampolla delle Anime 0-100 in spedizione/discesa: +1% ogni 15 danni inflitti dal party in combattimento, consuma 2% a round e 5% tra un fight e l'altro. Soglie 25% Wraith +10% ATK, 50% alleati +10% danni, 75% Wraith -20% danni ricevuti, 95% alleati +15% danni e Wraith cura 25% HP max 1/fight. Seconda Vita: Ampolla almeno 15%, rianima al 40% HP 1/fight senza azzerare l'Ampolla."},
- "pharos":{"class":"Druido","attack":"Da elfo 1 bersaglio al 100%. Nei round 4-7 diventa Orso: +50% danni.","defend":"Da elfo mitiga il 10% dei danni del party. Da Orso il dado Difendi è inefficace.","heal":"Da elfo cura tutto il party del 10% e può rianimare. Da Orso il dado Cura è inefficace.","ability":"Forma Orso automatica nei round 4-7. Dopo la trasformazione è Esausto: -10% danni, -5% cure, +3% danni subiti."},
- "tribilion":{"class":"Bardo","attack":"1 bersaglio al 100%, potenziato dall'Orchestra.","defend":"Mitiga il 10% dei danni del party e cura se stesso del 5%.","heal":"Cura tutto il party del 10% e può rianimare un compagno.","ability":"Orchestra Continua: parte da +5%, cresce del 3,5% a round, massimo +30% in combattimento. Bis: un alleato con faccia 6 aggiunge un round di Orchestra."},
- "tyrande":{"class":"Sacerdote","attack":"1 bersaglio al 100% con luce lunare.","defend":"Mitiga il 10% dei danni del party.","heal":"Cura tutto il party del 10% e può rianimare un compagno al 50% HP.","ability":"Mass Resurrect: solo in caso di wipe, riporta tutto il party al 100% HP una volta per spedizione."},
- "vesper":{"class":"Bloodweaver","attack":"1 bersaglio al 100%; Brand aumenta i danni subiti dal nemico del 12% per 2 round.","defend":"Mitiga il 10% dei danni del party. Chains riduce i danni nemici del 20% per 2 round.","heal":"Eccezione Supporto: cura solo se stessa del 25% degli HP massimi.","ability":"Patto della Sete Cremisi: finché Vesper vive, tutto il party ha 15% lifesteal. Communion converte il 50% dei danni reali in cura all'alleato più ferito, massimo 10% HP a round."}}
+ "pharos":{"class":"Druido della Luna","attack":"Druido: 1 bersaglio 100%. Orso Lunare: 1 bersaglio 180% ATK danno puro (210% Artigli, +25% ATK Istinto).","defend":"Druido: alleati -15% danni subiti quel round. Orso: Pharos subisce il 50% dei danni.","heal":"Druido: party 10% HP max, rianima 50% (max 3/fight). Orso: solo Pharos 15%, niente rianimazioni.","ability":"Contatore Lunare: ogni 6 assegnato dal party +1; a 3 (2 Luna Crescente) Orso automatico 3 turni, contatore azzerato. Druido vivo: alleati +10% danni (+15% Benedizione). Intuizione: risultati numerici Pharos +1 max 6."},
+ "tribilion":{"class":"Bardo","attack":"Nota Stonata: 1 bersaglio 120% ATK (130% Voce, 150% Gran Finale a Orchestra +30%), più bonus Orchestra.","defend":"Party -10% danni subiti quel round (-15% Armonia) e Tribilion cura se stesso 5% HP max.","heal":"Party 10% HP max, rianima 50% (max 3/fight).","ability":"Orchestra Continua: party +5% danni a inizio fight, +3,5%/round (+4,5% Crescendo), max +30%. Bis: ogni 6 alleato +1 round crescita (2 Bis Straordinario). Se Tribilion muore, Orchestra spenta."},
+ "tyrande":{"class":"Sacerdotessa","attack":"Luce Lunare: 1 bersaglio 100% ATK.","defend":"Party -10% danni subiti quel round (-15% Protezione Divina).","heal":"Party 10% HP max (13% Luce Benedetta), rianima 50% (65% Mani della Dea), max 3/fight. Grazia: purifica Veleno/Veleno Pesante.","ability":"Mass Resurrect: wipe totale party 100% HP max, 1/spedizione o discesa, anche se Tyrande è caduta. Cassia priorità assoluta, Paradosso non lo consuma. Suprema: dopo, party -20% danni subiti 2 turni."},
+ "vesper":{"class":"Bloodweaver","attack":"Marchio Ematico: 1 bersaglio 100% ATK, marchiato subisce +15% danni 2 turni (+20% Sangue Corrotto), anche boss.","defend":"Party -10% danni subiti quel round + Catene Ematiche al nemico con ATK più alto: -25% danni inflitti 2 turni (-30% Legame).","heal":"Eccezione Supporto: solo Vesper 25% HP max, niente party/rianimazioni + Patto Cremisi party +15% danni 2 turni (+20% Patto Sanguinario).","ability":"Comunione Cremisi: 10% dei danni effettivi degli alleati cura l'alleato con %HP più bassa, max 10% HP max/round (15% Trasfusione). Sovranità: Marchio/Catene applica l'altra a un secondo nemico casuale."}}
 
 # Scheda personaggio esaustiva (Alloggi, 28 dicembre 2026): presentazione
 # breve + spiegazione lunga di ogni faccia e dell'abilita' unica, cosi' chi
@@ -2529,10 +2604,10 @@ const HERO_SHEETS={
  "deathwing":{"brief":"Barbaro Tank Berserker: sacrifica HP a ogni attacco per colpire sempre più forte, e vicino alla morte diventa resistente e si ricarica colpendo.","ability_name":"Furia Sanguinaria, Istinto e Fame di Sangue","ability_long":"Attacco numerico: 1 bersaglio al 100% ATK. Furia Sanguinaria: ogni attacco numerico aggiunge +5% danni cumulativi per il combattimento, tetto +50%, e costa il 3% degli HP massimi come sacrificio volontario, che può ucciderlo; il bonus non si azzera subendo danni. Istinto di Sopravvivenza: sotto il 40% HP danni ricevuti -25%. Fame di Sangue: sotto il 20% HP lifesteal 25% del danno effettivamente inflitto; le due passive si sommano. Difendi Furia del Drago: attira tutti i danni del party attenuati del 25%, subisce il 75%. Cura: 5% HP massimi su se stesso.","tips":"Punti forti: HP altissimi, danni crescenti e altalena sotto soglia con lifesteal. Punti deboli: si ferisce attaccando e può uccidersi da solo. Decidi tu se curarlo o lasciarlo sanguinare per tenere Istinto e Fame attivi."},
  "cassia":{"brief":"Chronomancer Tank di controllo: rallenta i nemici, punisce chi è già rallentato e una volta per run riavvolge un wipe intero.","ability_name":"Distorsione, Secondi Rubati e Paradosso Temporale","ability_long":"Attacco numerico: 1 bersaglio al 100% ATK e Distorsione Temporale, il nemico colpito infligge -15% danni per 2 turni. Quando Cassia viene attaccata, l'attaccante viene rallentato del 10% per 1 turno; i due effetti non si sommano, prevale il valore maggiore. Secondi Rubati: +25% danni di Cassia contro nemici già rallentati prima del suo attacco. Difendi Regressione Temporale: attira tutti i danni del party e li riduce del 50%, subisce il 50% e il danno mitigato è annullato. Cura: 5% HP massimi su se stessa. Paradosso Temporale: una volta per spedizione o discesa River, quando tutto il party muore rianima tutti al 50% HP massimi, anche se Cassia è già morta o è l'ultima a cadere.","tips":"Punti forti: riduce i danni nemici, Difendi da Tank vero e assicurazione anti-wipe. Punti deboli: ATK basso. Attaccala o falla attaccare per rallentare, poi colpiscili con Secondi Rubati."},
  "wraith":{"brief":"Entità Spettrale Tank che si carica con i danni inflitti dal party: più la run avanza in combattimento, più l'Ampolla potenzia lui e gli alleati.","ability_name":"Ampolla delle Anime e Seconda Vita","ability_long":"Ampolla delle Anime 0-100, risorsa di spedizione/discesa: guadagna 1% ogni 15 danni inflitti da chiunque del party in combattimento (Arsené incluso), persiste tra un fight e l'altro, consuma 2% a round di combattimento e 5% tra un combattimento e l'altro. Attacco numerico singolo al 100% ATK con +0,3% danni per punto carica, tetto +30% a carica 100. Soglie attive solo sopra soglia: 25% Risveglio Wraith +10% ATK; 50% Energia Necrotica alleati +10% danni; 75% Manifestazione Wraith -20% danni ricevuti; 95% Apoteosi alleati +15% danni (sostituisce il +10%) e Wraith cura 25% HP massimi una volta per combattimento al raggiungimento. Seconda Vita: se Wraith cade con Ampolla almeno 15%, rianima al 40% HP massimi una volta per combattimento e l'Ampolla non si azzera. Difendi: attira i danni del party attenuati del 25%. Cura: 5% HP massimi su se stesso.","tips":"Punti forti: scala in run e nei fight lunghi, buffa gli alleati e ha una seconda vita. Punti deboli: a carica bassa è un Tank normale e l'Ampolla si consuma col tempo. Non sprecare round: carica in fretta."},
- "pharos":{"brief":"Druido Supporto che cura il party da elfo e a metà combattimento si trasforma in un Orso devastante, ma indifeso.","ability_name":"Forma Orso ed Esausto","ability_long":"Nei round 1-3 Pharos è un elfo: cura tutto il party del 10% con la faccia Cura e può rianimare un compagno. Nei round 4-7 si trasforma automaticamente in Orso: +50% danni, ma le facce Cura e Difendi su di lui sono inefficaci, quindi in forma Orso dagli solo facce numeriche. Dopo la trasformazione è Esausto: -10% danni, -5% cure, +3% danni subiti.","tips":"Punti forti: cura di gruppo e una finestra di danni enormi da Orso. Punti deboli: da Orso non si cura e non si difende. Pianifica: cure nei primi 3 round, poi dadi numerici dal round 4."},
- "tribilion":{"brief":"Bardo Supporto da combattimenti lunghi: la sua Orchestra cresce ogni round e potenzia tutto il party, mentre lui cura.","ability_name":"Orchestra Continua e Bis","ability_long":"Orchestra Continua parte da +5% danni per il party e cresce del 3,5% a ogni round, fino a un massimo di +30% in combattimento: più il combattimento dura, più il party colpisce forte. Bis: quando un alleato ottiene faccia 6, l'Orchestra guadagna un round extra di crescita. Tribilion cura tutto il party del 10% con la faccia Cura e può rianimare un compagno.","tips":"Punti forti: il miglior potenziamento di gruppo nei combattimenti lunghi e contro i boss. Punti deboli: danni personali bassissimi e Orchestra lenta a partire. Tienilo vivo: se cade, l'Orchestra si spegne."},
- "tyrande":{"brief":"Sacerdote Supporto, la curatrice più affidabile: cure di gruppo, rianimazioni e un Mass Resurrect che ribalta i wipe.","ability_name":"Mass Resurrect","ability_long":"Con la faccia Cura, Tyrande cura tutto il party del 10% e può rianimare un compagno caduto al 50% HP. Mass Resurrect: solo se tutto il party muore, Tyrande lo riporta in vita al 100% HP, una volta per spedizione, anche se lei era già caduta. Se muore solo lei, il Mass Resurrect non viene consumato.","tips":"Punti forti: cure costanti e l'unica vera assicurazione contro il wipe insieme a Cassia. Punti deboli: danni bassi. Dagli la faccia Cura quando il party è ferito; non sprecarla a HP pieni."},
- "vesper":{"brief":"Bloodweaver Supporto aggressiva: non cura il party con la faccia Cura, ma trasforma i danni del party in cure e lifesteal per tutti.","ability_name":"Patto della Sete Cremisi, Brand e Chains","ability_long":"Finché Vesper è viva in party, TUTTI gli eroi hanno 15% lifesteal: curano il 15% dei danni reali che infliggono. Communion converte il 50% dei danni reali in cura all'alleato più ferito, massimo 10% HP a round. Brand fa subire al nemico +12% danni per 2 round; Chains riduce i danni dei nemici del 20% per 2 round. Eccezione: la sua faccia Cura cura solo se stessa del 25%, non il party.","tips":"Punti forti: il party si cura attaccando, perfetta con DPS forti. Punti deboli: nessuna cura di gruppo diretta e se cade il lifesteal sparisce. Proteggila e lascia che i DPS facciano il lavoro."}}
+ "pharos":{"brief":"Druido della Luna: buffa gli alleati da druido, poi i 6 del party lo trasformano in Orso Lunare devastante per 3 turni.","ability_name":"Contatore Lunare e Orso Lunare","ability_long":"Ogni dado numerico 6 assegnato da qualsiasi eroe del party carica il Contatore Lunare di 1: a 3 (2 con Luna Crescente) Pharos si trasforma automaticamente in Orso per 3 turni e il contatore si azzera. Da druido gli alleati infliggono +10% danni (+15% Benedizione della Luna), attacca al 100%, Difendi dà agli alleati -15% danni subiti quel round, Cura party 10% e rianima al 50% (max 3/fight). Da Orso attacca al 180% ATK danno puro (210% Artigli Lunari, +25% ATK Istinto Predatorio), Cura solo se stesso 15%, Difendi subisce il 50% dei danni. Intuizione Lunare: risultati numerici di Pharos +1, massimo 6.","tips":"Punti forti: buff party costante e finestra Orso enorme. Punti deboli: da Orso niente cure party/rianimazioni. Assegna i 6 per farlo trasformare al momento giusto."},
+ "tribilion":{"brief":"Bardo da combattimenti lunghi: Orchestra Continua potenzia tutto il party round dopo round, mentre lui cura.","ability_name":"Orchestra Continua e Bis","ability_long":"Orchestra parte da +5% danni per tutto il party (Tribilion incluso), cresce +3,5% a round completato (+4,5% Crescendo), massimo +30%: se Tribilion muore si spegne subito. Bis: ogni risultato 6 di un alleato aggiunge un round di crescita (2 con Bis Straordinario). Nota Stonata 120% ATK (130% Voce Potenziata, 150% Gran Finale a Orchestra piena), più bonus Orchestra. Difendi: party -10% danni subiti (-15% Armonia Protettiva) e Tribilion si cura 5%. Cura party 10%, rianima 50% (max 3/fight).","tips":"Punti forti: miglior buff di gruppo nei boss lunghi. Punti deboli: Orchestra lenta a partire. Tienilo vivo: se cade, il buff sparisce."},
+ "tyrande":{"brief":"Sacerdotessa healer pura: cure di gruppo più forti del roster e Mass Resurrect contro il wipe totale.","ability_name":"Mass Resurrect","ability_long":"Cura party 10% HP max (13% Luce Benedetta), rianima al 50% (65% Mani della Dea), max 3 rianimazioni/fight; Grazia Celestiale purifica anche Veleno e Veleno Pesante. Difendi: party -10% danni subiti quel round (-15% Protezione Divina). Mass Resurrect: solo wipe totale, party 100% HP max, 1 volta per spedizione/discesa, anche se Tyrande è già caduta; se muore solo lei non si consuma. Con Cassia in party il Paradosso Temporale ha priorità assoluta e non consuma Mass Resurrect. Resurrezione Suprema: dopo Mass Resurrect party -20% danni subiti per 2 turni.","tips":"Punti forti: cure costanti e assicurazione anti-wipe migliore. Punti deboli: danni bassi, nessun buff offensivo."},
+ "vesper":{"brief":"Bloodweaver aggressivo: non cura il party con la faccia Cura, trasforma i danni degli alleati in cure e amplifica il party col sangue.","ability_name":"Marchio, Comunione, Patto e Catene","ability_long":"Attacco 100% ATK + Marchio Ematico: bersaglio subisce +15% danni per 2 turni (+20% Sangue Corrotto), anche boss. Comunione Cremisi: 10% dei danni effettivi degli alleati cura l'alleato con %HP più bassa, max 10% HP max a round (15% Trasfusione Superiore). Faccia Cura: solo Vesper 25% HP max, niente party/rianimazioni, più Patto Cremisi party +15% danni 2 turni (+20% Patto Sanguinario). Difendi: party -10% danni subiti quel round più Catene Ematiche al nemico con ATK più alto, -25% danni inflitti 2 turni (-30% Legame Mortale). Sovranità Ematica: Marchio o Catene applica anche l'altra abilità a un secondo nemico casuale.","tips":"Punti forti: party che si cura attaccando, perfetto con DPS forti. Punti deboli: nessuna cura party diretta né rianimazioni; se Vesper cade, Comunione e Patto si spengono."}}
 
 func lodgings_role_color(role):
  return Color(.35,.62,1) if role=="Tank" else Color(1,.42,.30) if role=="DPS" else Color(.38,.92,.55)
@@ -2763,7 +2838,7 @@ func show_hero_sheet(vs,land):
  # Cura / Difendi / Salta.
  var heal=sheet_card(body,"FACCIA CURA",Color(.48,.95,.60))
  sheet_icon_row(heal,"heal",detail.heal,20)
- var heal_pct=25 if id=="vesper" else 8 if id=="nix" else 10 if hero.role=="Supporto" else 5
+ var heal_pct=25 if id=="vesper" else 8 if id=="nix" else 13 if id=="tyrande" and firma("tyrande",0) else 10 if hero.role=="Supporto" else 5
  sheet_label(heal,"Con gli HP massimi attuali (%d) sono circa %d HP%s. Le cure non superano mai gli HP massimi e sono modificate da rune e patti."%[hero_base_maxhp(id),int(hero_base_maxhp(id)*heal_pct/100.0)," a ogni eroe del party" if hero.role=="Supporto" and id!="vesper" else ""],19,Color(.84,.86,.92))
  if hero.role=="Supporto" and id!="vesper":
   sheet_label(heal,"Se un compagno è caduto, la Cura di un Supporto lo rianima al 50% HP (massimo 3 rianimazioni per combattimento).",19,Color(.84,.86,.92))
@@ -3306,7 +3381,7 @@ func show_river_relics(back_fn):
 const ABILITIES={
  "julian":"Marchio -10% HP/-15% danni · Arsené","altair":"Combo · invisibilità · critico x2","dante":"Pistole/spada · Stile · Devil Trigger","nix":"Supporto · Reazioni 20% · Catalizzatore","malenia":"Marcescenza Scarlatta · contrattacco",
  "deathwing":"Furia +5%/attacco · sacrificio HP · lifesteal","cassia":"Distorsione · Paradosso anti-wipe","wraith":"Ampolla 0-100 · soglie · Seconda Vita",
- "pharos":"Cura party 10% · forma Orso","tribilion":"Orchestra crescente · cura party 10%","tyrande":"Cura party 10% · Mass Resurrect","vesper":"Party lifesteal 15% · marchio cremisi"}
+ "pharos":"Contatore 6 party · Orso 180% puro","tribilion":"Orchestra +5→+30% · cura party 10%","tyrande":"Cura party 10% · Mass Resurrect 100%","vesper":"Marchio +15% · Comunione · Patto +15%"}
 func fade_to(fn):
  if transitioning: return
  transitioning=true; fade_rect.mouse_filter=Control.MOUSE_FILTER_STOP
@@ -3469,7 +3544,7 @@ func show_party():
   sheet_label(card,"Difendi: "+detail.defend,18)
   sheet_label(card,"Cura: "+detail.heal,18)
   sheet_label(card,"Abilità: "+detail.ability,18)
-  if id in ["nix","malenia","deathwing","cassia","wraith"]: sheet_label(card,"Stato kit: "+kit_text(h),18)
+  if id in ["nix","malenia","deathwing","cassia","wraith","pharos","tribilion","tyrande","vesper"]: sheet_label(card,"Stato kit: "+kit_text(h),18)
   var up=Button.new(); up.text="Sali a Lv %d · %d Stelle Gialle"%[lv+1,cost] if can_level_hero(id) else "Sali a Lv %d · servono %d Stelle Gialle (hai %d)"%[lv+1,cost,run_yellow()]
   up.custom_minimum_size=Vector2(0,58); up.add_theme_font_size_override("font_size",21); up.disabled=not can_level_hero(id)
   var hid=id; up.pressed.connect(func(): level_up_hero(hid); show_party()); card.add_child(up)
@@ -3570,7 +3645,7 @@ func combat_bg():
  if boss_index>=0: return "res://assets/backgrounds/throne.jpg" if boss_index==2 else "res://assets/backgrounds/lordran2.jpg"
  return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
 func is_pharos_bear(id):
- return id=="pharos" and combat_round>=4 and combat_round<=7
+ return id=="pharos" and pharos_bear_active()
 func reset_devil():
  dante_devil=false; dante_devil_used=false; dante_devil_immune=0; dante_devil_immune_used=false; dante_devil_immune_round=-1; swallowed_idx=-1; swallowed_until_round=-1; swallowed_pct=0; swallow_action_round=-1; spit_action_round=-1; palude_attack_count=0
 # --- Mostri della Palude (Salvatore 30 dicembre 2026) ---
@@ -3797,7 +3872,7 @@ func show_combat():
   var poison_text=""
   if int(h.get("poison_rounds",0))>0: poison_text+=" · ☠ Veleno %d"%int(h.get("poison_rounds",0))
   if int(h.get("heavy_poison_rounds",0))>0: poison_text+=" · ☠☠ Pesante %d"%int(h.get("heavy_poison_rounds",0))
-  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · sputo tra %d turn%s -%d%% HP max"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_turns_left(),"o" if swallowed_turns_left()==1 else "i",swallowed_pct]) if i==swallowed_idx else ("%s · %s%s\nHP %d/%d · %s%s%s"%[HEROES[h.id].role,HEROES[h.id].name," · Orso" if is_pharos_bear(h.id) else " · DEVIL" if is_dante_devil(h.id) else "",max(h.hp,0),h.maxhp,action,poison_text,("\n"+kit_text(h)) if h.id in ["altair","dante","nix","malenia","deathwing","cassia","wraith"] else ""])
+  card.text=("🌀 %s INGHIOTTITO\nHP %d/%d · sputo tra %d turn%s -%d%% HP max"%[HEROES[h.id].name,max(h.hp,0),h.maxhp,swallowed_turns_left(),"o" if swallowed_turns_left()==1 else "i",swallowed_pct]) if i==swallowed_idx else ("%s · %s%s\nHP %d/%d · %s%s%s"%[HEROES[h.id].role,HEROES[h.id].name," · Orso" if is_pharos_bear(h.id) else " · DEVIL" if is_dante_devil(h.id) else "",max(h.hp,0),h.maxhp,action,poison_text,("\n"+kit_text(h)) if h.id in ["altair","dante","nix","malenia","deathwing","cassia","wraith","pharos","tribilion","tyrande","vesper"] else ""])
   card.add_theme_font_size_override("font_size",20); card.add_theme_stylebox_override("normal",gold_panel(Color(.10,.03,.04,.96) if h.hp<=0 else Color(.07,.07,.12,.96))); overlay.add_child(card)
   if assigned.has(i): ui_icon(face_icon_name(dice[assigned[i]]),card.position+Vector2(6,6),Vector2(34,34))
   elif estus_users.has(i): ui_icon("heal",card.position+Vector2(6,6),Vector2(34,34))
@@ -4026,6 +4101,21 @@ func resolve_round():
  for ri in assigned.keys(): resolution_poses[ri]=face_pose(dice[assigned[ri]])
  var tris=tris_info(); var tris_mult=tris[0]
  if tris[1]!="": log_lines.append(tris[1])
+ vesper_communion_healed=0
+ var sixes=0
+ for shi in assigned.keys():
+  if party[shi].hp>0 and shi!=swallowed_idx and effective_face(shi,dice[assigned[shi]])=="6": sixes+=1
+ if sixes>0 and pharos_alive():
+  pharos_lunar=mini(pharos_threshold(),pharos_lunar+sixes)
+  log_lines.append("Contatore Lunare: +%d (risultati 6 assegnati dal party) = %d/%d"%[sixes,pharos_lunar,pharos_threshold()])
+  if pharos_lunar>=pharos_threshold() and not pharos_bear_active():
+   pharos_lunar=0; pharos_bear_turns=3
+   queue_fx("hero_%d"%party_index("pharos"),"ORSO LUNARE!",Color(.75,.9,2),"heavy","",true)
+   log_lines.append("TRASFORMAZIONE LUNARE: Pharos diventa Orso per 3 turni (attacco %d%% ATK danno puro%s, Cura self 15%%, Difendi -50%% self, niente buff druida)"%[210 if firma("pharos",1) else 180," +25% ATK Istinto Predatorio" if firma("pharos",3) else ""])
+ if sixes>0 and tribilion_alive():
+  var bis_rounds=sixes*(2 if firma("tribilion",2) else 1)
+  tribilion_orchestra=minf(30.0,tribilion_orchestra+orchestra_growth()*bis_rounds)
+  log_lines.append("Bis%s: %d risultati 6, Orchestra +%s%% danni party (crescita extra %d round)"%[" Straordinario" if firma("tribilion",2) else "",sixes,str(snappedf(tribilion_orchestra,.5)).replace(".",","),bis_rounds])
  if has_relic("unavoidable_fate") and not is_boss_combat() and assigned.size()>=3 and assigned.values().all(func(di): return dice[di]=="6"):
   for e in alive_enemies(): e.hp=0; on_enemy_killed(e)
   log_lines.append("Unavoidable Fate: tre 6, vittoria immediata (mai contro i boss)"); combat_won(); return
@@ -4040,27 +4130,38 @@ func resolve_round():
   var h=party[hi]
   if h.hp<=0 or hi==swallowed_idx or not assigned.has(hi): continue
   var face=dice[assigned[hi]]; var hero=HEROES[h.id]; var bear=is_pharos_bear(h.id)
-  if bear and face in ["Cura","Difendi"]:
-   log_lines.append("Pharos Orso: dado %s inefficace"%face)
-  elif face=="Cura":
+  if face=="Cura":
    if h.id=="altair": altair_expire_invis(face)
    # Cure riviste (Salvatore 28 dicembre): Supporto 10% a tutto il party,
-   # Vesper 25% solo su se stessa, Tank/DPS 5% solo su se stessi.
+   # Vesper 25% solo su Vesper, Tank/DPS 5% solo su se stessi.
    if h.id=="nix":
     for pi in party.size():
      if pi!=swallowed_idx: party[pi]["poison_rounds"]=0; party[pi]["heavy_poison_rounds"]=0
     heal_party(.08); log_lines.append("Nix Elisir Purificante: Cura party 8% HP max e rimuove Veleno/Veleno Pesante dagli alleati")
     var dead_nix=party.filter(func(x): return x.hp<=0)
     if dead_nix.size()>0 and state.revives<3: dead_nix[0].hp=int(dead_nix[0].maxhp*.5); state.revives+=1; log_lines.append("Nix rianima un compagno al 50% HP (rianimazioni %d/3)"%int(state.revives))
+   elif h.id=="pharos" and bear:
+    h.hp=min(h.maxhp,h.hp+int(h.maxhp*.15*heal_mult())); queue_fx("hero_%d"%hi,"+15% ORSO",Color(.45,2,.45),"heal","",false,"hero_%d"%hi)
+    log_lines.append("Pharos Orso Cura: solo se stesso 15% HP max, niente party, niente rianimazioni")
    elif hero.role=="Supporto" and h.id!="vesper":
+    var cure_pct=.13 if h.id=="tyrande" and firma("tyrande",0) else .10
+    var revive_pct=.65 if h.id=="tyrande" and firma("tyrande",1) else .50
+    if h.id=="tyrande" and firma("tyrande",3):
+     for pi in party.size():
+      if pi!=swallowed_idx: party[pi]["poison_rounds"]=0; party[pi]["heavy_poison_rounds"]=0
+     log_lines.append("Grazia Celestiale: la Cura di Tyrande rimuove Veleno e Veleno Pesante dagli alleati")
     for pi in party.size():
-     if party[pi].hp>0 and pi!=swallowed_idx: queue_fx("hero_%d"%pi,"+%d"%mini(party[pi].maxhp-party[pi].hp,int(party[pi].maxhp*.10*heal_mult())),Color(.45,2,.45),"heal" if pi==0 else "","",false,"hero_%d"%hi)
-    heal_party(.10); log_lines.append(hero.name+": Cura party 10% HP max")
+     if party[pi].hp>0 and pi!=swallowed_idx: queue_fx("hero_%d"%pi,"+%d"%mini(party[pi].maxhp-party[pi].hp,int(party[pi].maxhp*cure_pct*heal_mult())),Color(.45,2,.45),"heal" if pi==0 else "","",false,"hero_%d"%hi)
+    heal_party(cure_pct); log_lines.append("%s: Cura party %d%% HP max"%[hero.name,int(cure_pct*100)])
     var dead=party.filter(func(x): return x.hp<=0)
-    if dead.size()>0 and state.revives<3: dead[0].hp=int(dead[0].maxhp*.5); state.revives+=1; log_lines.append(hero.name+" rianima un compagno al 50% HP")
+    if dead.size()>0 and state.revives<3: dead[0].hp=int(dead[0].maxhp*revive_pct); state.revives+=1; log_lines.append("%s rianima un compagno al %d%% HP (rianimazioni %d/3)"%[hero.name,int(revive_pct*100),state.revives])
    else:
     var self_pct=.25 if h.id=="vesper" else .05
     queue_fx("hero_%d"%hi,"+%d"%mini(h.maxhp-h.hp,int(h.maxhp*self_pct*heal_mult())),Color(.45,2,.45),"heal","",false,"hero_%d"%hi); h.hp=min(h.maxhp,h.hp+int(h.maxhp*self_pct*heal_mult())); log_lines.append("%s: Cura %d%% HP max su se stesso"%[hero.name,int(self_pct*100)])
+    if h.id=="vesper":
+     vesper_pact_until=combat_round+2
+     queue_fx("hero_%d"%hi,"PATTO CREMISI +%d%%"%(20 if firma("vesper",2) else 15),Color(2,.4,.55),"heal","",true,"hero_%d"%hi)
+     log_lines.append("Patto Cremisi: party +%d%% danni per 2 turni (turno corrente e prossimo, non cumulabile); Vesper non cura il party e non rianima"%(20 if firma("vesper",2) else 15))
     if h.id=="julian" and firma("julian",4) and not arsene_revive_used and arsene_hp()<=0:
      arsene_revive_used=true; expedition_state()["arsene_hp"]=maxi(1,int(round(arsene_maxhp()*.30)))
      queue_fx("arsene","RIANIMATO 30%",Color(.6,2,.8),"heal","hero_%d"%hi,true)
@@ -4077,6 +4178,16 @@ func resolve_round():
    if h.id=="deathwing": log_lines.append("DeathWing Difendi · Furia del Drago: attira i danni del party, attenuati del 25% (subisce il 75%)")
    if h.id=="julian": log_lines.append("Julian Difendi: %s"%("Arsené prende il 100% dei danni diretti al posto di Julian, Julian subisce 0" if arsene_active() else "Arsené caduto: Difendi standard DPS, Julian subisce il 50% dei danni"))
    if h.id=="nix": log_lines.append("Nix Difendi: subisce il 60% dei danni; chi la attacca viene sempre avvelenato")
+   if h.id=="pharos": log_lines.append("Pharos Difendi Orso: subisce il 50% dei danni su se stesso" if bear else "Pharos Difendi druido: alleati -15% danni subiti questo round")
+   if h.id=="tribilion":
+    h.hp=min(h.maxhp,h.hp+int(h.maxhp*.05*heal_mult()))
+    log_lines.append("Tribilion Difendi: party -%d%% danni subiti questo round, Tribilion cura se stesso 5%% HP max (HP %d/%d)"%[15 if firma("tribilion",3) else 10,h.hp,h.maxhp])
+   if h.id=="tyrande": log_lines.append("Tyrande Difendi: party -%d%% danni subiti questo round"%(15 if firma("tyrande",2) else 10))
+   if h.id=="vesper":
+    log_lines.append("Vesper Difendi: party -10% danni subiti questo round")
+    var chain_target=null
+    for e in alive_enemies(): if chain_target==null or e.atk>chain_target.atk: chain_target=e
+    if chain_target!=null: apply_blood_chains(chain_target)
    if h.id=="altair":
     if altair_invis_attacks<1: altair_invis_attacks=1; altair_invis_expires=true
     queue_fx("hero_%d"%hi,"INVISIBILE",Color(.65,.85,2),"defend","",false,"hero_%d"%hi)
@@ -4087,7 +4198,9 @@ func resolve_round():
     var pcost=int(h.maxhp*.10); h.hp=max(1,h.hp-pcost); queue_fx("hero_%d"%hi,"-%d PATTO"%pcost,Color(2,.45,.85),"enemy_hit","",true,"hero_%d"%hi); log_lines.append("Dado del Patto: faccia Salta, %s perde %d HP (10%% HP max, minimo 1)"%[hero.name,pcost])
    if has_relic("cursed_dice"): h.hp=max(1,h.hp-5); queue_fx("hero_%d"%hi,"-5 maledizione",Color(1.4,.5,2),"enemy_hit","",false,"hero_%d"%hi); log_lines.append("Maledizione: %s perde 5 HP"%hero.name)
   elif face!="Salta":
-   var mult=int(face)/4.0; var targets=alive_enemies()
+   var eface=effective_face(hi,face)
+   if eface!=face: log_lines.append("Intuizione Lunare: risultato numerico di Pharos %s diventa %s (+1, massimo 6)"%[face,eface])
+   var mult=int(eface)/4.0; var targets=alive_enemies()
    if targets.is_empty(): break
    var action_mult=1.0+fate_bonus; expedition_state().attack_count+=1
    if has_relic("comet") and not combat_first_attack_used: action_mult+=.50; log_lines.append("Cometa: primo attacco +50% danni")
@@ -4121,11 +4234,15 @@ func resolve_round():
      if h.id=="altair": altair_factor=1.10*(1.0+altair_combo*.02)*(altair_crit_mult() if altair_was_invis else 1.0)
      if h.id=="cassia" and cassia_slow_pct(e)>0: altair_factor*=1.40 if firma("cassia",2) else 1.25; cassia_was_slowed=true
      if h.id=="deathwing" and firma("deathwing",4) and h.hp<h.maxhp*.1: altair_factor*=2.0
-     var dmg=int(hero_atk(h.id)*mult*tris_mult*hero_damage_mult(face,hi,e,action_mult)*target_factor*altair_factor*dante_factor*(1.5 if bear else 1.0)*(1.5 if is_dante_devil(h.id) else 1.0)*marked_mult(e))
+     var support_factor=1.0
+     if bear: support_factor=(2.10 if firma("pharos",1) else 1.80)*(1.25 if firma("pharos",3) else 1.0)
+     elif h.id=="tribilion": support_factor=1.50 if tribilion_orchestra>=30.0 and firma("tribilion",4) else 1.30 if firma("tribilion",0) else 1.20
+     var dmg=int(hero_atk(h.id)*mult*tris_mult*hero_damage_mult(eface,hi,e,action_mult)*target_factor*altair_factor*dante_factor*support_factor*(1.5 if is_dante_devil(h.id) else 1.0)*marked_mult(e))
      if h.id=="altair" and firma("altair",0) and e.hp>0 and e.hp<e.maxhp*.05 and not is_boss_combat() and not combat_is_miniboss and not e.get("palude",false) and not e.get("palude2",false) and not e.get("river_boss",false) and int(e.get("revives_left",0))<=0:
       dmg=e.hp; log_lines.append("Esecuzione: Altair elimina %s sotto il 5%% HP massimi"%e.name)
      if e.status.get("fire",0)>0: dmg=int(dmg*(1.08 if firma("nix",1) and party_index("nix")>=0 else 1.05))
-     if e.get("palude",false): dmg=max(1,int(dmg*.65))
+     if int(e.status.get("blood_mark",0))>0: dmg=int(dmg*(1.0+int(e.status.get("blood_mark_pct",15))/100.0))
+     if e.get("palude",false) and not bear: dmg=max(1,int(dmg*.65))
      var hp_before=maxi(0,e.hp); e.hp-=dmg; wraith_charge_damage(mini(maxi(0,dmg),hp_before)); distinct_hit[enemies.find(e)]=true
      if first_hit_target==null: first_hit_target=e; first_hit_actual=mini(maxi(0,dmg),hp_before)
      if h.id=="deathwing" and deathwing_was_low and h.hp>0:
@@ -4140,9 +4257,10 @@ func resolve_round():
      if h.id=="julian": julian_turn_damage+=maxi(0,dmg)
      if h.id=="altair" and ti==0: altair_first_dmg=maxi(0,dmg); altair_first_target=e
      if h.id=="dante": dante_turn_damage+=maxi(0,dmg)
-     queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) else ""," (Marchiato)" if is_marked(e) else ""])
+     queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s%s%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) and not bear else " (danno puro Orso, ignora Corazza)" if bear else ""," (Marchiato)" if is_marked(e) else ""," (Marchio Ematico +%d%%)"%int(e.status.get("blood_mark_pct",15)) if int(e.status.get("blood_mark",0))>0 else ""])
      if e.hp<=0: on_enemy_killed(e,hi)
      elif h.id=="nix" and volley==0: apply_nix(e,face)
+     if h.id=="vesper" and e.hp>0: apply_blood_mark(e)
      if h.id=="cassia" and e.hp>0: apply_distortion(e,20 if firma("cassia",0) else 15,2,"atk")
    if h.id=="julian" and arsene_active() and julian_turn_damage>0:
     var marked_targets=alive_enemies().filter(func(x): return is_marked(x))
@@ -4289,6 +4407,18 @@ func resolve_round():
    if int(e.status.get(tk,0))>0:
     e.status[tk]=int(e.status[tk])-1
     if int(e.status[tk])<=0: e.status[dk]=0
+ for e in enemies:
+  for bk in ["blood_mark","blood_chains"]:
+   if int(e.status.get(bk,0))>0:
+    e.status[bk]=int(e.status[bk])-1
+    if int(e.status[bk])<=0: e.status[bk+"_pct"]=0
+ if tribilion_alive() and tribilion_orchestra<30.0:
+  tribilion_orchestra=minf(30.0,tribilion_orchestra+orchestra_growth())
+  log_lines.append("Orchestra Continua: +%s%% danni party dal prossimo round (crescita +%s%% a round, massimo +30%%)"%[str(snappedf(tribilion_orchestra,.5)).replace(".",","),str(orchestra_growth()).replace(".",",")])
+ if pharos_bear_turns>0:
+  pharos_bear_turns-=1
+  if pharos_bear_turns<=0: log_lines.append("Pharos torna in forma druida (Orso finito, Contatore Lunare %d/%d)"%[pharos_lunar,pharos_threshold()])
+  else: log_lines.append("Pharos Orso: restano %d turni di trasformazione"%pharos_bear_turns)
  wraith_consume(1.0 if firma("wraith",1) else 2.0,"a fine round")
  for h in party: h["defend"]=false
  for shi in shield_rounds.keys(): shield_rounds[shi]=maxi(0,int(shield_rounds[shi])-1)
@@ -4561,6 +4691,16 @@ func defeat():
    for e in alive_enemies(): e.status["eternity_slow"]=30; e.status["eternity_slow_turns"]=2
    log_lines.append("Eternità: tutti i nemici infliggono -30% danni per 2 turni dopo il Paradosso")
   for i in party.size(): queue_fx("hero_%d"%i,"PARADOSSO %d%%"%int(pct*100),Color(.65,.9,2),"heal","",true)
+  combat_round+=1; roll_dice(); show_combat(); return
+ if party.size()==3 and party_index("tyrande")>=0 and not party.any(func(h): return h.hp>0) and not bool(expedition_state().get("tyrande_mass_used",false)):
+  expedition_state()["tyrande_mass_used"]=true; resolving=false; resolution_poses={}; pending_fx=[]
+  for h in party: h.hp=h.maxhp
+  swallowed_idx=-1; swallowed_until_round=-1; swallowed_pct=0
+  log_lines.append("MASS RESURRECT! Tyrande riporta tutto il party al 100%% HP massimi (1 volta per %s, anche con Tyrande caduta; Cassia ha priorità e il Paradosso non lo consuma)"%("discesa River" if combat_context=="river" else "spedizione"))
+  if firma("tyrande",4):
+   tyrande_shield_until=combat_round+3
+   log_lines.append("Resurrezione Suprema: party -20% danni subiti per 2 turni dopo Mass Resurrect")
+  for i in party.size(): queue_fx("hero_%d"%i,"MASS RESURRECT 100%",Color(1.6,1.8,2),"heal","",true)
   combat_round+=1; roll_dice(); show_combat(); return
  end_devil_form()
  if combat_context=="river":
