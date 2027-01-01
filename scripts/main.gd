@@ -25,7 +25,7 @@ func hero_front_sprite(id,pos,size):
  # Sprite frontale ritagliato che riempie pos/size (aspect mantenuto, ancorato in basso).
  var t=TextureRect.new(); t.texture=hero_front_texture(id); t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.mouse_filter=Control.MOUSE_FILTER_IGNORE; t.modulate=SPRITE_BRIGHT; t.position=pos; t.size=size; overlay.add_child(t); return t
 const HEROES={
- "julian":{"name":"Julian","role":"DPS","hp":95,"atk":22},"altair":{"name":"Altair","role":"DPS","hp":90,"atk":24},"dante":{"name":"Dante","role":"DPS","hp":110,"atk":23},"nix":{"name":"Nix Calder","role":"DPS","hp":88,"atk":21},"malenia":{"name":"Malenia","role":"DPS","hp":105,"atk":24},
+ "julian":{"name":"Julian Leblanc","role":"DPS","hp":95,"atk":22},"altair":{"name":"Altair","role":"DPS","hp":90,"atk":24},"dante":{"name":"Dante","role":"DPS","hp":110,"atk":23},"nix":{"name":"Nix Calder","role":"DPS","hp":88,"atk":21},"malenia":{"name":"Malenia","role":"DPS","hp":105,"atk":24},
  "deathwing":{"name":"DeathWing","role":"Tank","hp":165,"atk":20},"cassia":{"name":"Cassia Vey","role":"Tank","hp":140,"atk":18},"wraith":{"name":"Wraith","role":"Tank","hp":130,"atk":19},
  "pharos":{"name":"Pharos","role":"Supporto","hp":100,"atk":17},"tribilion":{"name":"Tribilion","role":"Supporto","hp":92,"atk":16},"tyrande":{"name":"Tyrande","role":"Supporto","hp":98,"atk":17},"vesper":{"name":"Vesper","role":"Supporto","hp":90,"atk":19}}
 const ENEMIES=[
@@ -479,7 +479,7 @@ var world_restored=false; var draft_role=0; var combat_context="dungeon"; var cu
 var screen=""; var combat_round=1; var sfx_players=[]; var sfx_next=0; var sfx_streams={}; var fx_units={}; var pending_fx=[]; var village_prompt_suppress=""; var fade_rect:ColorRect; var intro_player:VideoStreamPlayer; var intro_skip:Button; var transitioning=false; var draft_choices=[]; var draft_saved_choices={}; var party=[]; var estus_menu_open=false; var estus_return=Callable(); var estus_message=""; var advance_confirm=Callable(); var advance_confirm_text=""; var advance_return=Callable(); var enemies=[]; var dice=[]; var assigned={}; var selected_die=-1; var log_lines=[]; var boss_index=-1; var combat_is_miniboss=false; var dante_devil=false; var dante_devil_used=false; var dante_devil_immune=0; var dante_devil_immune_used=false; var dante_devil_immune_round=-1; var swallowed_idx=-1; var swallowed_until_round=-1; var swallowed_pct=0; var swallow_action_round=-1; var spit_action_round=-1; var palude_attack_count=0; var resolving=false; var resolution_poses={}; var victory_active=false; var victory_loot=[]; var victory_icons=[]; var victory_continue=Callable(); var combat_first_attack_used=false; var combat_frost_used=false; var combat_amulet_used=false; var combat_loaded_used=0; var combat_phoenix_used=false; var last_debt_paid=0; var combat_kills=0; var resilience_stacks=0; var phoenix_tear_used={}; var immortal_used={}; var kings_used=false; var fate_bonus=0.0; var last_wish_active=false; var reality_pending=false
 var estus_users={}; var estus_pick_user=false; var estus_pick_target=-1; var dice_panel_open=false; var boss_heals_used=0
 # Kit reali DPS (Firma veri): stato combattimento
-var dante_style=0; var dante_finale_used=false; var malenia_parry_count=0; var malenia_next_bonus=0.0; var malenia_both100=false; var malenia_guardia=false; var malenia_ultima_used=false; var malenia_ultima_rounds=0; var malenia_ultima_trigger_round=-1; var malenia_guaranteed_dead=false; var servo_growth_used_fight=false
+var dante_style=0; var dante_finale_used=false; var malenia_parry_count=0; var malenia_next_bonus=0.0; var malenia_both100=false; var malenia_guardia=false; var malenia_ultima_used=false; var malenia_ultima_rounds=0; var malenia_ultima_trigger_round=-1; var malenia_guaranteed_dead=false; var arsene_shield_used=false; var arsene_revive_used=false; var julian_turn_damage=0
 func apply_ui_theme():
  # Tema globale DICES: nero/blu notte + oro, coerente su ogni schermata.
  var th=Theme.new(); th.default_font_size=24
@@ -755,8 +755,9 @@ func expedition_state():
  for k in ["relics","hero_deaths","yellow_nodes"]: if not state.expedition_state.has(k) or not state.expedition_state[k] is Array: state.expedition_state[k]=[]
  if not state.expedition_state.has("hero_levels") or not state.expedition_state.hero_levels is Dictionary: state.expedition_state["hero_levels"]={}
  state.expedition_state.relics=state.expedition_state.relics.filter(func(id): return RELICS.has(id))
- for k in ["unsecured_gold","unsecured_shards","yellow_stars","attack_count","tris_count","gold_collected","debt_count","phoenix_used","divine_tris_bonus","servo_pct","nix_catalyst","nix_vials"]: if not state.expedition_state.has(k): state.expedition_state[k]=0
+ for k in ["unsecured_gold","unsecured_shards","yellow_stars","attack_count","tris_count","gold_collected","debt_count","phoenix_used","divine_tris_bonus","servo_pct","arsene_absorbed_hp","arsene_absorbed_atk","nix_catalyst","nix_vials"]: if not state.expedition_state.has(k): state.expedition_state[k]=0
  if not state.expedition_state.has("active"): state.expedition_state["active"]=state.get("expedition",false)
+ if not state.expedition_state.has("arsene_hp"): state.expedition_state["arsene_hp"]=-1
  if not PACTS.has(state.expedition_state.get("pact","")) and state.expedition_state.get("pact","")!="none": state.expedition_state["pact"]="" # "none" e' una scelta valida e immutabile in run (fix v91)
  return state.expedition_state
 # --- Run roguelike Lordran (Fase 1, 1 gennaio 2027) ---
@@ -778,6 +779,7 @@ func reset_run_nodes():
  state["macro3_floor_cleared"]=0; state["macro3_cleared"]=false
 func clear_run_progression(es):
  es["hero_levels"]={}; es["yellow_stars"]=0; es["yellow_nodes"]=[]
+ es["arsene_absorbed_hp"]=0.0; es["arsene_absorbed_atk"]=0.0; es["arsene_hp"]=-1; es["servo_pct"]=0
 func combat_node_key():
  match combat_context:
   "cave": return "cave_%d"%cave_room
@@ -864,7 +866,7 @@ func apply_debt():
  return last_debt_paid
 func extract_loot():
  var es=expedition_state(); apply_debt(); sync_relic_maxhp(true); var g=es.unsecured_gold; var sh=es.unsecured_shards
- state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es); es.active=false; state.expedition=false; party=[]; betrayal_active=false; betrayal_heroes=[]
+ state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es); es.active=false; state.expedition=false; party=[]; betrayal_active=false; betrayal_heroes=[]
  return [g,sh]
 
 var talent_selected_branch=0; var talent_selected_tier=0
@@ -946,24 +948,96 @@ func party_index(id):
  for i in party.size():
   if party[i].id==id: return i
  return -1
-func servo_pct(): return float(expedition_state().get("servo_pct",0.0))
-func mark_value(): return .13 if firma("julian",0) else .10
-func mark_stacks(e): return int(e.status.get("mark",0)) if e!=null else 0
-func marked_mult(e): return 1.0+mark_stacks(e)*mark_value()
-func apply_mark(e,stacks):
- if e==null or e.hp<=0: return
- var before=mark_stacks(e); e.status["mark"]=mini(2,before+stacks)
- if servo_pct()<=0.0:
-  expedition_state()["servo_pct"]=.50
-  log_lines.append("Arsené viene evocato al 50%% delle statistiche di Julian (tetto 75%%, persiste tutta la spedizione)")
-  var ji2=party_index("julian")
-  if ji2>=0: queue_fx("hero_%d"%ji2,"ARSENÉ!",Color(2,.45,.55),"heavy","",true)
- log_lines.append("Marchio su %s: %d stack (+%d%% danni subiti)"%[e.name,mark_stacks(e),int(round(mark_stacks(e)*mark_value()*100))])
+# Kit Julian Leblanc (Salvatore 1 gennaio 2027, numeri approvati):
+# Marchio debuff, Arsené quarta entita' con HP propri, assorbimento run.
+func julian_party_member():
+ var ji=party_index("julian")
+ return party[ji] if ji>=0 else null
+func arsene_base_maxhp():
+ var j=julian_party_member()
+ return maxi(1,int(round((j.maxhp if j!=null else hero_base_maxhp("julian"))*.60)))
+func arsene_base_atk():
+ return hero_atk("julian")*.50
+func arsene_absorbed_hp(): return minf(float(expedition_state().get("arsene_absorbed_hp",0.0)),float(arsene_base_maxhp()))
+func arsene_absorbed_atk(): return minf(float(expedition_state().get("arsene_absorbed_atk",0.0)),arsene_base_atk())
+func arsene_maxhp(): return arsene_base_maxhp()+int(round(arsene_absorbed_hp()))
+func arsene_atk(): return arsene_base_atk()+arsene_absorbed_atk()
+func arsene_hp(): return int(expedition_state().get("arsene_hp",-1))
+func ensure_arsene():
+ if julian_party_member()==null: return
+ if arsene_hp()<0: expedition_state()["arsene_hp"]=arsene_maxhp()
+ elif arsene_hp()>arsene_maxhp(): expedition_state()["arsene_hp"]=arsene_maxhp()
+func arsene_active():
+ var j=julian_party_member()
+ return j!=null and j.hp>0 and party_index("julian")!=swallowed_idx and arsene_hp()>0
+func mark_damage_down_pct(): return 25 if firma("julian",2) else 15
+func is_marked(e): return e!=null and int(e.status.get("mark",0))>0
+func mark_stacks(e): return 1 if is_marked(e) else 0
+func marked_mult(e): return 1.0
+func apply_mark(e,announce=true):
+ if e==null or e.hp<=0 or is_marked(e): return
+ e.status["mark"]=1
+ if not e.has("mark_base_maxhp"): e["mark_base_maxhp"]=e.maxhp; e["mark_base_atk"]=e.atk
+ e.maxhp=maxi(1,int(floor(float(e.mark_base_maxhp)*.90))); e.hp=mini(e.hp,e.maxhp)
+ if announce: log_lines.append("Marchio su %s: HP massimi -10%% (%d), danni inflitti -%d%%"%[e.name,e.maxhp,mark_damage_down_pct()])
+func setup_julian_combat():
+ arsene_shield_used=false; arsene_revive_used=false; julian_turn_damage=0
+ var j=julian_party_member()
+ if j==null: return
+ ensure_arsene()
+ if j.hp<=0:
+  log_lines.append("Julian è caduto: Arsené non combatte in questo scontro e niente Marchio a inizio combattimento")
+  return
+ var alive=alive_enemies()
+ if alive.is_empty(): return
+ if firma("julian",0):
+  for e in alive: apply_mark(e,false)
+  log_lines.append("Marchio Universale: tutti i nemici Marchiati (HP massimi -10%%, danni inflitti -%d%%); Scarica Abissale colpisce 3 nemici"%mark_damage_down_pct())
+ else:
+  apply_mark(alive[randi()%alive.size()])
+ log_lines.append("Arsené in campo: HP %d/%d · ATK %s (base 60%% HP / 50%% ATK di Julian, assorbito run +%d HP / +%s ATK, tetto +100%% base)"%[arsene_hp(),arsene_maxhp(),str(snappedf(arsene_atk(),.1)),int(round(arsene_absorbed_hp())),str(snappedf(arsene_absorbed_atk(),.1))])
+func absorb_marked(e):
+ if not arsene_active() or e.get("arsene_absorbed",false): return
+ e["arsene_absorbed"]=true
+ var pct=.05 if firma("julian",3) else .03
+ var es=expedition_state()
+ var gain_hp=float(e.get("mark_base_maxhp",e.maxhp))*pct
+ var gain_atk=float(e.get("mark_base_atk",e.atk))*pct
+ var new_hp=minf(float(es.get("arsene_absorbed_hp",0.0))+gain_hp,float(arsene_base_maxhp()))
+ var new_atk=minf(float(es.get("arsene_absorbed_atk",0.0))+gain_atk,arsene_base_atk())
+ var real_hp=new_hp-float(es.get("arsene_absorbed_hp",0.0)); var real_atk=new_atk-float(es.get("arsene_absorbed_atk",0.0))
+ es["arsene_absorbed_hp"]=new_hp; es["arsene_absorbed_atk"]=new_atk
+ if real_hp>0: es["arsene_hp"]=mini(arsene_maxhp(),arsene_hp()+int(round(real_hp)))
+ log_lines.append("Assorbimento Demoniaco: Arsené assorbe %d%% di %s (+%s HP max, +%s ATK; totale run +%d HP / +%s ATK, tetto +100%% base)%s"%[int(pct*100),e.name,str(snappedf(real_hp,.1)),str(snappedf(real_atk,.1)),int(round(new_hp)),str(snappedf(new_atk,.1))," — tetto raggiunto" if real_hp<gain_hp-.01 or real_atk<gain_atk-.01 else ""])
+ queue_fx("arsene","ASSORBE +%d%%"%int(pct*100),Color(1.5,.7,2),"heal","",true)
+func transfer_mark(dead):
+ if firma("julian",0): return
+ var alive=alive_enemies().filter(func(x): return x!=dead and not is_marked(x))
+ if alive.is_empty(): return
+ var target=alive[randi()%alive.size()]
+ log_lines.append("Il Marchio si trasferisce da %s a %s"%[dead.name,target.name])
+ apply_mark(target)
+func damage_arsene(dmg,attacker=null,label=""):
+ if dmg<=0 or arsene_hp()<=0: return 0
+ var es=expedition_state(); es["arsene_hp"]=maxi(0,arsene_hp()-dmg)
+ queue_fx("arsene","-%d%s"%[dmg," "+label if label!="" else ""],Color(2,.5,.6),"hurt","enemy_%d"%enemies.find(attacker) if attacker!=null else "",true)
+ log_lines.append("Arsené subisce %d danni%s (HP %d/%d)"%[dmg," ("+label+")" if label!="" else "",arsene_hp(),arsene_maxhp()])
+ if arsene_hp()<=0: log_lines.append("Arsené è caduto: fuori per questo scontro, niente assorbimenti successivi; le statistiche già assorbite restano per la run")
+ return dmg
+func arsene_after_combat():
+ var j=julian_party_member()
+ if j==null: return
+ ensure_arsene()
+ if j.hp>0 and arsene_hp()<=0:
+  expedition_state()["arsene_hp"]=maxi(1,int(round(arsene_maxhp()*.10)))
+  log_lines.append("Arsené rianimato dopo il combattimento al 10%% HP max (%d/%d): Julian è vivo"%[arsene_hp(),arsene_maxhp()])
+ elif j.hp<=0 and arsene_hp()<=0:
+  log_lines.append("Arsené resta caduto: Julian è morto, niente rianimazione post-combattimento")
 func nix_duration(): return 3 if firma("nix",0) else 2
 func nix_status_name(k): return "Fuoco" if k=="fire" else "Veleno" if k=="poison" else "Fulmine"
 func kit_text(h):
  match h.id:
-  "julian": return ("Arsené %d%% · Marchio +%d%%/stack"%[int(round(servo_pct()*100)),int(round(mark_value()*100))]) if servo_pct()>0 else ("Arsené non ancora evocato · Marchio +%d%%"%int(round(mark_value()*100)))
+  "julian": return "Scarica Abissale %d nemici · Marchio -10%% HP max / -%d%% danni · Arsené HP %d/%d ATK %s (assorbito +%d HP/+%s ATK)"%[3 if firma("julian",0) else 2,mark_damage_down_pct(),maxi(0,arsene_hp()),arsene_maxhp(),str(snappedf(arsene_atk(),.1)),int(round(arsene_absorbed_hp())),str(snappedf(arsene_absorbed_atk(),.1))]
   "dante": return "Stile %d/8 (+%d%% danni)%s"%[dante_style,int(round(dante_style*(.08 if firma("dante",1) else .07)*100))+ (4 if dante_style>=8 and not firma("dante",1) else 0)," · Spettacolo Finale usato" if dante_finale_used else ""]
   "nix": return "Catalizzatore %d/5 · fiale %d round"%[int(expedition_state().get("nix_catalyst",0)),nix_duration()]
   "malenia":
@@ -972,7 +1046,7 @@ func kit_text(h):
  return ""
 func enemy_status_text(e):
  var parts=[]
- if mark_stacks(e)>0: parts.append("Marchio x%d (+%d%% subiti)"%[mark_stacks(e),int(round(mark_stacks(e)*mark_value()*100))])
+ if is_marked(e): parts.append("Marchio (-10%% HP max, -%d%% danni)"%mark_damage_down_pct())
  if e.status.get("fire",0)>0: parts.append("Fuoco %d (+%d%% subiti)"%[int(e.status.fire),8 if firma("nix",1) and party_index("nix")>=0 else 5])
  if e.status.get("poison",0)>0: parts.append("Veleno %d (-%d%% HP/round)"%[int(e.status.poison),4 if firma("nix",1) and party_index("nix")>=0 else 3])
  if e.status.get("lightning",0)>0: parts.append("Fulmine %d"%int(e.status.lightning))
@@ -1008,7 +1082,7 @@ func evolution_text(id):
 func talent_desc(id,b,t):
  if b==0 and id in ["julian","dante","nix","malenia"]:
   var firma_desc={
-   "julian":["Il Marchio passa da +10% a +13% danni subiti dal nemico, per stack (max 2 stack).","Il secondo bersaglio di Julian riceve 2 Marchi invece di 1 (max 2 stack per nemico).","Quando un nemico Marchiato muore, 1 Marchio salta sul nemico vivo con meno HP% (1 salto per uccisione).","A fine round Arsené colpisce il nemico Marchiato con meno HP: 40% dell'ATK di Julian, scalato con Arsené (50% Arsené = 40% ATK, 75% Arsené = 60% ATK), Marchio incluso.","I nemici con 2 Marchi infliggono -10% danni; Arsené cresce +5% statistiche a ogni uccisione Marchiata (tetto 75%). Senza questo nodo cresce +5% solo alla prima uccisione Marchiata per combattimento."],
+   "julian":["Marchio Universale: a inizio combattimento il Marchio va su TUTTI i nemici (HP massimi -10%, danni inflitti -15%) e Scarica Abissale colpisce 3 nemici (100%/70%/70%) invece di 2.","Scudo (non-)umano: una volta per combattimento, quando un compagno (Julian incluso) sta per subire danni fatali, Arsené intercetta tutto il danno al suo posto e può morire.","Marchio della Condanna: i nemici Marchiati infliggono -25% danni invece di -15% (HP massimi sempre -10%).","Fame Demoniaca: Arsené assorbe il 5% delle statistiche totali dei nemici Marchiati uccisi invece del 3% (boss una volta sola, tetto +100% statistiche base).","Rianimazione Demoniaca: una volta per combattimento, la faccia Cura di Julian su se stesso (5% HP max) rianima anche Arsené al 30% HP max, oltre alla rianimazione post-combattimento al 10%."],
    "dante":["Se Dante colpisce 2 nemici diversi con un attacco, guadagna +1 carica Stile extra (3 invece di 2).","Ogni carica Stile vale +8% danni invece di +7% (max 8 cariche: +64%).","A Stile massimo (8), il secondo bersaglio sale da 70% a 100% danni.","Subire danni non fa più perdere 1 carica Stile; il Difendi concede +1 carica extra (2 totali invece di 1).","Una volta per combattimento, con faccia 6 e Stile a 8 prima dell'attacco, Corvo e Colomba colpiscono una seconda volta al 50% dei danni."],
    "nix":["Le fiale di Nix (Fuoco, Veleno, Fulmine) durano 3 round invece di 2.","Fuoco fa subire +8% danni invece di +5%; Veleno toglie 4% HP max/round invece di 3%.","Ogni 2 fiale lanciate, il Catalizzatore guadagna +1 carica extra: esplode in media ogni 4 effetti invece di 5.","Fulmine contro boss/miniboss riduce i loro danni del 40% invece del 30% (contro nemici normali continua a interrompere l'azione).","Con faccia 6 Nix lancia 3 fiale invece di 2; l'esplosione del Catalizzatore sale da 150% a 180% dell'ATK di Nix (+10% per effetto sul nemico)."],
    "malenia":["Il contrattacco del Parry sale da 60% a 75% dell'ATK di Malenia.","Un Parry riuscito dà +35% al prossimo attacco invece di +25%.","Parry massimo 3 volte per round invece di 2.","Dopo 2 Parry riusciti nello stesso round, il prossimo attacco di Malenia colpisce entrambi i bersagli al 100% invece di 100%/70%.","Il primo Parry di ogni round fa subire solo il 25% dei danni invece del 50% (i successivi restano al 50%)."]}
@@ -1212,7 +1286,7 @@ func incoming_mult(hi=-1):
  return m
 func enemy_damage_factor(e):
  var m=1.0-minf(.30,party_talent_sum("enemy_down"))
- if mark_stacks(e)>=2 and firma("julian",4): m*=.90
+ if is_marked(e): m*=1.0-mark_damage_down_pct()/100.0
  var lf=float(e.get("lightning_factor",1.0)); e["lightning_factor"]=1.0; m*=lf
  if has_relic("chains_of_hell"): m*=.80
  if has_pact("devourer"): m*=1.25
@@ -1222,8 +1296,10 @@ func enemy_damage_factor(e):
  return m
 func on_enemy_killed(e,killer=-1):
  if e.hp<=0 and int(e.get("revives_left",0))>0:
+  var was_marked=is_marked(e)
   e["revives_left"]=int(e.revives_left)-1
-  e.hp=e.maxhp; e.status={}; e["kill_healed"]=false; e["lightning_factor"]=1.0
+  e.hp=int(e.get("mark_base_maxhp",e.maxhp)); e.maxhp=e.hp; e.status={}; e["kill_healed"]=false; e["lightning_factor"]=1.0
+  if was_marked: apply_mark(e,false)
   var bar=int(e.get("lives_total",1))-int(e.revives_left)
   queue_fx("enemy_%d"%enemies.find(e),"RINASCE! BARRA %d/%d"%[bar,int(e.lives_total)],Color(2,1.2,.35),"heal","",true)
   log_lines.append("%s RINASCE a HP pieni: barra vita %d/%d%s."%[e.name,bar,int(e.lives_total),"" if int(e.revives_left)==0 else " (rinascerà ancora %d volt%s)"%[int(e.revives_left),"a" if int(e.revives_left)==1 else "e"]])
@@ -1234,16 +1310,9 @@ func on_enemy_killed(e,killer=-1):
  pct+=rune_sum("kill_heal")
  if pct>0: heal_party(pct); log_lines.append("Reliquie: uccisione cura party %d%% HP max"%int(pct*100))
  combat_kills+=1
- if mark_stacks(e)>0 and party_index("julian")>=0:
-  if firma("julian",4) or not servo_growth_used_fight:
-   servo_growth_used_fight=true
-   var old_pct=servo_pct(); expedition_state()["servo_pct"]=minf(.75,old_pct+.05)
-   if servo_pct()>old_pct: log_lines.append("Arsené cresce: %d%% → %d%% statistiche (tetto 75%%)"%[int(round(old_pct*100)),int(round(servo_pct()*100))])
-  if firma("julian",2):
-   var jump=null
-   for other in alive_enemies():
-    if other!=e and (jump==null or float(other.hp)/maxf(1.0,float(other.maxhp))<float(jump.hp)/maxf(1.0,float(jump.maxhp))): jump=other
-   if jump!=null: log_lines.append("Marchio Condiviso: il Marchio salta su %s"%jump.name); apply_mark(jump,1)
+ if is_marked(e) and party_index("julian")>=0:
+  absorb_marked(e)
+  transfer_mark(e)
  if has_relic("crimson_fury"): log_lines.append("Crimson Fury: +%d%% danni fino a fine combattimento"%(combat_kills*5))
  if killer>=0 and killer<party.size() and party[killer].hp>0 and talent_sum(party[killer].id,"kill_heal")>0:
   var kh=talent_sum(party[killer].id,"kill_heal"); party[killer].hp=min(party[killer].maxhp,party[killer].hp+int(party[killer].maxhp*kh*heal_mult())); log_lines.append("Talento: %s cura %d%% HP max per l'uccisione"%[HEROES[party[killer].id].name,int(kh*100)])
@@ -1278,6 +1347,12 @@ func damage_hero(hi,dmg,attacker=null,enemy_attack=false):
  var was_alive=h.hp>0
  if h.id=="malenia" and malenia_ultima_rounds>0:
   queue_fx("hero_%d"%hi,"ULTIMA LAMA · IMMORTALE",Color(2,.55,.75),"defend","",true); log_lines.append("Ultima Lama: Malenia è immortale, resta a 1 HP"); return 0
+ if firma("julian",1) and not arsene_shield_used and arsene_active() and h.hp-dmg<=0 and not (h.id=="malenia" and not malenia_ultima_used):
+  arsene_shield_used=true
+  log_lines.append("Scudo (non-)umano: Arsené intercetta il colpo fatale destinato a %s (1 volta per combattimento)"%HEROES[h.id].name)
+  queue_fx("hero_%d"%hi,"ARSENÉ INTERCETTA!",Color(2,.55,.75),"defend","enemy_%d"%enemies.find(attacker) if attacker!=null else "",true)
+  damage_arsene(dmg,attacker,"Scudo (non-)umano")
+  return 0
  if h.id=="malenia" and not malenia_ultima_used and h.hp-dmg<=0:
   malenia_ultima_used=true; malenia_ultima_rounds=2; malenia_ultima_trigger_round=combat_round; var dealt_ultima=max(0,h.hp-1); h.hp=1
   queue_fx("hero_%d"%hi,"ULTIMA LAMA!",Color(2,.45,.7),"heavy","",true); log_lines.append("ULTIMA LAMA! Malenia resta a 1 HP: immortale 2 turni, +50% danni, non curabile, i nemici possono bersagliare solo lei; poi morirà definitivamente")
@@ -1310,11 +1385,14 @@ func apply_enemy_hit(hi,dmg,attacker,tank_absorb=false):
   dmg=int(dmg*.75)
  elif target.get("defend",false):
   var factor=.5
-  if target.id=="julian" and servo_pct()>0: factor=.25
+  if target.id=="julian" and arsene_active(): factor=.25
   elif target.id=="nix": factor=.60
   elif target.id=="malenia" and firma("malenia",4) and malenia_parry_count==0: factor=.25
+  if target.id=="julian" and arsene_active():
+   var arsene_dmg=int(dmg*.75*incoming_mult(hi))
+   log_lines.append("Julian Difendi: Arsené assorbe il 75%% dei danni diretti, Julian subisce il 25%%")
+   damage_arsene(arsene_dmg,attacker,"Difendi di Julian")
   dmg=int(dmg*factor)
-  if target.id=="julian" and servo_pct()>0: log_lines.append("Arsené assorbe il 75% dei danni diretti a Julian")
   if target.id=="nix" and attacker!=null and attacker.hp>0:
    attacker.status["poison"]=maxi(nix_duration(),int(attacker.status.get("poison",0)))
    log_lines.append("Nix Difendi: subisce il 60%% dei danni; %s viene sempre avvelenato (%d round, -%d%% HP max/round)"%[attacker.name,nix_duration(),4 if firma("nix",1) and party_index("nix")>=0 else 3])
@@ -1326,7 +1404,7 @@ func apply_enemy_hit(hi,dmg,attacker,tank_absorb=false):
   dmg=0; log_lines.append("Dante Devil Trigger è immune")
  elif is_dante_devil(target.id): dmg=int(dmg/1.3)
  dmg=int(dmg*incoming_mult(hi)); var dealt=damage_hero(hi,dmg,attacker,true)
- if target.id=="julian" and target.get("defend",false) and servo_pct()>0 and dealt>0: queue_fx("arsene","ASSORBE 75%",Color(2,.55,.6),"defend","enemy_%d"%enemies.find(attacker) if attacker!=null else "")
+ if target.id=="julian" and target.get("defend",false) and arsene_active() and dealt>0: queue_fx("arsene","ASSORBE 75%",Color(2,.55,.6),"defend","enemy_%d"%enemies.find(attacker) if attacker!=null else "")
  queue_fx("hero_%d"%hi,"-%d"%dealt,Color(2,.5,.4),"heavy" if attacker!=null and attacker.get("palude",false) else "enemy_hit","enemy_%d"%enemies.find(attacker) if attacker!=null else "",attacker!=null and attacker.get("palude",false))
  maybe_trigger_devil(target)
  # Parry di Malenia: contrattacco reale, max 2/round (3 col nodo)
@@ -1372,7 +1450,8 @@ func start_combat_relics():
    log_lines.append("%s ha %d barre vita: quando muore rinasce a HP pieni (%d rinascit%s). I danni in eccesso non passano alla barra successiva."%[e.name,revives+1,revives,"a" if revives==1 else "e"])
  combat_first_attack_used=false; combat_frost_used=false; combat_amulet_used=false; combat_loaded_used=0; combat_phoenix_used=false; combat_kills=0; resilience_stacks=0; phoenix_tear_used={}; immortal_used={}; kings_used=false; fate_bonus=0.0; last_wish_active=false; reality_pending=has_relic("reality_fracture")
  boss_heals_used=0; shield_rounds={}; antidote_rounds=0; item_used_round=-1; extra_rerolls=0; item_panel_open=false; phoenix_die_used=false; rune_survive_used=false; rune_revive_used=false; eternity_used=false; eternity_choosing=false; ensure_dice(); log_lines.append("Dadi equipaggiati: "+equipped_dice_text()); log_lines.append(rune_text())
- dante_style=0; dante_finale_used=false; malenia_parry_count=0; malenia_next_bonus=0.0; malenia_both100=false; malenia_guardia=false; malenia_ultima_used=false; malenia_ultima_rounds=0; malenia_ultima_trigger_round=-1; malenia_guaranteed_dead=false; servo_growth_used_fight=false
+ dante_style=0; dante_finale_used=false; malenia_parry_count=0; malenia_next_bonus=0.0; malenia_both100=false; malenia_guardia=false; malenia_ultima_used=false; malenia_ultima_rounds=0; malenia_ultima_trigger_round=-1; malenia_guaranteed_dead=false
+ setup_julian_combat()
  for h in party:
   if h.id in ["julian","dante","nix","malenia"]: log_lines.append("%s: %s"%[HEROES[h.id].name,kit_text(h)])
  if betrayal_active: betrayal_active=false; betrayal_heroes=[]; sync_relic_maxhp()
@@ -2315,7 +2394,7 @@ func show_storage():
  var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione. Qui non c'è nessuno: solo le tue cose, al sicuro.\n\nInventario consumabili (max 99 per oggetto):\n"+inventory_text(),"res://assets/backgrounds/storage_interior.jpg")
  building_back(r)
 const TALENT_TREES={
- "julian":{"branches":[["Firma — Marchio",[["Marchio Inciso","firma",0],["Marchio Doppio","firma",0],["Marchio Condiviso","firma",0],["Arsené Agisce","firma",0],["Signore del Marchio","firma",0]]],["Difesa — Arsené",[["Arsené Legato","maxhp",0.08],["Arsené Evoluto","incoming",0.08],["Assorbimento Spettrale","incoming_low",0.15],["Eredità","regen",0.01],["Arsené Sovrano","incoming_party",0.08]]],["Maestria — Ombre",[["Ombre Precoci","dmg_early",0.1],["Ombre Affamate","lifesteal",0.06],["Patto Oscuro","dmg_selflow",0.15],["Legione Minore","tris",0.08],["Apoteosi Minore","dmg_die6",0.2]]]],"capstone":["Apoteosi","Marchio potenziato e Arsené al limite massimo: +25% danni di Julian e -10% danni subiti.",0.25]},
+ "julian":{"branches":[["Firma — Marchio",[["Marchio Universale","firma",0],["Scudo (non-)umano","firma",0],["Marchio della Condanna","firma",0],["Fame Demoniaca","firma",0],["Rianimazione Demoniaca","firma",0]]],["Difesa — Arsené",[["Arsené Legato","maxhp",0.08],["Arsené Evoluto","incoming",0.08],["Assorbimento Spettrale","incoming_low",0.15],["Eredità","regen",0.01],["Arsené Sovrano","incoming_party",0.08]]],["Maestria — Ombre",[["Ombre Precoci","dmg_early",0.1],["Ombre Affamate","lifesteal",0.06],["Patto Oscuro","dmg_selflow",0.15],["Legione Minore","tris",0.08],["Apoteosi Minore","dmg_die6",0.2]]]],"capstone":["Apoteosi","Marchio e Arsené al limite massimo: +25% danni di Julian e -10% danni subiti.",0.25]},
  "altair":{"branches":[["Firma — Invisibilità",[["Ombra Silenziosa","dmg_die5",0.08],["Passo del Corvo","dmg",0.06],["Invisibilità Evoluta","dodge",0.08],["Estate","dmg_early",0.12],["Colpo del Corvo","dmg_die6",0.22]]],["Difesa — Ombra",[["Senso Allenato","dodge",0.06],["Riflesso","incoming",0.08],["Passo Leggero","incoming_low",0.15],["Velo del Corvo","regen",0.01],["Intoccabile","dodge",0.1]]],["Maestria — Assassinio",[["Colpo Basso","dmg_low",0.1],["Colpo Doppio","dmg_full",0.12],["Assassinio","dmg_exec",0.18],["Lama Opportunista","kill_heal",0.06],["Esecuzione Silenziosa","dmg_boss",0.15]]]],"capstone":["Colpo del Corvo Supremo","Critico da invisibile devastante: +25% danni di Altair e -10% danni subiti.",0.25]},
  "dante":{"branches":[["Firma — Stylish Combat",[["Doppio Bersaglio","firma",0],["Stile Crescente","firma",0],["Stile Perfetto","firma",0],["Stile Infrangibile","firma",0],["Spettacolo Finale","firma",0]]],["Difesa — Devil Trigger",[["Sangue Demoniaco","maxhp",0.08],["Pelle Demoniaca","incoming",0.08],["Devil Prolungato","incoming_low",0.15],["Rigenerazione","regen",0.01],["Ultimo in Piedi","dodge",0.08]]],["Maestria — Arsenal",[["Corvo e Colomba","dmg_early",0.1],["Cacciatore di Boss","dmg_boss",0.15],["Arsenal Pesante","dmg_low",0.1],["Colpo di Grazia","dmg_exec",0.18],["Devil Arsenal","dmg_die5",0.12]]]],"capstone":["Devil Trigger Definitivo","Forma demoniaca definitiva: +30% danni di Dante e -10% danni subiti.",0.3]},
  "nix":{"branches":[["Firma — Fiale",[["Fiale Stabilizzate","firma",0],["Fuoco Persistente","firma",0],["Veleno Concentrato","firma",0],["Fulmine Controllato","firma",0],["Doppia Fiala","firma",0]]],["Difesa — Antidoti",[["Antidoto","incoming",0.08],["Filtro Alchemico","heal",0.1],["Siero Rigenerante","regen",0.01],["Scudo Chimico","incoming_party",0.06],["Immunità","incoming_low",0.15]]],["Maestria — Catalizzatore",[["Catalizzatore Carico","dmg_late",0.12],["Esplosione a Catena","tris",0.08],["Reagenti Instabili","dmg",0.08],["Catalizzatore Evoluto","dmg_boss",0.15],["Alchimia Perfetta","dmg_exec",0.18]]]],"capstone":["Alchimia Perfetta Suprema","Tutte e tre le fiale in armonia: +25% danni di Nix e -10% danni subiti.",0.25]},
@@ -2329,7 +2408,7 @@ const TALENT_TREES={
  "vesper":{"branches":[["Firma — Sete Cremisi",[["Sete","lifesteal",0.05],["Sete Profonda","lifesteal",0.07],["Brand","dmg_low",0.1],["Brand Profondo","dmg",0.08],["Patto Cremisi","dmg_boss",0.15]]],["Difesa — Chains",[["Chains","enemy_down",0.06],["Chains Pesanti","enemy_down",0.08],["Velo di Sangue","incoming",0.08],["Catene Difensive","incoming_party",0.06],["Chains Supreme","incoming_low",0.15]]],["Maestria — Communion",[["Communion","heal",0.1],["Scarlet Judgment","tris",0.08],["Communion Profonda","regen",0.01],["Giudizio Cremisi","dmg_exec",0.18],["Comunione Cremisi","kill_heal",0.08]]]],"capstone":["Comunione Cremisi Suprema","Communion al massimo: +25% danni di Vesper e -10% danni subiti.",0.25]},
 }
 const HERO_DETAILS={
- "julian":{"class":"Warlock","attack":"2 bersagli: 100% sul primo, 70% sul secondo. Ogni nemico colpito viene Marchiato.","defend":"Arsené assorbe il 75% dei danni diretti a Julian.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Marchio: +10% danni subiti per stack, max 2 stack. Al primo Marchio Julian evoca Arsené, il suo servo, al 50% delle sue statistiche; +5% alla prima uccisione Marchiata di ogni combattimento, massimo 75%, persiste tutta la spedizione."},
+ "julian":{"class":"Warlock","attack":"Scarica Abissale: 2 nemici, 100% sul primo e 70% sul secondo (3 nemici 100%/70%/70% con Marchio Universale). Arsené colpisce poi il Marchiato per il 50% dei danni di Julian quel turno.","defend":"Arsené assorbe il 75% dei danni diretti a Julian (Julian subisce il 25%); senza Arsené, Difendi standard DPS: subisce il 50%.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Marchio a inizio combattimento su 1 nemico casuale: HP massimi -10% e danni inflitti -15%; alla morte si trasferisce. Arsené è una quarta entità con HP propri (base 60% HP / 50% ATK di Julian) e assorbe il 3% delle statistiche dei Marchiati uccisi per tutta la run (tetto +100% base)."},
  "altair":{"class":"Rogue","attack":"2 bersagli: 100% sul primo, 70% sul secondo. Con faccia 5 o 6 diventa invisibile.","defend":"Diventa subito invisibile; il prossimo attacco colpisce entrambi i bersagli al 100%.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Da invisibile: critico garantito +40%. Colpo alle Spalle: +20% contro nemici sotto il 50% HP."},
  "dante":{"class":"Cacciatore di Demoni","attack":"2 bersagli con Corvo e Colomba: 100% sul primo, 70% sul secondo; ogni colpo genera Stile.","defend":"Subisce il 50% dei danni e guadagna +1 carica Stile.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Stile: +1 carica per colpo, +7% danni per carica, massimo 8 (+60% danni e danni subiti /1,2 a Stile massimo); subire danni fa perdere 1 carica; le cariche decadono a fine combattimento. Devil Trigger sotto il 10% HP contro miniboss/boss: HP pieni, +50% danni e +30% statistiche."},
  "nix":{"class":"Alchimista","attack":"1 bersaglio al 100% e lancia una fiala casuale: Fuoco, Veleno o Fulmine per 2 round.","defend":"Subisce il 60% dei danni; chi la attacca viene sempre avvelenato.","heal":"Cura se stessa del 5% degli HP massimi.","ability":"Catalizzatore: ogni 5 effetti applicati esplode su tutti i nemici per 150% dell'ATK di Nix, +10% per effetto presente sul nemico; le cariche persistono in spedizione. Faccia 6: due fiale. Ogni fiala: 33% Fuoco (+5% danni subiti), 33% Veleno (-3% HP max/round), 33% Fulmine (interrompe nemici normali; boss/miniboss -30% danni), 1% tutte e tre."},
@@ -2350,7 +2429,7 @@ const HERO_DETAILS={
 # 28 dicembre 2026, 12 eroi). Manca ancora Vesper: la scheda usa per lei
 # lo sprite frontale come fallback finche' non arriva la sua icona.
 const HERO_SHEETS={
- "julian":{"brief":"Warlock DPS da preparazione: non è il più forte al primo colpo, ma Marchia i nemici e rende tutto il party più letale, mentre Arsené, il suo servo, cresce uccisione dopo uccisione.","ability_name":"Marchio e Arsené","ability_long":"Ogni nemico colpito da Julian riceve 1 Marchio (massimo 2): ogni Marchio fa subire +10% danni da TUTTI gli eroi, non solo da Julian. Al primo Marchio Julian evoca Arsené, il suo servo demoniaco, al 50% delle statistiche di Julian: Arsené combatte al suo fianco in campo, assorbe il 75% dei danni diretti quando Julian si difende e, alla prima uccisione di un nemico Marchiato in ogni combattimento, cresce del +5%, fino al 75%; la crescita resta per tutta la spedizione. Julian rende al massimo nei combattimenti lunghi e contro i boss, dove Marchio e Arsené hanno tempo di salire.","tips":"Punti forti: amplifica i danni di tutto il party e scala nelle spedizioni lunghe. Punti deboli: partenza lenta, ha bisogno di colpire per Marchiare. Dagli facce numeriche nei primi round; il Difendi è forte solo quando Arsené è già stato evocato."},
+ "julian":{"brief":"Warlock DPS Debuffer/Evoker: Marchia un nemico indebolendolo, mentre Arsené, il suo servo demoniaco, combatte come quarta entità e cresce assorbendo i Marchiati uccisi.","ability_name":"Scarica Abissale, Marchio e Arsené","ability_long":"Scarica Abissale colpisce 2 nemici (100% sul primo, 70% sul secondo; 3 nemici con Marchio Universale). A inizio combattimento Julian applica il Marchio a un nemico casuale: HP massimi -10% (HP correnti ridotti subito) e danni inflitti -15% (-25% con Marchio della Condanna); quando il Marchiato muore, il Marchio si trasferisce a un altro nemico vivo. Arsené è una quarta entità con barra HP propria: base 60% degli HP massimi e 50% dell'ATK di Julian. Quando Julian attacca con un dado numerico, Arsené colpisce il nemico Marchiato per il 50% dei danni inflitti da Julian quel turno; con Cura/Difendi/Salta non attacca. Ogni nemico Marchiato ucciso mentre Arsené è vivo gli fa assorbire il 3% delle sue statistiche totali (5% con Fame Demoniaca; boss una volta sola, non per barra vita), permanente per tutta la run fino a +100% delle statistiche base. Se Arsené muore resta fuori per lo scontro e non assorbe più, ma l'assorbito resta; a fine combattimento, se Julian è vivo, rianima al 10% HP massimi. Difendi: Arsené assorbe il 75% dei danni diretti a Julian. Cura: 5% solo su Julian.","tips":"Punti forti: debuff costante, un quarto combattente e crescita nella run. Punti deboli: se Arsené cade perdi attacco e assorbimento per lo scontro. Dagli facce numeriche per far attaccare Arsené e proteggi Julian: se cade lui, Arsené smette di combattere."},
  "altair":{"brief":"Rogue DPS da esecuzione: entra ed esce dall'invisibilità e punisce i nemici già feriti con critici garantiti.","ability_name":"Invisibilità e Colpo alle Spalle","ability_long":"Con faccia 5 o 6, oppure assegnandogli Difendi, Altair diventa invisibile: il suo prossimo attacco è un critico garantito (+40% danni) e, se era diventato invisibile con Difendi, colpisce entrambi i bersagli al 100% invece di 100%/70%. Colpo alle Spalle aggiunge +20% danni contro nemici sotto il 50% HP: Altair è l'eroe che chiude i nemici quasi morti.","tips":"Punti forti: critici sicuri e ottima chiusura dei nemici feriti. Punti deboli: fragile, dipende dalle facce 5/6 o dal Difendi per attivarsi. Alterna Difendi e attacco: invisibilità, poi colpo critico."},
  "dante":{"brief":"Cacciatore DPS con due pistole, Corvo e Colomba: più colpisce senza essere interrotto, più il suo Stile sale e più diventa devastante. Contro i boss può trasformarsi.","ability_name":"Stile e Devil Trigger","ability_long":"Ogni colpo andato a segno dà +1 carica Stile (2 cariche se colpisce 2 nemici diversi): ogni carica vale +7% danni, massimo 8 cariche. A Stile massimo (8) Dante infligge +60% danni e subisce danni divisi per 1,2. Subire un colpo gli fa perdere 1 carica; il Difendi gliene dà +1; le cariche si azzerano a fine combattimento. Devil Trigger: solo contro miniboss e boss, se scende sotto il 10% HP si trasforma, torna a HP pieni e ottiene +50% danni e +30% statistiche fino a fine combattimento.","tips":"Punti forti: danni altissimi a Stile pieno e una seconda vita contro i boss. Punti deboli: se viene colpito perde Stile. Proteggilo col Tank e dagli facce numeriche ogni round per far salire lo Stile in fretta."},
  "nix":{"brief":"Alchimista DPS a bersaglio singolo: ogni attacco lancia una fiala casuale e carica un Catalizzatore che esplode su tutti i nemici.","ability_name":"Fiale e Catalizzatore","ability_long":"A differenza degli altri DPS, Nix colpisce 1 solo bersaglio al 100% e in più lancia una fiala casuale (2 fiale con faccia 6): 33% Fuoco (il nemico subisce +5% danni), 33% Veleno (-3% HP massimi a round), 33% Fulmine (interrompe l'azione dei nemici normali; boss e miniboss infliggono -30% danni), 1% tutte e tre insieme. Ogni effetto dura 2 round e carica il Catalizzatore: ogni 5 effetti esplode su TUTTI i nemici per il 150% dell'ATK di Nix, +10% per ogni effetto presente su quel nemico. Le cariche restano per tutta la spedizione.","tips":"Punti forti: danni nel tempo, controllo e un'esplosione ad area che premia la costanza. Punti deboli: bersaglio singolo e fiale casuali. Dagli facce numeriche spesso: ogni fiala avvicina l'esplosione."},
@@ -2939,7 +3018,7 @@ func start_river_draft():
 func start_river_run():
  # Conferma draft River: nuova discesa dal piano 1, contatori reliquia azzerati.
  draft_mode="expedition"; combat_context="river"; state.revives=0; ensure_river(); ensure_estus(); ensure_runes()
- var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["attack_count"]=0; es["tris_count"]=0; es["gold_collected"]=0; es["debt_count"]=0; es["divine_tris_bonus"]=0; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es)
+ var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["attack_count"]=0; es["tris_count"]=0; es["gold_collected"]=0; es["debt_count"]=0; es["divine_tris_bonus"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es)
  for h in party: h.hp=h.maxhp
  sync_relic_maxhp()
  for h in party: h.hp=h.maxhp
@@ -2965,7 +3044,7 @@ func resume_river_run():
  else: show_river_floor()
 func end_river_run():
  var run=river_run(); run["active"]=false; run["phase"]="floor"
- var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["divine_tris_bonus"]=0; es["tris_count"]=0; es["attack_count"]=0; es["gold_collected"]=0; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es)
+ var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["divine_tris_bonus"]=0; es["tris_count"]=0; es["attack_count"]=0; es["gold_collected"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es)
  sync_relic_maxhp(true); party=[]; river_preview=[]; river_preview_floor=0; river_relics_open=false; combat_context="world"; save_game()
 func show_river_floor():
  if not river_run_active(): show_river(); return
@@ -3132,7 +3211,7 @@ func show_river_relics(back_fn):
  river_relics_back=back_fn; screen="river_relics"; begin_overlay("res://assets/backgrounds/river_of_life.jpg",.60); play_music("portal")
  draw_river_relics_panel(func(): show_river_relics(back_fn),back_fn)
 const ABILITIES={
- "julian":"Marchio +10% · Arsené","altair":"Invisibilità · critico garantito","dante":"Stile · Devil Trigger","nix":"Fiale Fuoco/Veleno/Fulmine · Catalizzatore","malenia":"Parry · Ultima Lama",
+ "julian":"Marchio -10% HP/-15% danni · Arsené","altair":"Invisibilità · critico garantito","dante":"Stile · Devil Trigger","nix":"Fiale Fuoco/Veleno/Fulmine · Catalizzatore","malenia":"Parry · Ultima Lama",
  "deathwing":"Singolo bersaglio +35% · furia e lifesteal","cassia":"Rallenta i nemici · riavvolge il wipe","wraith":"Ampolla spettrale · Seconda Vita",
  "pharos":"Cura party 10% · forma Orso","tribilion":"Orchestra crescente · cura party 10%","tyrande":"Cura party 10% · Mass Resurrect","vesper":"Party lifesteal 15% · marchio cremisi"}
 func fade_to(fn):
@@ -3605,7 +3684,7 @@ func show_combat():
    overlay_label("🌀 %s\nINGHIOTTITO\nsputo tra %d turn%s · -%d%% HP max"%[HEROES[h.id].name,swallowed_turns_left(),"o" if swallowed_turns_left()==1 else "i",swallowed_pct],pos+Vector2(0,uh*.30),Vector2(uw,110),20)
    var dummy=Control.new(); dummy.position=pos; dummy.size=Vector2(uw,uh); dummy.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.add_child(dummy); dummy.set_meta("base_pos",pos); dummy.set_meta("base_modulate",Color.WHITE); fx_units["hero_%d"%i]=dummy
   else:
-   if h.id=="julian" and servo_pct()>0 and h.hp>0: add_arsene_unit(overlay,pos,Vector2(uw,uh))
+   if h.id=="julian": ensure_arsene(); add_arsene_unit(overlay,pos,Vector2(uw,uh))
    add_combat_unit(overlay,hero_combat_sprite(h.id,i),pos,Vector2(uw,uh),"Pharos Orso" if is_pharos_bear(h.id) else "Dante · Devil Trigger" if is_dante_devil(h.id) else HEROES[h.id].name,h.hp,h.maxhp,hero_combat_flip(h.id,i),"hero_%d"%i)
  # HUD pulita (28 dicembre): carte essenziali, dadi, Tris a destra, azioni.
  var hud=Panel.new(); hud.position=Vector2(8,vs.y-hud_h-8); hud.size=Vector2(vs.x-16,hud_h); hud.add_theme_stylebox_override("panel",gold_panel(Color(.07,.07,.11,.94))); overlay.add_child(hud)
@@ -3750,7 +3829,10 @@ func add_arsene_unit(parent,hero_pos,hero_size):
  var bt=create_tween(); bt.bind_node(t); bt.set_loops()
  bt.tween_property(t,"scale",Vector2(1.008,1.026),1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
  bt.tween_property(t,"scale",Vector2.ONE,1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
- var plate=Label.new(); var pw=maxf(usize.x*.84,140); plate.position=Vector2(pos.x+usize.x/2-pw/2,pos.y+usize.y-58); plate.size=Vector2(pw,58); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="Arsené\n%d%% statistiche"%int(round(servo_pct()*100)); plate.add_theme_font_size_override("font_size",16); plate.add_theme_color_override("font_color",Color(.97,.94,.88)); var aps=gold_panel(Color(0,0,0,.72)); aps.set_corner_radius_all(10); plate.add_theme_stylebox_override("normal",aps); parent.add_child(plate)
+ var plate=Label.new(); var pw=maxf(usize.x*.84,140); plate.position=Vector2(pos.x+usize.x/2-pw/2,pos.y+usize.y-72); plate.size=Vector2(pw,72); plate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; plate.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; plate.text="Arsené\nHP %d/%d · ATK %s\nassorbito +%d HP/+%s ATK"%[maxi(0,arsene_hp()),arsene_maxhp(),str(snappedf(arsene_atk(),.1)),int(round(arsene_absorbed_hp())),str(snappedf(arsene_absorbed_atk(),.1))]; plate.add_theme_font_size_override("font_size",16); plate.add_theme_color_override("font_color",Color(.97,.94,.88)); var aps=gold_panel(Color(0,0,0,.72)); aps.set_corner_radius_all(10); plate.add_theme_stylebox_override("normal",aps); parent.add_child(plate)
+ var bar_bg=Panel.new(); bar_bg.position=Vector2(pos.x+usize.x/2-pw/2,pos.y+usize.y-14); bar_bg.size=Vector2(pw,12); bar_bg.add_theme_stylebox_override("panel",panel_style(Color(.12,.03,.05,.95))); parent.add_child(bar_bg)
+ var bar_fg=Panel.new(); bar_fg.position=bar_bg.position; bar_fg.size=Vector2(pw*clampf(float(maxi(0,arsene_hp()))/maxf(1.0,float(arsene_maxhp())),0.0,1.0),12); bar_fg.add_theme_stylebox_override("panel",panel_style(Color(.75,.15,.35,.98))); parent.add_child(bar_fg)
+ if arsene_hp()<=0: t.modulate=Color(1,1,1,.35)
 func add_combat_unit(parent,img,pos,unit_size,unit_name,hp,maxhp,flip,key="",lives_total=1,lives_left=1):
  var shadow=Polygon2D.new(); var pts=PackedVector2Array()
  for i in 24:
@@ -3864,6 +3946,10 @@ func resolve_round():
    else:
     var self_pct=.25 if h.id=="vesper" else .05
     queue_fx("hero_%d"%hi,"+%d"%mini(h.maxhp-h.hp,int(h.maxhp*self_pct*heal_mult())),Color(.45,2,.45),"heal","",false,"hero_%d"%hi); h.hp=min(h.maxhp,h.hp+int(h.maxhp*self_pct*heal_mult())); log_lines.append("%s: Cura %d%% HP max su se stesso"%[hero.name,int(self_pct*100)])
+    if h.id=="julian" and firma("julian",4) and not arsene_revive_used and arsene_hp()<=0:
+     arsene_revive_used=true; expedition_state()["arsene_hp"]=maxi(1,int(round(arsene_maxhp()*.30)))
+     queue_fx("arsene","RIANIMATO 30%",Color(.6,2,.8),"heal","hero_%d"%hi,true)
+     log_lines.append("Rianimazione Demoniaca: la Cura di Julian rianima Arsené al 30%% HP max (%d/%d, 1 volta per combattimento)"%[arsene_hp(),arsene_maxhp()])
    if assigned_die_id(hi)=="tides" and h.hp>0 and not (h.id=="malenia" and malenia_ultima_rounds>0):
     h.hp=min(h.maxhp,h.hp+int(h.maxhp*.10*heal_mult())); queue_fx("hero_%d"%hi,"+10% MAREE",Color(.45,1.6,2),"heal","",false,"hero_%d"%hi); log_lines.append("Dado delle Maree: %s cura extra +10%% HP max"%hero.name)
   elif face=="Difendi":
@@ -3872,7 +3958,7 @@ func resolve_round():
     var gain=1+(1 if firma("dante",3) else 0); dante_style=mini(8,dante_style+gain); log_lines.append("Dante Difendi: subisce il 50%% dei danni, Stile %d/8 (+%d)"%[dante_style,gain])
    if h.id=="malenia":
     malenia_guardia=true; log_lines.append("Malenia Difendi: Parry (subisce il %d%%, contrattacco %d%% ATK, max %d/round) e Guardia: alleati subiscono solo il %d%% dei danni questo round"%[25 if firma("malenia",4) and malenia_parry_count==0 else 50,75 if firma("malenia",0) else 60,3 if firma("malenia",2) else 2,10 if h.hp<h.maxhp*.5 else 20])
-   if h.id=="julian": log_lines.append("Julian Difendi: %s"%("Arsené assorbe il 75% dei danni diretti" if servo_pct()>0 else "Arsené non ancora evocato, subisce il 50% dei danni"))
+   if h.id=="julian": log_lines.append("Julian Difendi: %s"%("Arsené assorbe il 75% dei danni diretti a Julian, Julian subisce il 25%" if arsene_active() else "Arsené caduto: Difendi standard DPS, subisce il 50% dei danni"))
    if h.id=="nix": log_lines.append("Nix Difendi: subisce il 60% dei danni; chi la attacca viene sempre avvelenato")
   elif face=="Salta":
    if assigned_die_id(hi)=="pact_die":
@@ -3886,7 +3972,8 @@ func resolve_round():
    combat_first_attack_used=true
    if has_relic("spider") and expedition_state().attack_count%3==0: action_mult+=.25; log_lines.append("Ragno: 3° attacco +25% danni")
    if has_relic("fates_die") and face=="6": fate_bonus+=.10; log_lines.append("Fate's Die: prossimo dado assegnato +10% danni")
-   var n=2 if hero.role=="DPS" and h.id!="nix" else 1
+   var n=(3 if firma("julian",0) else 2) if h.id=="julian" else 2 if hero.role=="DPS" and h.id!="nix" else 1
+   if h.id=="julian": julian_turn_damage=0
    var style_before=dante_style
    if h.id=="malenia" and malenia_next_bonus>0: action_mult+=malenia_next_bonus; log_lines.append("Parry riuscito: attacco di Malenia +%d%%"%int(round(malenia_next_bonus*100)))
    var volleys=1
@@ -3910,26 +3997,24 @@ func resolve_round():
      if assigned_die_id(hi)=="frost" and face=="6" and ti==0 and volley==0 and e.hp>0:
       e.status["frozen"]=1; queue_fx("enemy_%d"%enemies.find(e),"CONGELATO",Color(.55,1.5,2),"defend","hero_%d"%hi,true); log_lines.append("Dado del Gelo: %s Congelato (salta la prossima azione; boss/miniboss -30%% danni)"%e.name)
      if has_relic("eternal_ember") and e.hp>0: e.status["ember"]=2
-     queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) else ""," (Marchio +%d%%)"%int(round(mark_stacks(e)*mark_value()*100)) if mark_stacks(e)>0 else ""])
+     if h.id=="julian": julian_turn_damage+=maxi(0,dmg)
+     queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) else ""," (Marchiato)" if is_marked(e) else ""])
      if e.hp<=0: on_enemy_killed(e,hi)
-     elif h.id=="julian": apply_mark(e,2 if ti==1 and firma("julian",1) else 1)
      elif h.id=="nix" and volley==0: apply_nix(e,face)
+   if h.id=="julian" and arsene_active() and julian_turn_damage>0:
+    var marked_targets=alive_enemies().filter(func(x): return is_marked(x))
+    if not marked_targets.is_empty():
+     var at=marked_targets[0]
+     for x in marked_targets: if x.hp<at.hp: at=x
+     var admg=maxi(1,int(round(julian_turn_damage*.50)))
+     at.hp-=admg; queue_fx("enemy_%d"%enemies.find(at),"-%d ARSENÉ"%admg,Color(1.5,.7,2),"hit","arsene")
+     log_lines.append("Arsené attacca %s per %d danni (50%% dei %d danni di Julian questo turno; ATK Arsené %s, HP %d/%d)"%[at.name,admg,julian_turn_damage,str(snappedf(arsene_atk(),.1)),arsene_hp(),arsene_maxhp()])
+     if at.hp<=0: on_enemy_killed(at,hi)
    if h.id=="dante":
     var style_gain=distinct_hit.size()+(1 if distinct_hit.size()>=2 and firma("dante",0) else 0)
     dante_style=mini(8,dante_style+style_gain); log_lines.append("Dante: Stile %d/8 (+%d carica%s, +%d%% danni)"%[dante_style,style_gain," extra Doppio Bersaglio" if distinct_hit.size()>=2 and firma("dante",0) else "",int(round(dante_style*(.08 if firma("dante",1) else .07)*100))+(4 if dante_style>=8 and not firma("dante",1) else 0)])
    if h.id=="malenia": malenia_next_bonus=0.0; malenia_both100=false
  if tris[1]!="" and has_relic("spiral"): expedition_state().tris_count+=1; log_lines.append("Spirale: prossimo Tris +%d%% danni extra"%(expedition_state().tris_count*10))
- var ji=party_index("julian")
- if ji>=0 and ji!=swallowed_idx and party[ji].hp>0 and servo_pct()>0 and firma("julian",3):
-  var marked=alive_enemies().filter(func(e): return mark_stacks(e)>0)
-  if marked.size()>0:
-   var st=marked[0]
-   for e in marked: if e.hp<st.hp: st=e
-   var sdmg=int(hero_atk("julian")*.40*(servo_pct()/.50)*marked_mult(st))
-   if st.get("palude",false): sdmg=max(1,int(sdmg*.65))
-   st.hp-=sdmg; queue_fx("enemy_%d"%enemies.find(st),"-%d ARSENÉ"%sdmg,Color(1.5,.7,2),"hit","arsene")
-   log_lines.append("Arsené Agisce: Arsené (%d%%) colpisce %s per %d danni"%[int(round(servo_pct()*100)),st.name,sdmg])
-   if st.hp<=0: on_enemy_killed(st,ji)
  maybe_boss_heal()
  if alive_enemies().is_empty(): combat_won(); return
  for hi2 in party.size():
@@ -4160,6 +4245,7 @@ func lordran_combat_xp(defeated,is_elite):
  return 70 if is_boss_combat() else 45 if combat_is_miniboss and not is_elite else 35 if is_elite else 15+defeated*5
 func combat_won():
  if victory_active: return
+ arsene_after_combat()
  if betrayal_active: betrayal_active=false; betrayal_heroes=[]; sync_relic_maxhp()
  if has_relic("phoenix_blessing"): heal_party(.20); log_lines.append("Phoenix Blessing: party cura 20% HP max")
  resolving=false; play_sfx("heavy"); var wt=create_tween(); wt.tween_interval(.18); wt.tween_callback(play_sfx.bind("win"))
@@ -4264,9 +4350,12 @@ func combat_won():
   if rf%10==0:
    for h in party:
     if not (h.id=="malenia" and malenia_guaranteed_dead): h.hp=h.maxhp
+   if julian_party_member()!=null: expedition_state()["arsene_hp"]=arsene_maxhp()
    heal_msg="Checkpoint piano %d: cura piena e rianima tutti%s. Estus non ricaricata (solo Veyrath)."%[rf," tranne Malenia, morta definitivamente da Ultima Lama" if malenia_guaranteed_dead else ""]
   else:
-   heal_party(.15); heal_msg="Fine piano: eroi vivi curano 15%% HP max. I morti restano morti (Estus/supporto per rianimarli, checkpoint al piano %d)."%((rf/10+1)*10)
+   heal_party(.15)
+   if arsene_active(): expedition_state()["arsene_hp"]=mini(arsene_maxhp(),arsene_hp()+int(round(arsene_maxhp()*.15)))
+   heal_msg="Fine piano: eroi vivi curano 15%% HP max. I morti restano morti (Estus/supporto per rianimarli, checkpoint al piano %d)."%((rf/10+1)*10)
   victory_loot.append(heal_msg)
   run["last_cleared"]=rf; run["phase"]="relic"; run["last_loot"]=victory_loot.duplicate(); run["last_messages"]=[heal_msg]
   river_preview=[]; river_preview_floor=0; save_game(); victory_continue=func(): river_after_victory()
@@ -4282,7 +4371,7 @@ func defeat():
   var run=river_run(); run["defeat_floor"]=river_combat_floor; run["defeat_relics"]=expedition_state().relics.size()
   end_river_run(); show_river_defeat(); return
  resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose"); swallowed_idx=-1; swallowed_until_round=-1; swallowed_pct=0
- var es=expedition_state(); sync_relic_maxhp(true); var kept_gold=int(es.unsecured_gold); var kept_shards=int(es.unsecured_shards); state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es); es.active=false; state.expedition=false; state.floor=0; party=[]; betrayal_active=false; betrayal_heroes=[]; save_game()
+ var es=expedition_state(); sync_relic_maxhp(true); var kept_gold=int(es.unsecured_gold); var kept_shards=int(es.unsecured_shards); state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es); es.active=false; state.expedition=false; state.floor=0; party=[]; betrayal_active=false; betrayal_heroes=[]; save_game()
  clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("La spedizione finisce qui: livelli eroe, Stelle Gialle e Patto azzerati, nodi Lordran da rigiocare dalla Macroarea 1.\nMantieni tutto: XP account, Stelle Nere, %d oro e %d Schegge guadagnati nella run."%[kept_gold,kept_shards]); button("Veyrath",show_town)
 func victory():
  var got=extract_loot(); state.floor=0; save_game(); clear_screen("Lordran conquistata","res://assets/backgrounds/throne.jpg"); label("Aurelian è caduto."); button("Veyrath",show_town)
