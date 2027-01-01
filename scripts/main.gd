@@ -459,7 +459,7 @@ const MERCHANT_ITEMS=[
  {"id":"protective_seal","name":"Sigillo Protettivo","category":"tattici","price":130,"desc":"L'eroe con meno HP subisce -40% danni per 3 round.","pitch":"Un sigillo, tre round di dignita'. Poi tornano i lividi."}]
 var merchant_category="pozioni"; var merchant_qty=1; var merchant_message=""; var item_panel_open=false; var item_panel_context="combat"; var map_item_message=""
 var shield_rounds={}; var antidote_rounds=0; var item_used_round=-1; var extra_rerolls=0
-var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"garron_first_dialogue_seen":false,"hammer_found":false,"garron_in_veyrath":false,"garron_veyrath_dialogue_seen":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"vehra_river_dialogue_seen":false,"river_record":0,"river_completions":0,"river_cycle":1,"river_cycle_cleared":0,"river_rune_claimed":[],"river_run":{"active":false,"floor":1,"phase":"floor","last_cleared":0,"last_loot":[],"last_messages":[],"estus":0,"runes":[]},"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
+var state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"run_migration_v92":true,"ever_cleared":{},"continents_completed":{},"garron_met":false,"garron_first_dialogue_seen":false,"hammer_found":false,"garron_in_veyrath":false,"garron_veyrath_dialogue_seen":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"vehra_river_dialogue_seen":false,"river_record":0,"river_completions":0,"river_cycle":1,"river_cycle_cleared":0,"river_rune_claimed":[],"river_run":{"active":false,"floor":1,"phase":"floor","last_cleared":0,"last_loot":[],"last_messages":[],"estus":0,"runes":[]},"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}
 const LOCATIONS=[
  {"id":"outpost","name":"Avamposto della Gilda","type":"Insediamento","pos":Vector2(520,1085),"danger":1,"desc":"Portale, estrazione e servizi essenziali."},
  {"id":"fields","name":"Campi Abbandonati","type":"Territorio pericoloso","pos":Vector2(300,985),"danger":2,"desc":"Campi di cenere e pattuglie erranti."},
@@ -752,12 +752,44 @@ func play_pending_fx():
   nt.tween_property(l,"modulate:a",0.0,.3); nt.tween_callback(l.queue_free)
 func expedition_state():
  if not state.has("expedition_state") or not state.expedition_state is Dictionary: state["expedition_state"]={"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}
- for k in ["relics","hero_deaths"]: if not state.expedition_state.has(k): state.expedition_state[k]=[]
+ for k in ["relics","hero_deaths","yellow_nodes"]: if not state.expedition_state.has(k) or not state.expedition_state[k] is Array: state.expedition_state[k]=[]
+ if not state.expedition_state.has("hero_levels") or not state.expedition_state.hero_levels is Dictionary: state.expedition_state["hero_levels"]={}
  state.expedition_state.relics=state.expedition_state.relics.filter(func(id): return RELICS.has(id))
- for k in ["unsecured_gold","unsecured_shards","attack_count","tris_count","gold_collected","debt_count","phoenix_used","divine_tris_bonus","servo_pct","nix_catalyst","nix_vials"]: if not state.expedition_state.has(k): state.expedition_state[k]=0
+ for k in ["unsecured_gold","unsecured_shards","yellow_stars","attack_count","tris_count","gold_collected","debt_count","phoenix_used","divine_tris_bonus","servo_pct","nix_catalyst","nix_vials"]: if not state.expedition_state.has(k): state.expedition_state[k]=0
  if not state.expedition_state.has("active"): state.expedition_state["active"]=state.get("expedition",false)
  if not PACTS.has(state.expedition_state.get("pact","")) and state.expedition_state.get("pact","")!="none": state.expedition_state["pact"]="" # "none" e' una scelta valida e immutabile in run (fix v91)
  return state.expedition_state
+# --- Run roguelike Lordran (Fase 1, 1 gennaio 2027) ---
+# Livelli eroe e Stelle Gialle vivono SOLO nella spedizione
+# (expedition_state.hero_levels / yellow_stars / yellow_nodes), azzerati a
+# estrazione/sconfitta. In citta' eroe = Lv base 1. Nel River gli eroi
+# partono al livello account (interpretazione Muse, da confermare).
+func run_yellow(): return int(expedition_state().get("yellow_stars",0))
+func in_river_context(): return combat_context=="river" or draft_mode=="river" or river_run_active()
+func reset_run_nodes():
+ # Nodi combattimento Lordran: si rigiocano a ogni spedizione. Restano
+ # permanenti quest/sblocchi (Garron, famiglia, Estus, continenti, dadi,
+ # rune, account, oro/Schegge permanenti, Stelle Nere ever_cleared).
+ for r in range(2,8): state["cave_room%d_cleared"%r]=false
+ state["palude_cleared"]=false; state["castello_cleared"]=false
+ state["macro2_palude_cleared"]=false; state["macro2_citta_cleared"]=false
+ state["macro2_cleared"]=false; state["macro2_ponte_cleared"]=false
+ state["castle2_floor_cleared"]=0; state["church_floor_cleared"]=0
+ state["macro3_floor_cleared"]=0; state["macro3_cleared"]=false
+func clear_run_progression(es):
+ es["hero_levels"]={}; es["yellow_stars"]=0; es["yellow_nodes"]=[]
+func combat_node_key():
+ match combat_context:
+  "cave": return "cave_%d"%cave_room
+  "palude": return "palude_1"
+  "castle": return "castle_"+castle_node
+  "macro2_castle": return "castle2_%d"%castle2_floor
+  "macro2": return "church_%d"%church_floor if macro2_node=="cattedrale" else "macro2_"+macro2_node
+  "macro3": return "giga_%d"%aurelian_floor
+ return ""
+func ever_cleared():
+ if not state.has("ever_cleared") or not state.ever_cleared is Dictionary: state["ever_cleared"]={}
+ return state.ever_cleared
 # Reliquie temporanee (30 dicembre 2026): NON piu' nelle spedizioni Lordran
 # ("non funzionano: rimuovile dalle spedizioni"). Catalogo RELICS ed effetti
 # restano intatti per il River of Life (100 piani): li' combat_context=="river"
@@ -832,13 +864,13 @@ func apply_debt():
  return last_debt_paid
 func extract_loot():
  var es=expedition_state(); apply_debt(); sync_relic_maxhp(true); var g=es.unsecured_gold; var sh=es.unsecured_shards
- state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; es.active=false; state.expedition=false; betrayal_active=false; betrayal_heroes=[]
+ state.gold+=g; state.shards+=sh; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es); es.active=false; state.expedition=false; party=[]; betrayal_active=false; betrayal_heroes=[]
  return [g,sh]
 
 var talent_selected_branch=0; var talent_selected_tier=0
 # --- Progressione account: livello account max 70, 5 potenziamenti abilita' per eroe
 # (requisiti account 10/20/30/40/50, costo 1 Stella Nera), livello eroe individuale
-# potenziato con Stelle Gialle (1 stella = 1 livello, mai sopra il livello account).
+# potenziato SOLO in spedizione con Stelle Gialle (costo = livello attuale).
 # I vecchi rami secondari restano solo come effetti gia' acquistati, nascosti in UI.
 const ALFA_ACCOUNT_LEVELS=[10,20,30,40,50]
 func ensure_progression():
@@ -854,7 +886,8 @@ func ensure_progression():
  state["account_xp"]=maxi(0,int(state.account_xp))
  if not state.has("black_stars"): state["black_stars"]=0
  if not state.has("yellow_stars"): state["yellow_stars"]=0
- state["black_stars"]=maxi(0,int(state.black_stars)); state["yellow_stars"]=maxi(0,int(state.yellow_stars))
+ state["black_stars"]=maxi(0,int(state.black_stars)); state["yellow_stars"]=maxi(0,int(state.yellow_stars)) # yellow_stars permanente: legacy pre-v92, migrato in oro al load
+ ever_cleared()
 func account_level(): ensure_progression(); return int(state.account_level)
 # Bilanciamento Lordran (Salvatore 28 dic): Macro1 Lv1-4 (Palude1 Lv3, Campanaro Lv4),
 # Macro2 Lv5-7 (Palude2 Lv6, Sacerdotessa Lv7), Macro3 Lv8-9 (Aurelian Lv9), Lordran max Lv10.
@@ -866,7 +899,7 @@ func gain_account_xp(amount,source=""):
  msgs.append("+%d XP account%s (Lv %d · %d/%d)"%[amount," · "+source if source!="" else "",int(state.account_level),int(state.account_xp),account_xp_next(int(state.account_level))])
  while int(state.account_level)<70 and (int(state.account_level)<10 or continent_completed("lordran")) and int(state.account_xp)>=account_xp_next(int(state.account_level)):
   state.account_xp=int(state.account_xp)-account_xp_next(int(state.account_level)); state.account_level=int(state.account_level)+1
-  msgs.append("LIVELLO ACCOUNT %d! Limite eroi: %d%s"%[int(state.account_level),int(state.account_level)," · nuovo potenziamento abilita' disponibile (costo 1 Stella Nera)" if int(state.account_level) in ALFA_ACCOUNT_LEVELS else ""])
+  msgs.append("LIVELLO ACCOUNT %d!%s"%[int(state.account_level)," · nuovo potenziamento abilita' disponibile (costo 1 Stella Nera)" if int(state.account_level) in ALFA_ACCOUNT_LEVELS else ""])
  if int(state.account_level)>=70: state.account_xp=0
  return msgs
 func alfa_owned_count(id):
@@ -875,21 +908,23 @@ func alfa_owned_count(id):
  return n
 func can_buy_alfa(id,tier):
  ensure_progression()
- return tier>=0 and tier<5 and not has_talent_node(id,0,tier) and (tier==0 or has_talent_node(id,0,tier-1)) and account_level()>=ALFA_ACCOUNT_LEVELS[tier] and int(state.black_stars)>=1 and hero_level(id)<=account_level()
+ return tier>=0 and tier<5 and not has_talent_node(id,0,tier) and (tier==0 or has_talent_node(id,0,tier-1)) and account_level()>=ALFA_ACCOUNT_LEVELS[tier] and int(state.black_stars)>=1
 func buy_alfa(id,tier):
  if not can_buy_alfa(id,tier): return
  state.black_stars=int(state.black_stars)-1; hero_progress(id).talents.append("0-%d"%tier)
  sync_relic_maxhp(); save_game(); play_sfx("heal"); show_talent_tree()
+func hero_level_cost(id): return hero_level(id) # salire costa Stelle Gialle pari al livello attuale
 func can_level_hero(id):
- ensure_progression(); return hero_level(id)<mini(70,account_level()) and int(state.yellow_stars)>=1
+ return expedition_active_now() and not in_river_context() and party_index(id)>=0 and hero_level(id)<70 and run_yellow()>=hero_level_cost(id)
 func level_up_hero(id):
  if not can_level_hero(id): return
- var old_base=hero_base_maxhp(id); state.yellow_stars=int(state.yellow_stars)-1
- hero_progress(id).level=hero_level(id)+1
+ var old_base=hero_base_maxhp(id); var es=expedition_state()
+ es["yellow_stars"]=run_yellow()-hero_level_cost(id)
+ es.hero_levels[id]=hero_level(id)+1
  var delta=hero_base_maxhp(id)-old_base
  for h in party:
   if h.id==id and delta>0: h.maxhp+=delta; h.hp=min(h.maxhp,h.hp+delta) if h.hp>0 else 0
- sync_relic_maxhp(); save_game(); play_sfx("heal"); show_heroes()
+ sync_relic_maxhp(); save_game(); play_sfx("heal")
 func hero_progress(id):
  if not state.has("heroes_progress") or not state.heroes_progress is Dictionary: state["heroes_progress"]={}
  if not state.heroes_progress.has(id) or not state.heroes_progress[id] is Dictionary: state.heroes_progress[id]={"level":1,"xp":0,"talents":[]}
@@ -897,10 +932,13 @@ func hero_progress(id):
  if not pr.has("level"): pr["level"]=1
  if not pr.has("xp"): pr["xp"]=0
  if not pr.has("talents") or not pr.talents is Array: pr["talents"]=[]
- ensure_progression(); pr.level=clampi(int(pr.level),1,mini(70,int(state.account_level))); pr.xp=maxi(0,int(pr.xp)) # xp eroe: campo legacy, non piu usato
+ ensure_progression(); pr.level=clampi(int(pr.level),1,70) # legacy: livello permanente pre-v92, migrato al load; pr.xp=maxi(0,int(pr.xp)) # xp eroe: campo legacy, non piu usato
  pr.talents=pr.talents.filter(func(t): return t is String)
  return pr
-func hero_level(id): return int(hero_progress(id).level)
+func hero_level(id):
+ if in_river_context(): return account_level() # River: eroi al livello account
+ if expedition_active_now(): return clampi(int(expedition_state().hero_levels.get(id,1)),1,70)
+ return 1 # citta'/draft Lordran: si parte sempre Lv 1
 func has_talent_node(id,b,t): return hero_progress(id).talents.has("%d-%d"%[b,t])
 # --- Kit reali DPS + nodi Firma veri (Julian, Dante, Nix, Malenia) ---
 func firma(id,tier): return has_talent_node(id,0,tier)
@@ -1013,7 +1051,7 @@ func show_talent_tree():
  lodgings_panel(Vector2(12,10),Vector2(vs.x-24,104),role_col)
  lodgings_label("%s · POTENZIAMENTI ABILITÀ"%hero.name.to_upper(),Vector2(28,16),Vector2(vs.x-220,40),29,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.88,.58))
  ui_icon("yellow_star",Vector2(28,58),Vector2(38,38)); ui_icon("black_star",Vector2(70,58),Vector2(38,38))
- lodgings_label("Gialle %d · Nere %d · Eroe Lv %d/%d · Account Lv %d/70 · Potenziamenti %d/5"%[int(state.yellow_stars),int(state.black_stars),hero_level(id),account_level(),account_level(),alfa_owned_count(id)],Vector2(114,60),Vector2(vs.x-300,42),18)
+ lodgings_label("Gialle in spedizione %d · Nere %d · Eroe Lv base 1 (sale in run) · Account Lv %d/70 · Potenziamenti %d/5"%[run_yellow(),int(state.black_stars),account_level(),alfa_owned_count(id)],Vector2(114,60),Vector2(vs.x-300,42),18)
  overlay_button("← Alloggi",Vector2(vs.x-178,28),Vector2(152,56),show_heroes,23)
  var detail_h=210.0 if not land else 180.0
  var list_y=126.0; var list_h=vs.y-list_y-detail_h-24; var gap=10.0; var card_h=(list_h-gap*4)/5.0
@@ -1450,6 +1488,55 @@ func normalize_numbers(v):
   return v
  if v is float and v==floor(v) and absf(v)<9007199254740992.0: return int(v)
  return v
+func migrate_run_progression():
+ # Migrazione v92 (Fase 1 run roguelike): livelli eroe permanenti e Stelle
+ # Gialle permanenti non esistono piu'. Conversione dichiarata: ogni Stella
+ # Gialla posseduta e ogni livello eroe sopra 1 gia' pagato = 50 oro
+ # permanente. Talenti/potenziamenti Stelle Nere restano. Se una spedizione
+ # Lordran e' in corso, i livelli del party e le Gialle in tasca diventano
+ # livelli/Stelle della run in corso (niente perdita a meta' run) e i nodi
+ # gia' liberati risultano gia' riscossi per le Gialle.
+ if bool(state.get("run_migration_v92",false)): return
+ var es=expedition_state(); var in_run=expedition_active_now() and party.size()==3 and not river_run_active()
+ var banked=int(state.get("yellow_stars",0)); var spent=0; var party_ids=[]
+ for h in party: party_ids.append(h.get("id",""))
+ if state.has("heroes_progress") and state.heroes_progress is Dictionary:
+  for hid in state.heroes_progress:
+   var pr=state.heroes_progress[hid]
+   if pr is Dictionary:
+    var lv=maxi(1,int(pr.get("level",1)))
+    if in_run and party_ids.has(hid): es.hero_levels[hid]=lv
+    else: spent+=lv-1
+    pr["level"]=1
+ if in_run:
+  es["yellow_stars"]=banked; banked=0
+  var nodes=[]
+  for r in range(2,8):
+   if state.get("cave_room%d_cleared"%r,false): nodes.append("cave_%d"%r)
+  if state.get("palude_cleared",false): nodes.append("palude_1")
+  if es.has("castle") and es.castle is Dictionary and es.castle.has("done"):
+   for nid in es.castle.done: nodes.append("castle_"+str(nid))
+  if state.get("macro2_palude_cleared",false): nodes.append("macro2_palude_verde")
+  if state.get("macro2_ponte_cleared",false): nodes.append("macro2_ponte")
+  for f in range(1,int(state.get("castle2_floor_cleared",0))+1): nodes.append("castle2_%d"%f)
+  for f in range(1,int(state.get("church_floor_cleared",0))+1): nodes.append("church_%d"%f)
+  for f in range(1,int(state.get("macro3_floor_cleared",0))+1): nodes.append("giga_%d"%f)
+  es["yellow_nodes"]=nodes
+ var total=banked+spent
+ if total>0:
+  state.gold=int(state.gold)+total*50
+  state["migration_notice"]="Aggiornamento run roguelike: livelli eroe e Stelle Gialle ora vivono solo in spedizione (tasto Party). Le tue %d Stelle Gialle/livelli permanenti sono stati convertiti in %d oro permanente (50 oro l'uno). Potenziamenti Stelle Nere intatti."%[total,total*50]
+ state["yellow_stars"]=0; state["run_migration_v92"]=true
+func seed_ever_cleared():
+ # Stelle Nere solo prima vittoria assoluta: semina ever_cleared dalle flag
+ # esistenti (vecchi save) prima che i nodi si resettino a ogni run.
+ var ev=ever_cleared()
+ if state.get("cave_room7_cleared",false): ev["cave_7"]=true
+ if state.get("palude_cleared",false): ev["palude_1"]=true
+ if state.get("castello_cleared",false): ev["castle_boss"]=true
+ if state.get("macro2_palude_cleared",false): ev["macro2_palude_verde"]=true
+ if state.get("church_floor_cleared",0)>=15 or state.get("macro2_cleared",false): ev["church_15"]=true
+ if state.get("macro3_floor_cleared",0)>=20 or state.get("macro3_cleared",false): ev["giga_20"]=true
 func load_game():
  if FileAccess.file_exists("user://dices_save.json"):
   has_save=true
@@ -1465,7 +1552,7 @@ func load_game():
      for tid in ["deathwing","cassia","wraith"]:
       if not party.any(func(x): return x.get("id","")==tid): h["id"]=tid; break
      h["maxhp"]=hero_base_maxhp(h.id); h["hp"]=clampi(int(round(h.maxhp*frac)),1,h.maxhp); h["relic_maxhp_bonus"]=0
-   ensure_dice(); ensure_runes(); ensure_inventory(); expedition_state(); ensure_river()
+   ensure_dice(); ensure_runes(); ensure_inventory(); expedition_state(); ensure_river(); seed_ever_cleared(); migrate_run_progression()
    # Vecchi salvataggi: reliquie temporanee di una spedizione Lordran in corso
    # vengono rimosse (niente effetti, niente slot); sync_relic_maxhp qui sotto
    # ricalcola gli HP max senza il loro bonus. Patti/rune/talenti restano.
@@ -1492,7 +1579,7 @@ func show_menu():
  audio_btn.pressed.connect(func(): unlock_audio(); audio_btn.text="Audio attivo ✓ · suona" if music.playing else "Attiva audio")
  overlay_label("Consigliato: senza audio ti perdi molto.",Vector2(bx-40,by+440),Vector2(bw+80,44),22)
 func new_game():
- state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"continents_completed":{},"garron_met":false,"garron_first_dialogue_seen":false,"hammer_found":false,"garron_in_veyrath":false,"garron_veyrath_dialogue_seen":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"vehra_river_dialogue_seen":false,"river_record":0,"river_completions":0,"river_cycle":1,"river_cycle_cleared":0,"river_rune_claimed":[],"river_run":{"active":false,"floor":1,"phase":"floor","last_cleared":0,"last_loot":[],"last_messages":[],"estus":0,"runes":[]},"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
+ state={"gold":500,"shards":0,"potions":3,"large":1,"estus":0,"estus_max":0,"estus_unlocked":false,"rules_seen":false,"estus_shards":0,"estus_upgrades":0,"estus_shard_sources":{},"floor":0,"party":[],"expedition":false,"fight_alt":0,"revives":0,"city_stage":1,"account_level":1,"account_xp":0,"black_stars":0,"yellow_stars":0,"run_migration_v92":true,"ever_cleared":{},"continents_completed":{},"garron_met":false,"garron_first_dialogue_seen":false,"hammer_found":false,"garron_in_veyrath":false,"garron_veyrath_dialogue_seen":false,"merchant_in_veyrath":false,"vehra_portal_dialogue_seen":false,"vehra_river_dialogue_seen":false,"river_record":0,"river_completions":0,"river_cycle":1,"river_cycle_cleared":0,"river_rune_claimed":[],"river_run":{"active":false,"floor":1,"phase":"floor","last_cleared":0,"last_loot":[],"last_messages":[],"estus":0,"runes":[]},"items":{},"family_met":false,"teddy_asked":false,"teddy_found":false,"teddy_returned":false,"cave_room2_cleared":false,"cave_room3_cleared":false,"cave_room4_cleared":false,"cave_room5_cleared":false,"cave_room6_cleared":false,"cave_room7_cleared":false,"palude_cleared":false,"castello_cleared":false,"macro2_palude_cleared":false,"macro2_borgo_done":false,"macro2_citta_cleared":false,"castle2_floor_cleared":0,"macro2_cleared":false,"macro2_ponte_cleared":false,"church_floor_cleared":0,"macro3_floor_cleared":0,"macro3_cleared":false,"save_version":6,"ivory_stage":1,"dice_collection":[],"dice_drop_pity":{},"equipped_dice":["ivory","ivory","ivory","ivory","ivory","ivory"],"rune_collection":[],"equipped_runes":["","","","",""],"expedition_state":{"active":false,"relics":[],"unsecured_gold":0,"unsecured_shards":0}}; party=[]; world_restored=false; current_location="outpost"; selected_location="outpost"; ensure_world(); save_game(); show_intro()
 func show_intro():
  screen="intro"; begin_overlay("",1.0); music.stop(); current_music=""
  var stream=load("res://assets/video/intro_new_game.ogv")
@@ -1602,7 +1689,7 @@ func show_town():
  var top=Panel.new(); top.position=Vector2.ZERO; top.size=Vector2(vs.x,112); top.mouse_filter=Control.MOUSE_FILTER_IGNORE; top.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(top)
  overlay_label("VEYRATH · Stadio %d"%city_stage(),Vector2(24,6),Vector2(vs.x-370,50),34,HORIZONTAL_ALIGNMENT_LEFT)
  ensure_progression(); ensure_estus(); overlay_label("Account Lv %d/70 · Oro %d · Schegge %d · %s\n%s · %s"%[account_level(),state.gold,state.shards,("Estus %d/%d (cura 75%%, 1 eroe)"%[state.estus,state.estus_max]) if state.get("estus_unlocked",false) else "Estus: non ancora ottenuta",pact_name(),loot_text()],Vector2(24,54),Vector2(vs.x-190,52),17,HORIZONTAL_ALIGNMENT_LEFT)
- ui_icon("yellow_star",Vector2(vs.x-342,10),Vector2(42,42)); overlay_label("%d"%int(state.yellow_stars),Vector2(vs.x-296,14),Vector2(52,38),24,HORIZONTAL_ALIGNMENT_LEFT)
+ ui_icon("yellow_star",Vector2(vs.x-342,10),Vector2(42,42)); overlay_label("%d"%run_yellow(),Vector2(vs.x-296,14),Vector2(52,38),24,HORIZONTAL_ALIGNMENT_LEFT)
  ui_icon("black_star",Vector2(vs.x-242,10),Vector2(42,42)); overlay_label("%d"%int(state.black_stars),Vector2(vs.x-196,14),Vector2(44,38),24,HORIZONTAL_ALIGNMENT_LEFT)
  overlay_button("Menu",Vector2(vs.x-150,22),Vector2(126,68),show_menu,24)
  if state.expedition: overlay_button("Riprendi spedizione · Macroarea %d"%expedition_macro(),Vector2((vs.x-480)/2,120),Vector2(480,60),resume_expedition,24)
@@ -2327,8 +2414,8 @@ func show_lodgings_classes(vs,land):
   lodgings_label("›",pos+Vector2(cw-58,10),Vector2(40,56),42,HORIZONTAL_ALIGNMENT_CENTER,col)
   lodgings_label("%d eroi · %s"%[ids.size(),lodgings_class_desc(role)],pos+Vector2(pad,66),Vector2(inner_w,58),19,HORIZONTAL_ALIGNMENT_LEFT,Color(.90,.90,.94))
   ensure_progression(); var names=[]
-  for id in ids: names.append("%s Lv %d"%[HEROES[id].name,hero_level(id)])
-  var badge="Account Lv %d/70 · Gialle %d · Nere %d"%[account_level(),int(state.yellow_stars),int(state.black_stars)]
+  for id in ids: names.append("%s · potenziamenti %d/5"%[HEROES[id].name,alfa_owned_count(id)])
+  var badge="Account Lv %d/70 · Stelle Nere %d · Gialle: solo in spedizione (tasto Party)"%[account_level(),int(state.black_stars)]
   ui_icon("yellow_star",pos+Vector2(pad,118),Vector2(34,34)); ui_icon("black_star",pos+Vector2(pad+38,118),Vector2(34,34))
   lodgings_label(badge,pos+Vector2(pad+78,124),Vector2(inner_w-78,34),19,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.82,.38))
   lodgings_label(" · ".join(names),pos+Vector2(pad,158),Vector2(inner_w,58),18,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
@@ -2378,7 +2465,7 @@ func show_lodgings_heroes(vs,land):
   hero_front_sprite(id,pos+Vector2(4,4),Vector2(cw*.40,ch-8))
   var tx=pos.x+cw*.425; var tw2=cw*.56
   lodgings_label(hero.name,Vector2(tx,pos.y+8),Vector2(tw2,34),21,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.92,.72))
-  lodgings_label(HERO_DETAILS[id].class+" · Lv %d"%hero_level(id),Vector2(tx,pos.y+42),Vector2(tw2,28),16,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
+  lodgings_label(HERO_DETAILS[id].class+" · Lv base 1",Vector2(tx,pos.y+42),Vector2(tw2,28),16,HORIZONTAL_ALIGNMENT_LEFT,lodgings_role_color(hero.role))
   var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP %d"%hero_base_maxhp(id)
   lodgings_label("%s · ATK %d"%[hp_text,int(round(hero_atk(id)))],Vector2(tx,pos.y+70),Vector2(tw2,28),16)
   var foot="IN PARTY · Potenziamenti %d/5"%alfa_owned_count(id) if not member.is_empty() else "Potenziamenti %d/5"%alfa_owned_count(id)
@@ -2405,7 +2492,7 @@ func show_lodgings_detail(rect,land):
  lodgings_label("%s    ATK %d%s"%[hp_text,int(round(hero_atk(id))),"    IN PARTY" if not member.is_empty() else ""],Vector2(x,rect.position.y+86),Vector2(w,30),20,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
  ensure_progression()
  ui_icon("yellow_star",Vector2(x,rect.position.y+112),Vector2(32,32)); ui_icon("black_star",Vector2(x+36,rect.position.y+112),Vector2(32,32))
- lodgings_label("Lv %d/%d (account %d/70) · Gialle %d · Nere %d"%[pr.level,account_level(),account_level(),int(state.yellow_stars),int(state.black_stars)],Vector2(x+72,rect.position.y+116),Vector2(w-72,30),17,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
+ lodgings_label("Lv base 1 · in spedizione sale con le Stelle Gialle · Account %d/70 · Nere %d"%[account_level(),int(state.black_stars)],Vector2(x+72,rect.position.y+116),Vector2(w-72,30),17,HORIZONTAL_ALIGNMENT_LEFT,Color(.84,.86,.92))
  # Quattro blocchi separati e leggibili invece di un unico muro di testo.
  var blocks_y=rect.position.y+head_h+8; var blocks_h=rect.size.y-head_h-150
  var col_w=(rect.size.x-pad*2-24)/3.0; var row_h=(blocks_h-12)/2.0
@@ -2458,7 +2545,7 @@ func show_hero_sheet(vs,land):
   lodgings_label(hero.name,Vector2(30,hy),Vector2(head_w-32,48),36,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
   lodgings_label("Scheda personaggio · %s · %s"%[hero.role,detail.class],Vector2(30,hy+50),Vector2(head_w-32,34),20,HORIZONTAL_ALIGNMENT_LEFT,role_col)
   var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP massimi %d"%hero_base_maxhp(id)
-  lodgings_label("%s · ATK %d · Lv %d/%d (account %d/70)%s"%[hp_text,int(round(hero_atk(id))),pr.level,account_level(),account_level()," · IN PARTY" if not member.is_empty() else ""],Vector2(30,hy+86),Vector2(head_w-32,58),19,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
+  lodgings_label("%s · ATK %d · Lv base 1 · Account %d/70%s"%[hp_text,int(round(hero_atk(id))),account_level()," · IN PARTY" if not member.is_empty() else ""],Vector2(30,hy+86),Vector2(head_w-32,58),19,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
   var hbw=(head_w-44)/2
   overlay_button("← Eroi",Vector2(28,vs.y-92),Vector2(hbw,60),func(): lodgings_view="heroes"; play_sfx("click"); show_heroes(),22)
   overlay_button("← Classi",Vector2(36+hbw,vs.y-92),Vector2(hbw,60),func(): lodgings_view="classes"; play_sfx("click"); show_heroes(),20)
@@ -2474,7 +2561,7 @@ func show_hero_sheet(vs,land):
   lodgings_label(hero.name,Vector2(hx,26),Vector2(hw,52),38,HORIZONTAL_ALIGNMENT_LEFT,Color(1,.90,.62))
   lodgings_label("Scheda personaggio\n%s · %s"%[hero.role,detail.class],Vector2(hx,84),Vector2(hw,64),21,HORIZONTAL_ALIGNMENT_LEFT,role_col)
   var hp_text="HP %d/%d"%[maxi(0,int(member.hp)),int(member.maxhp)] if not member.is_empty() else "HP massimi %d"%hero_base_maxhp(id)
-  lodgings_label("%s\nATK %d · Lv %d/%d\n(account %d/70)%s"%[hp_text,int(round(hero_atk(id))),pr.level,account_level(),account_level(),"\nIN PARTY" if not member.is_empty() else ""],Vector2(hx,154),Vector2(hw,96),20,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
+  lodgings_label("%s\nATK %d · Lv base 1\nAccount %d/70%s"%[hp_text,int(round(hero_atk(id))),account_level(),"\nIN PARTY" if not member.is_empty() else ""],Vector2(hx,154),Vector2(hw,96),20,HORIZONTAL_ALIGNMENT_LEFT,Color(.45,1,.55) if not member.is_empty() else Color.WHITE)
   var hbw=(hw-12)/2
   overlay_button("← Eroi",Vector2(hx,head_h-76),Vector2(hbw,58),func(): lodgings_view="heroes"; play_sfx("click"); show_heroes(),21)
   overlay_button("← Classi",Vector2(hx+hbw+12,head_h-76),Vector2(hbw,58),func(): lodgings_view="classes"; play_sfx("click"); show_heroes(),19)
@@ -2536,24 +2623,23 @@ func show_hero_sheet(vs,land):
   var owned=has_talent_node(id,0,tier)
   sheet_icon_row(ups,"black_star","%s %d. %s · Account Lv %d · 1 Stella Nera — %s"%["✓" if owned else "🔒",tier+1,nodes[tier][0],ALFA_ACCOUNT_LEVELS[tier],talent_desc(id,0,tier)],19)
  var prog=sheet_card(body,"PROGRESSIONE",Color(.85,.85,.95))
- sheet_label(prog,"Livello eroe %d: sale con le Stelle Gialle (1 Stella Gialla = +1 livello, ottenute a fine combattimento: 1 per vittoria, +1 contro elite/miniboss/boss, 0 nelle ripetizioni) e non può superare il livello account (%d/70). Ogni livello: +3%% HP massimi e +2,5%% ATK. Stelle possedute: Gialle %d · Nere %d."%[pr.level,account_level(),int(state.yellow_stars),int(state.black_stars)],20)
+ sheet_label(prog,"In spedizione Lordran %s parte da Lv 1 e sale con le Stelle Gialle della run: tasto Party sulle mappe e nelle aree sicure. Drop: 2 Stelle Gialle per nodo vinto la prima volta nella run, +1 contro elite/miniboss/boss. Salire costa Stelle pari al livello attuale (Lv1→2 costa 1, Lv2→3 costa 2, Lv3→4 costa 3). Ogni livello: +3%% HP massimi e +2,5%% ATK. Fine spedizione o sconfitta: livelli e Stelle Gialle si azzerano. Nel Fiume della Vita gli eroi sono al livello account (%d/70). Stelle Nere permanenti: %d."%[hero.name,account_level(),int(state.black_stars)],20)
+ if str(state.get("migration_notice",""))!="": sheet_label(prog,str(state.migration_notice),19,Color(1,.82,.38))
  # Footer fisso: livello + potenziamenti, come nella scheda Alloggi.
  var bw=(footer_w-12)/2.0
- var lvl_text="Livello +1 · 1 Gialla (hai %d)"%int(state.yellow_stars) if hero_level(id)<account_level() else "Lv %d = limite account"%hero_level(id)
- var lvl=overlay_button(lvl_text,Vector2(footer_x,vs.y-86),Vector2(bw,64),func(): level_up_hero(id),20); lvl.disabled=not can_level_hero(id); lvl.alignment=HORIZONTAL_ALIGNMENT_RIGHT
- ui_icon("yellow_star",Vector2(footer_x+8,vs.y-80),Vector2(52,52),Color.WHITE if can_level_hero(id) else Color(1,1,1,.4))
+ var lvl=overlay_button("Livello: solo in spedizione\n(tasto Party · Stelle Gialle)",Vector2(footer_x,vs.y-86),Vector2(bw,64),func(): pass,18); lvl.disabled=true; lvl.alignment=HORIZONTAL_ALIGNMENT_RIGHT
+ ui_icon("yellow_star",Vector2(footer_x+8,vs.y-80),Vector2(52,52),Color(1,1,1,.4))
  var up=overlay_button("Potenziamenti abilità %d/5 · Nere %d"%[alfa_owned_count(id),int(state.black_stars)],Vector2(footer_x+bw+12,vs.y-86),Vector2(bw,64),func(): talent_selected_branch=0; talent_selected_tier=mini(alfa_owned_count(id),4); show_talent_tree(),20)
  up.alignment=HORIZONTAL_ALIGNMENT_RIGHT; ui_icon("black_star",Vector2(footer_x+bw+20,vs.y-80),Vector2(52,52))
 
 func lodgings_talent_button(rect):
  var id=lodgings_selected; ensure_progression()
  var bw=(rect.size.x-48)/2.0
- var lvl_text="Livello +1 · 1 Gialla (hai %d)"%int(state.yellow_stars) if hero_level(id)<account_level() else "Lv %d = limite account"%hero_level(id)
- var lvl=overlay_button(lvl_text,Vector2(rect.position.x+18,rect.position.y+rect.size.y-126),Vector2(bw,52),func(): level_up_hero(id),19); lvl.disabled=not can_level_hero(id); lvl.alignment=HORIZONTAL_ALIGNMENT_RIGHT
- ui_icon("yellow_star",Vector2(rect.position.x+24,rect.position.y+rect.size.y-122),Vector2(44,44),Color.WHITE if can_level_hero(id) else Color(1,1,1,.4))
+ var lvl=overlay_button("Livello: solo in spedizione (Party)",Vector2(rect.position.x+18,rect.position.y+rect.size.y-126),Vector2(bw,52),func(): pass,17); lvl.disabled=true; lvl.alignment=HORIZONTAL_ALIGNMENT_RIGHT
+ ui_icon("yellow_star",Vector2(rect.position.x+24,rect.position.y+rect.size.y-122),Vector2(44,44),Color(1,1,1,.4))
  var b=overlay_button("Potenziamenti abilità %d/5 · Nere %d"%[alfa_owned_count(id),int(state.black_stars)],Vector2(rect.position.x+30+bw,rect.position.y+rect.size.y-126),Vector2(bw,52),func(): talent_selected_branch=0; talent_selected_tier=mini(alfa_owned_count(id),4); show_talent_tree(),19)
  b.alignment=HORIZONTAL_ALIGNMENT_RIGHT; ui_icon("black_star",Vector2(rect.position.x+36+bw,rect.position.y+rect.size.y-122),Vector2(44,44))
- lodgings_label("1 Stella Gialla = +1 livello eroe (max livello account) · 1 Stella Nera = 1 potenziamento (account 10/20/30/40/50)",Vector2(rect.position.x+18,rect.position.y+rect.size.y-66),Vector2(rect.size.x-36,52),16,HORIZONTAL_ALIGNMENT_CENTER,Color(.84,.86,.92))
+ lodgings_label("In spedizione: 2 Stelle Gialle a nodo (+1 elite/miniboss/boss), salire costa il livello attuale · 1 Stella Nera = 1 potenziamento (account 10/20/30/40/50)",Vector2(rect.position.x+18,rect.position.y+rect.size.y-66),Vector2(rect.size.x-36,52),16,HORIZONTAL_ALIGNMENT_CENTER,Color(.84,.86,.92))
  return b
 func continent_hotspot(name,img_rect,norm,fn,locked=false):
  var b=city_hotspot(name,img_rect,norm,fn,19,44)
@@ -2820,7 +2906,7 @@ func river_make_enemies(f):
   out.append({"name":"Eco di %s · Lv %d"%[base.name,lvl],"hp":hp,"maxhp":hp,"atk":atk,"img":"","hero_id":id,"river":true,"status":{},"flip":false})
  return out
 func river_rules_text():
- return "100 piani, accessibile subito, niente Patto. Draft Tank/DPS/Supporto, si parte dal piano 1.\nNemici: Echi bluastri (piano 1: 1 Eco · 2-5: 2 · 6-99: 3, Tank+DPS+Supporto · ogni 10: Eco Boss solo, barre vita 1/2/3). Livello Eco: piano 1 Lv 1 · 25 Lv 18 · 50 Lv 35 · 75 Lv 53 · 100 Lv 70.\nFine piano: scegli 1 reliquia temporanea su 3 (illimitate, solo nel Fiume, perse a fine discesa). Boss: scelte Leggendarie.\nRuna permanente ogni 3 piani, solo prima volta nel ciclo: Comune piani 3-45 · Rara 48-75 · Epica 78-100. Piano 100 completato = ciclo rinnovato.\nFine piano cura 15% HP max ai vivi; boss sconfitto = checkpoint cura piena + rianima tutti. Estus non si ricarica nel Fiume.\nUscita/sconfitta: reliquie perse, ma oro/Schegge/XP/Stelle/rune gia' presi restano. La discesa attiva si salva: puoi chiudere e riprendere."
+ return "100 piani, accessibile subito, niente Patto. Draft Tank/DPS/Supporto, si parte dal piano 1 con gli eroi al livello account. Le Stelle Gialle del Fiume si convertono in oro permanente (50 l'una): si spendono solo in spedizione Lordran.\nNemici: Echi bluastri (piano 1: 1 Eco · 2-5: 2 · 6-99: 3, Tank+DPS+Supporto · ogni 10: Eco Boss solo, barre vita 1/2/3). Livello Eco: piano 1 Lv 1 · 25 Lv 18 · 50 Lv 35 · 75 Lv 53 · 100 Lv 70.\nFine piano: scegli 1 reliquia temporanea su 3 (illimitate, solo nel Fiume, perse a fine discesa). Boss: scelte Leggendarie.\nRuna permanente ogni 3 piani, solo prima volta nel ciclo: Comune piani 3-45 · Rara 48-75 · Epica 78-100. Piano 100 completato = ciclo rinnovato.\nFine piano cura 15% HP max ai vivi; boss sconfitto = checkpoint cura piena + rianima tutti. Estus non si ricarica nel Fiume.\nUscita/sconfitta: reliquie perse, ma oro/Schegge/XP/Stelle/rune gia' presi restano. La discesa attiva si salva: puoi chiudere e riprendere."
 func show_river():
  # Primo ingresso nel River: dialogo Vehra dedicato (flag separato dal Portale).
  if not bool(state.get("vehra_river_dialogue_seen",false)):
@@ -2853,7 +2939,7 @@ func start_river_draft():
 func start_river_run():
  # Conferma draft River: nuova discesa dal piano 1, contatori reliquia azzerati.
  draft_mode="expedition"; combat_context="river"; state.revives=0; ensure_river(); ensure_estus(); ensure_runes()
- var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["attack_count"]=0; es["tris_count"]=0; es["gold_collected"]=0; es["debt_count"]=0; es["divine_tris_bonus"]=0; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0
+ var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["attack_count"]=0; es["tris_count"]=0; es["gold_collected"]=0; es["debt_count"]=0; es["divine_tris_bonus"]=0; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es)
  for h in party: h.hp=h.maxhp
  sync_relic_maxhp()
  for h in party: h.hp=h.maxhp
@@ -2879,7 +2965,7 @@ func resume_river_run():
  else: show_river_floor()
 func end_river_run():
  var run=river_run(); run["active"]=false; run["phase"]="floor"
- var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["divine_tris_bonus"]=0; es["tris_count"]=0; es["attack_count"]=0; es["gold_collected"]=0; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0
+ var es=expedition_state(); es.relics=[]; es["pact"]=""; es.hero_deaths=[]; es["divine_tris_bonus"]=0; es["tris_count"]=0; es["attack_count"]=0; es["gold_collected"]=0; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es)
  sync_relic_maxhp(true); party=[]; river_preview=[]; river_preview_floor=0; river_relics_open=false; combat_context="world"; save_game()
 func show_river_floor():
  if not river_run_active(): show_river(); return
@@ -3077,7 +3163,7 @@ func show_draft(new_choices=true):
     if HEROES[id].role==role: pool.append(id)
    pool.shuffle(); draft_choices=pool.slice(0,3); draft_saved_choices[draft_role]=draft_choices.duplicate()
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("DRAFT · FIUME DELLA VITA · 100 PIANI" if draft_mode=="river" else "DRAFT · LORDRAN · MACROAREA %d"%expedition_start_macro,Vector2(0,10),Vector2(vs.x,52),36 if land else 34)
+ overlay_label("DRAFT · FIUME DELLA VITA · 100 PIANI" if draft_mode=="river" else "DRAFT · LORDRAN · RUN DA MACROAREA 1 · EROI LV 1",Vector2(0,10),Vector2(vs.x,52),36 if land else 34)
  overlay_label(("Confermi la discesa? Ecco gli eroi" if draft_mode=="river" else "Confermi spedizione? Ecco gli eroi") if confirming else "Scegli il tuo %s  ·  %d/3"%[role,draft_role+1],Vector2(0,62),Vector2(vs.x,58),42 if land else 36)
  var top=126.0; var bottom=118.0
  var iw=minf(vs.x-24,(vs.y-top-bottom)*16.0/9.0); var ih=iw*9.0/16.0
@@ -3187,6 +3273,35 @@ func use_estus_expedition(idx):
  h.hp=mini(h.maxhp,maxi(0,h.hp)+amount)
  estus_message="Estus: %s %s a %d/%d HP (75%% HP max). Cariche rimaste %d/%d."%[HEROES[h.id].name,"rianimato" if was_dead else "curato",h.hp,h.maxhp,int(state.estus),int(state.estus_max)]
  play_sfx("heal"); save_game(); estus_return.call()
+
+# Tasto Party in spedizione (Fase 1): team, HP, abilita' con numeri reali,
+# livello eroe di run e salita con Stelle Gialle (costo = livello attuale).
+var party_return=Callable()
+func party_button(pos,size,return_fn,font=21):
+ var b=overlay_button("Party · Gialle %d"%run_yellow(),pos,size,func(): party_return=return_fn; estus_menu_open=false; item_panel_open=false; show_party(),font)
+ b.disabled=party.is_empty() or not expedition_active_now()
+ b.tooltip_text="Party della spedizione: livelli eroe di run, salita con Stelle Gialle (costo = livello attuale)."
+ return b
+func show_party():
+ screen="party"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.82); play_music("lordran")
+ var vs=get_viewport_rect().size; var land=vs.x>vs.y
+ overlay_label("PARTY · SPEDIZIONE LORDRAN",Vector2(0,10),Vector2(vs.x,50),34 if land else 30)
+ overlay_label("Stelle Gialle: %d · Drop 2 a nodo vinto prima volta nella run (+1 elite/miniboss/boss) · Salire costa il livello attuale · Fine run: livelli e Gialle azzerati"%run_yellow(),Vector2(16,60),Vector2(vs.x-32,64),18)
+ var scroll=ScrollContainer.new(); scroll.position=Vector2(14,128); scroll.size=Vector2(vs.x-28,vs.y-128-92)
+ scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; overlay.add_child(scroll)
+ var body=VBoxContainer.new(); body.add_theme_constant_override("separation",12); body.custom_minimum_size=Vector2(vs.x-52,0); body.size_flags_horizontal=Control.SIZE_EXPAND_FILL; scroll.add_child(body)
+ for h in party:
+  var id=h.id; var hero=HEROES[id]; var detail=HERO_DETAILS[id]; var lv=hero_level(id); var cost=hero_level_cost(id)
+  var card=sheet_card(body,"%s · %s · %s · Lv %d (run)"%[hero.name,hero.role,detail.class,lv],lodgings_role_color(hero.role))
+  sheet_label(card,"HP %d/%d%s · ATK %d · Prossimo livello: +%d HP max circa, ATK %d · Costo %d Stelle Gialle (hai %d)"%[maxi(0,int(h.hp)),int(h.maxhp)," · MORTO" if h.hp<=0 else "",int(round(hero_atk(id))),int(round(HEROES[id].hp*.03)),int(round(HEROES[id].atk*(1.0+lv*.025))),cost,run_yellow()],19)
+  sheet_label(card,"Attacco: "+detail.attack,18)
+  sheet_label(card,"Difendi: "+detail.defend,18)
+  sheet_label(card,"Cura: "+detail.heal,18)
+  sheet_label(card,"Abilità: "+detail.ability,18)
+  var up=Button.new(); up.text="Sali a Lv %d · %d Stelle Gialle"%[lv+1,cost] if can_level_hero(id) else "Sali a Lv %d · servono %d Stelle Gialle (hai %d)"%[lv+1,cost,run_yellow()]
+  up.custom_minimum_size=Vector2(0,58); up.add_theme_font_size_override("font_size",21); up.disabled=not can_level_hero(id)
+  var hid=id; up.pressed.connect(func(): level_up_hero(hid); show_party()); card.add_child(up)
+ overlay_button("← Indietro",Vector2((vs.x-320)/2,vs.y-82),Vector2(320,64),func(): party_return.call() if party_return.is_valid() else show_continent_map(),25)
 # Conferma avanzamento semplice (punto 8): niente spoiler su nemici/ricompense.
 func ask_advance(text,yes_fn,return_fn):
  advance_confirm_text=text; advance_confirm=yes_fn; advance_return=return_fn; return_fn.call()
@@ -4052,7 +4167,7 @@ func combat_won():
  var gold=river_floor_rewards(river_combat_floor,river_combat_first)[0] if combat_context=="river" else (600 if church_floor==15 else 70+church_floor*15) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[0] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][0] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[0] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=river_floor_rewards(river_combat_floor,river_combat_first)[1] if combat_context=="river" else (16 if church_floor==15 else 2+church_floor/3) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[1] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][1] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[1] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
  var is_elite=(combat_context=="castle" and castle_node=="elite") or (combat_context=="macro2" and (macro2_node=="ponte" or (macro2_node=="cattedrale" and church_floor in [5,10]))) or (combat_context=="macro2_castle" and castle2_floor==7) or (combat_context=="macro3" and aurelian_floor in [5,10,15])
  var got=add_loot(gold,shards,true,is_boss_combat(),is_elite); gold=got[0]; shards=got[1]
- # Progressione account: XP account (mai in calo), Stelle Gialle 1/vittoria (+1 speciale, 0 ripetizioni),
+ # Progressione account: XP account (mai in calo), Stelle Gialle di run 2/nodo (+1 speciale),
  # Stelle Nere: elite 0, miniboss 1, boss 2. Ripetizioni gia' completate: XP dimezzata.
  ensure_progression()
  var defeated=maxi(combat_kills,enemies.filter(func(e): return e.hp<=0).size())
@@ -4061,22 +4176,32 @@ func combat_won():
  var xp_gain=river_floor_rewards(river_combat_floor,river_combat_first)[2] if combat_context=="river" else lordran_combat_xp(defeated,is_elite)
  if repeat: xp_gain=int(xp_gain/2)
  var black_gain=2 if is_boss_combat() else 1 if (combat_is_miniboss and not is_elite) or (combat_context=="cave" and cave_room==7) else 0 # Gargouille Custode = miniboss
- if repeat: black_gain=0 # Stelle Nere solo alla prima vittoria: niente farm sui boss ripetibili
- # Stelle Gialle riviste (28 dicembre, "troppe stelle"): 1 per combattimento
- # vinto la prima volta, +1 se elite/miniboss/boss, 0 nelle ripetizioni.
- # Fiume: solo prima volta nel ciclo, Gialla ai multipli di 5, +1 Gialla e
- # +1 Nera ai boss (piano 100: +2 Nere). Totale discesa completa: 30 Gialle, 11 Nere.
- var yellow_gain=0 if repeat else 1+(1 if is_elite or combat_is_miniboss or is_boss_combat() else 0)
+ # Stelle Nere permanenti SOLO prima vittoria assoluta (ever_cleared):
+ # elite 0, miniboss 1, boss 2. I nodi si resettano a ogni run, le Nere no.
+ var node_key=combat_node_key()
+ if node_key!="" and ever_cleared().has(node_key): black_gain=0
+ # Stelle Gialle SOLO in spedizione (Fase 1): 2 per nodo vinto la prima
+ # volta NELLA RUN, +1 elite/miniboss/boss, 0 rivincendo lo stesso nodo
+ # nella stessa run. Tasto Party per spenderle, azzerate a fine run.
+ # Fiume: eroi a livello account, niente Gialle spendibili: le vecchie
+ # Gialle del Fiume si convertono in oro permanente (50 l'una), dichiarato.
+ var yellow_gain=0; var yellow_converted_gold=0
  if combat_context=="river":
   yellow_gain=(1 if river_combat_floor%5==0 else 0)+(1 if river_combat_floor%10==0 else 0) if river_combat_first else 0
   black_gain=(2 if river_combat_floor==100 else 1) if river_combat_first and river_combat_floor%10==0 else 0
- state.yellow_stars=int(state.yellow_stars)+yellow_gain; state.black_stars=int(state.black_stars)+black_gain
+  yellow_converted_gold=yellow_gain*50; state.gold=int(state.gold)+yellow_converted_gold
+ elif node_key!="" and not expedition_state().yellow_nodes.has(node_key):
+  yellow_gain=2+(1 if is_elite or combat_is_miniboss or is_boss_combat() else 0)
+  expedition_state().yellow_nodes.append(node_key)
+  expedition_state()["yellow_stars"]=run_yellow()+yellow_gain
+ if black_gain>0 and node_key!="": ever_cleared()[node_key]=true
+ state.black_stars=int(state.black_stars)+black_gain
  var xp_msgs=gain_account_xp(xp_gain,"combattimento"+(" ripetuto, XP dimezzata" if repeat else ""))
  victory_icons=(["yellow_star"] if yellow_gain>0 else [])+(["black_star"] if black_gain>0 else [])
- victory_loot=xp_msgs+([ "+%d Stelle Gialle (totale %d)"%[yellow_gain,int(state.yellow_stars)]] if yellow_gain>0 else ["Stelle Gialle: 0 (combattimento già completato)"])+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro%s"%[gold,"" if combat_context=="river" else " non assicurato"],"+%d Schegge%s"%[shards,"" if combat_context=="river" else " non assicurate"],rune_text() if combat_context=="river" else loot_text(),pact_text()]
+ victory_loot=xp_msgs+([ "+%d Stelle Gialle di spedizione (totale run %d · tasto Party per salire di livello)"%[yellow_gain,run_yellow()]] if yellow_gain>0 else ["Stelle Gialle: 0 (nodo già vinto in questa spedizione)"])+(["+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)]] if black_gain>0 else [])+["+%d oro%s"%[gold,"" if combat_context=="river" else " non assicurato"],"+%d Schegge%s"%[shards,"" if combat_context=="river" else " non assicurate"],rune_text() if combat_context=="river" else loot_text(),pact_text()]
  if combat_context=="river":
   victory_loot=xp_msgs+["Piano %d/100 completato%s"%[river_combat_floor," (prima volta in questo ciclo)" if river_combat_first else " (gia' completato in questo ciclo: oro 25%, niente Schegge/XP/Stelle)"]]
-  if yellow_gain>0: victory_loot.append("+%d Stelle Gialle (totale %d)"%[yellow_gain,int(state.yellow_stars)])
+  if yellow_gain>0: victory_loot.append("+%d Stelle Gialle convertite in +%d oro permanente (nel Fiume gli eroi sono a livello account, le Gialle si spendono solo in spedizione Lordran)"%[yellow_gain,yellow_converted_gold])
   if black_gain>0: victory_loot.append("+%d Stelle Nere (totale %d)"%[black_gain,int(state.black_stars)])
   victory_loot.append("+%d oro permanente · +%d Schegge permanenti%s"%[gold,shards," (premio piano 100 incluso: +1000 oro, +20 Schegge)" if river_combat_floor==100 and river_combat_first else ""])
   if river_rune_rarity(river_combat_floor)!="": victory_loot.append(roll_river_rune(river_combat_floor))
@@ -4100,7 +4225,7 @@ func combat_won():
   swallowed_idx=-1; swallowed_until_round=-1; swallowed_pct=0
  if combat_context=="cave":
   state["cave_room%d_cleared"%cave_room]=true
-  if cave_room==7: state.hammer_found=true; victory_loot.append("Martello di Garron"); victory_icons.append("hammer")
+  if cave_room==7 and not state.get("hammer_found",false) and not state.get("garron_in_veyrath",false): state.hammer_found=true; victory_loot.append("Martello di Garron"); victory_icons.append("hammer")
   save_game(); victory_continue=func(): show_cave()
  elif combat_context=="palude":
   # Solo se il Divoratore era davvero in campo: niente Palude "liberata" per errore.
@@ -4111,14 +4236,14 @@ func combat_won():
   selected_poi="palude"; save_game(); victory_continue=func(): show_continent_map()
  elif combat_context=="castle":
   castle_mark_done(castle_node)
-  if castle_node=="boss": state.castello_cleared=true; victory_loot.append("Cavaliere Campanaro sconfitto — Castello liberato ✓ · dalla prossima spedizione puoi partire dalla Macroarea 2")
+  if castle_node=="boss": state.castello_cleared=true; victory_loot.append("Cavaliere Campanaro sconfitto — Castello liberato ✓ · Macroarea 2 aperta in questa spedizione (tasto sulla mappa Macroarea 1)")
   save_game(); victory_continue=func(): show_castle()
  elif combat_context=="macro2":
   if macro2_node=="palude_verde": state.macro2_palude_cleared=true
   elif macro2_node=="citta": state.macro2_citta_cleared=true
   elif macro2_node=="cattedrale":
    state.church_floor_cleared=maxi(int(state.get("church_floor_cleared",0)),church_floor)
-   if church_floor==15: state.macro2_cleared=true; victory_loot.append("Sacerdotessa sconfitta — Chiesa Grande liberata ✓ · Macroarea 2 liberata ✓ · dalla prossima spedizione puoi partire dalla Macroarea 3 (il Ponte resta a nord)")
+   if church_floor==15: state.macro2_cleared=true; victory_loot.append("Sacerdotessa sconfitta — Chiesa Grande liberata ✓ · Macroarea 2 liberata ✓ · per la Macroarea 3 resta il Ponte a nord, in questa spedizione")
    else: victory_loot.append("Piano %d della Chiesa Grande liberato ✓ — piano %d sbloccato"%[church_floor,church_floor+1])
   elif macro2_node=="ponte": state.macro2_ponte_cleared=true; victory_loot.append("Élite del Ponte sconfitte — passaggio alla Macroarea 3 aperto ✓")
   save_game(); victory_continue=func(): show_church() if macro2_node=="cattedrale" else show_macro2_map()
@@ -4157,8 +4282,8 @@ func defeat():
   var run=river_run(); run["defeat_floor"]=river_combat_floor; run["defeat_relics"]=expedition_state().relics.size()
   end_river_run(); show_river_defeat(); return
  resolving=false; resolution_poses={}; pending_fx=[]; play_sfx("lose"); swallowed_idx=-1; swallowed_until_round=-1; swallowed_pct=0
- var es=expedition_state(); var debt_paid=apply_debt(); sync_relic_maxhp(true); var kept_gold=int(es.unsecured_gold*.25); var kept_shards=max(1,int(es.unsecured_shards*.10)) if es.unsecured_shards>0 else 0; state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; es.active=false; state.expedition=false; state.floor=0; party=[]; betrayal_active=false; betrayal_heroes=[]; save_game()
- clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("Loot permanente intatto. Del loot non assicurato conservi 25%% oro (%d) e 10%% Schegge (%d, minimo 1 se ne avevi).%s"%[kept_gold,kept_shards," Debito pagato: -%d oro non assicurato."%debt_paid if debt_paid>0 else ""]); button("Veyrath",show_town)
+ var es=expedition_state(); sync_relic_maxhp(true); var kept_gold=int(es.unsecured_gold); var kept_shards=int(es.unsecured_shards); state.gold+=kept_gold; state.shards+=kept_shards; es.unsecured_gold=0; es.unsecured_shards=0; es.relics=[]; es["pact"]=""; es["castle"]={}; es["servo_pct"]=0; es["nix_catalyst"]=0; es["nix_vials"]=0; clear_run_progression(es); es.active=false; state.expedition=false; state.floor=0; party=[]; betrayal_active=false; betrayal_heroes=[]; save_game()
+ clear_screen("Sconfitta",city_bg()); play_music("veyrath"); label("La spedizione finisce qui: livelli eroe, Stelle Gialle e Patto azzerati, nodi Lordran da rigiocare dalla Macroarea 1.\nMantieni tutto: XP account, Stelle Nere, %d oro e %d Schegge guadagnati nella run."%[kept_gold,kept_shards]); button("Veyrath",show_town)
 func victory():
  var got=extract_loot(); state.floor=0; save_game(); clear_screen("Lordran conquistata","res://assets/backgrounds/throne.jpg"); label("Aurelian è caduto."); button("Veyrath",show_town)
 
@@ -4174,7 +4299,11 @@ func confirm_expedition():
  if draft_mode=="river":
   fade_to(func(): start_river_run()); return
  fade_to(func():
-  state.expedition=true; state.revives=0; state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0,"pact":"","macro":expedition_start_macro}; selected_pact=""; pact_offers=[]; save_game(); show_pacts())
+  state.expedition=true; state.revives=0; expedition_start_macro=1; reset_run_nodes()
+  var levels={}
+  for h in party: levels[h.id]=1
+  state["expedition_state"]={"active":true,"relics":[],"unsecured_gold":0,"unsecured_shards":0,"pact":"","macro":1,"hero_levels":levels,"yellow_stars":0,"yellow_nodes":[]}
+  selected_pact=""; pact_offers=[]; save_game(); show_pacts())
 func show_pacts():
  screen="pact"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.82); play_music("portal"); var vs=get_viewport_rect().size; var land=vs.x>vs.y
  if pact_offers.size()!=2:
@@ -4246,9 +4375,7 @@ func proceed_after_pact():
  fade_to(func():
   if combat_context=="world" or state.floor<=0:
    combat_context="world"; current_location="outpost"; selected_location="outpost"; marker_pos=loc_by_id("outpost").pos; discover_around("outpost")
-   if expedition_start_macro==3 and state.get("macro2_cleared",false): macro3_confirm=false; show_macro3_map()
-   elif expedition_start_macro==2 and state.get("castello_cleared",false): selected_macro2_poi="palude_verde"; macro2_confirm=false; show_macro2_map()
-   else: expedition_start_macro=1; show_continent_map()
+   expedition_start_macro=1; show_continent_map() # ogni spedizione parte da Macroarea 1
   else: state.floor=max(1,state.floor); show_dungeon())
 func assign_die(idx):
  if estus_users.has(idx): return
@@ -4264,30 +4391,14 @@ func ensure_world():
  for k in ["discovered","explored","completed","unlocked","hidden_found"]:
   if not state.world.has(k): state.world[k]=[]
  if not world_restored and state.world.has("current"): world_restored=true; current_location=state.world.current; selected_location=current_location; marker_pos=loc_by_id(current_location).pos
-func start_draft_world(macro=1):
+func start_draft_world():
  if expedition_active_now(): show_expedition_active_block(); return # fix v91
  if river_run_active(): show_river(); return # prima concludi/abbandona la discesa: party e reliquie sono suoi
- expedition_start_macro=clampi(macro,1,3)
- if expedition_start_macro==2 and not state.get("castello_cleared",false): expedition_start_macro=1
- if expedition_start_macro==3 and not state.get("macro2_cleared",false): expedition_start_macro=2 if state.get("castello_cleared",false) else 1
+ expedition_start_macro=1 # Fase 1: niente partenze da Macroarea 2/3
  draft_mode="expedition"; combat_context="world"; start_draft()
-# Punto di partenza spedizione Lordran: Macroarea 1 sempre; Macroarea 2 dopo
-# aver sconfitto il Cavaliere Campanaro (fine Macroarea 1); Macroarea 3 dopo
-# aver sconfitto la Sacerdotessa (fine Macroarea 2).
 func show_lordran_start_choice():
- if expedition_active_now(): show_expedition_active_block(); return # fix v91
- if not state.get("castello_cleared",false): start_draft_world(1); return
- screen="lordran_start"; begin_overlay("res://assets/backgrounds/portal_continents.jpg",.55); play_music("portal")
- var vs=get_viewport_rect().size; var land=vs.x>vs.y
- overlay_label("LORDRAN",Vector2(0,18),Vector2(vs.x,64),44)
- overlay_label("Da dove vuoi far partire la spedizione?",Vector2(16,86),Vector2(vs.x-32,46),25)
- var bw=minf(680,vs.x-48); var bx=(vs.x-bw)/2; var bh=104.0 if land else 128.0; var gap=18.0
- var y=(vs.y-(bh*3+gap*2))/2+30
- overlay_button("Macroarea 1\nPortale · Villaggio · Caverna · Palude · Castello dei Cavalieri",Vector2(bx,y),Vector2(bw,bh),func(): start_draft_world(1),24)
- overlay_button("Macroarea 2 ✓ sbloccata (Cavaliere Campanaro sconfitto)\nVerme Quadrupede · Castello Piccolo · Chiesa Grande · Ponte",Vector2(bx,y+bh+gap),Vector2(bw,bh),func(): start_draft_world(2),24)
- var m3=overlay_button("Macroarea 3 ✓ sbloccata (Sacerdotessa sconfitta)\nGiga Castello di Aurelian · 20 piani" if state.get("macro2_cleared",false) else "🔒 Macroarea 3\nSconfiggi la Sacerdotessa nella Chiesa Grande per partire da qui",Vector2(bx,y+(bh+gap)*2),Vector2(bw,bh),func(): start_draft_world(3),24)
- m3.disabled=not state.get("macro2_cleared",false)
- overlay_button("← Portale",Vector2((vs.x-260)/2,vs.y-82),Vector2(260,62),show_portal_continents,25)
+ # Schermata scelta start rimossa (Fase 1): Lordran = run da Macroarea 1.
+ start_draft_world()
 func choose_hero_world_entry():
  pass
 func loc_by_id(id):
@@ -4378,6 +4489,7 @@ func show_continent_map():
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
  overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(160,64),func(): item_panel_open=true; estus_menu_open=false; show_continent_map(),23)
  estus_button(Vector2(vs.x-246,172),Vector2(230,60),show_continent_map,21)
+ party_button(Vector2(vs.x-246,240),Vector2(230,60),show_continent_map,21)
  var m2b=overlay_button("Macroarea 2 →" if state.get("castello_cleared",false) else "🔒 Macroarea 2 · sconfiggi il Cavaliere Campanaro",Vector2(16,100),Vector2(minf(520,vs.x*.62),68),func(): selected_macro2_poi="palude_verde"; show_macro2_map(),23)
  m2b.disabled=not state.get("castello_cleared",false)
  overlay_label(sel.name+"\n"+(map_item_message if map_item_message!="" else "Il Divoratore della Palude è stato sconfitto." if sel.id=="palude" and state.get("palude_cleared",false) else sel.desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
@@ -4415,7 +4527,7 @@ func show_continent_map():
 var selected_macro2_poi="palude_verde"; var macro2_node=""; var macro2_confirm=false
 const MACRO2_POIS=[
  {"id":"palude_verde","name":"Verme Quadrupede","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: Verme Quadrupede, il mostro della Palude 2 · combatte in solitaria · HP 540 · Morso 33 · inghiotte 1 eroe a caso per 3 turni (turni 1-3, poi ogni 6 turni), lo sputa a inizio turno 4 con -40% HP massimi · Sputo Velenoso ricarica 5 round: 1 eroe Veleno Pesante (-7% HP max a round per 3 round), gli altri Veleno normale (-3% HP max a round per 3 round). Consigliato Account Lv 6. Ricompensa 260 oro · 7 Schegge. Ripetibile a ricompensa dimezzata."},
- {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Castello a 7 piani da salire, un combattimento per piano, sempre più difficile. In cima (piano 7) la guarnigione elite: Guardiano, Inquisitore e Corista potenziati · Consigliato Account Lv 5-6. Liberando la cima sblocchi la Chiesa Grande. Il progresso dei piani è salvato."},
+ {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Castello a 7 piani da salire, un combattimento per piano, sempre più difficile. In cima (piano 7) la guarnigione elite: Guardiano, Inquisitore e Corista potenziati · Consigliato Account Lv 5-6. Liberando la cima sblocchi la Chiesa Grande in questa spedizione. I piani si rigiocano a ogni run."},
  {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 15 piani: sali piano dopo piano, élite ai piani 5 e 10, Sacerdotessa al piano 15 · HP 200 x3 barre vita (rinasce 2 volte a HP pieni) · ATK 29 · consigliato Account Lv 6-7, boss al Lv 7. Ricompensa finale 600 oro · 16 Schegge · dadi unici solo da lei."},
  {"id":"ponte","name":"Ponte per la Macroarea 3","icon":"⚔","pos":Vector2(.615,.07),"desc":"⚠ BLOCCO: 2 élite sbarrano il ponte per la Macroarea 3 — Guardiano del Ponte HP 210 · ATK 30 e Inquisitore del Ponte HP 190 · ATK 28. Combattimento molto difficile: consigliato Account Lv 8. Ricompensa 500 oro · 12 Schegge. Vincendo apri il passaggio alla Macroarea 3."}]
 const MACRO2_REWARDS={"palude_verde":[260,7],"citta":[320,9],"cattedrale":[600,16],"ponte":[500,12]}
@@ -4449,8 +4561,9 @@ func show_macro2_map():
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
  overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(160,64),func(): item_panel_open=true; estus_menu_open=false; show_macro2_map(),23)
  estus_button(Vector2(vs.x-246,172),Vector2(230,60),show_macro2_map,21)
+ party_button(Vector2(vs.x-246,240),Vector2(230,60),show_macro2_map,21)
  overlay_button("← Macroarea 1",Vector2(16,100),Vector2(250,68),show_continent_map,23)
- var macro3_open=state.get("macro2_ponte_cleared",false) or expedition_start_macro==3
+ var macro3_open=state.get("macro2_ponte_cleared",false)
  var m3b=overlay_button("Macroarea 3 →" if macro3_open else "🔒 Macroarea 3 · Ponte",Vector2(278,100),Vector2(minf(300,maxf(180,vs.x-470)),68),show_macro3_map,22)
  m3b.disabled=not macro3_open
  var desc=sel.desc
@@ -4540,8 +4653,8 @@ func show_castle2():
  else:
   overlay_button("Chiesa Grande →",Vector2(px+24,py+ph-92),Vector2(bw,70),func(): selected_macro2_poi="cattedrale"; show_macro2_map(),22)
   overlay_button("Esci alla mappa",Vector2(px+48+bw,py+ph-92),Vector2(bw,70),show_macro2_map,22)
- if landscape: estus_button(Vector2(vs.x-246,14),Vector2(230,56),show_castle2,20)
- else: estus_button(Vector2(vs.x-246,92),Vector2(230,56),show_castle2,20)
+ if landscape: estus_button(Vector2(vs.x-246,14),Vector2(230,56),show_castle2,20); party_button(Vector2(vs.x-246,78),Vector2(230,56),show_castle2,20)
+ else: estus_button(Vector2(vs.x-246,92),Vector2(230,56),show_castle2,20); party_button(Vector2(vs.x-246,156),Vector2(230,56),show_castle2,20)
  if estus_menu_open: show_estus_menu()
 func start_castle2_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2_castle"; macro2_node="citta"; boss_index=-1; combat_is_miniboss=false; reset_devil(); enemies=[]
@@ -4558,7 +4671,8 @@ func show_church():
  var vs=get_viewport_rect().size; var cleared=maxi(int(state.get("church_floor_cleared",0)),15 if state.get("macro2_cleared",false) else 0)
  church_selected=clampi(church_selected,1,15)
  overlay_label("Chiesa Grande — 15 piani",Vector2(0,4),Vector2(vs.x,52),38)
- overlay_label("Sali piano dopo piano · progresso salvato (%d/15)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
+ overlay_label("Sali piano dopo piano · progresso nella run (%d/15)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
+ party_button(Vector2(vs.x-246,92),Vector2(230,52),show_church,20)
  var top=104.0; var bottom=vs.y-196.0; var cols=3 if vs.x<700 else 5; var rows=int(ceil(15.0/cols))
  var bw=(vs.x-32-(cols-1)*10)/cols; var bh=minf(86.0,(bottom-top-(rows-1)*10)/rows)
  for i in 15:
@@ -4613,8 +4727,7 @@ func start_macro2_combat():
 
 
 # --- Lordran Macroarea 3: un solo POI, il Giga Castello di Aurelian ---
-# Accesso dal Ponte della Macroarea 2 (macro2_ponte_cleared) oppure partendo
-# direttamente da qui dopo aver sconfitto la Sacerdotessa (macro2_cleared).
+# Accesso solo dal Ponte della Macroarea 2 (macro2_ponte_cleared), nella run.
 var macro3_confirm=false; var macro3_node=""; var aurelian_floor=1; var aurelian_selected=1
 const AURELIAN_FLOOR_NAMES=["Porta delle Mura","Corte Bassa","Scuderie di Pietra","Cappella dei Pellegrini","Torre delle Guardie","Galleria dei Vessilli","Archivio del Papa","Cripta dei Cardinali","Sala delle Udienze","Torre degli Inquisitori","Chiostro Alto","Biblioteca Proibita","Cappella delle Reliquie","Scala dei Penitenti","Torre dei Guardiani","Galleria delle Vetrate","Anticamera del Trono","Coro del Giudizio","Soglia di Aurelian","Sala del Trono di Aurelian"]
 func aurelian_reward(f): return [1000,25] if f==20 else [120+f*20,3+f/3]
@@ -4630,7 +4743,7 @@ func aurelian_enemy_text(f):
   parts.append(e.name); hp+=e.hp; atk+=e.atk
  return "%s · HP totali %d · ATK totale %d"%[", ".join(parts),hp,atk]
 func show_macro3_map():
- if not state.get("macro2_ponte_cleared",false) and expedition_start_macro!=3: show_macro2_map(); return
+ if not state.get("macro2_ponte_cleared",false): show_macro2_map(); return
  expedition_state()["macro"]=3
  screen="map3"; begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size
@@ -4649,6 +4762,7 @@ func show_macro3_map():
  var panel=Panel.new(); panel.position=Vector2(0,vs.y-150); panel.size=Vector2(vs.x,150); panel.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.04,.78))); overlay.add_child(panel)
  overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(160,64),func(): item_panel_open=true; estus_menu_open=false; show_macro3_map(),23)
  estus_button(Vector2(vs.x-246,172),Vector2(230,60),show_macro3_map,21)
+ party_button(Vector2(vs.x-246,240),Vector2(230,60),show_macro3_map,21)
  overlay_button("← Macroarea 2",Vector2(16,100),Vector2(250,68),show_macro2_map,23)
  var desc="Unico POI della Macroarea 3. Dungeon verticale di 20 piani: élite ai piani 5, 10 e 15, Aurelian, il Papa al piano 20 · HP 165 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 38 · consigliato Account Lv 8-9, boss al Lv 9. Ricompensa finale 1000 oro · 25 Schegge · dadi unici solo da lui. Piani liberati: %d/20."%aurelian_cleared_upto()
  if state.get("macro3_cleared",false): desc="✓ Completato. "+desc
@@ -4675,7 +4789,8 @@ func show_aurelian_castle():
  var vs=get_viewport_rect().size; var cleared=aurelian_cleared_upto()
  aurelian_selected=clampi(aurelian_selected,1,20)
  overlay_label("Giga Castello di Aurelian — 20 piani",Vector2(0,4),Vector2(vs.x,52),36)
- overlay_label("Sali piano dopo piano · progresso salvato (%d/20)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
+ overlay_label("Sali piano dopo piano · progresso nella run (%d/20)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
+ party_button(Vector2(vs.x-246,92),Vector2(230,52),show_aurelian_castle,20)
  var top=104.0; var bottom=vs.y-196.0; var cols=4 if vs.x<700 else 5; var rows=int(ceil(20.0/cols))
  var bw=(vs.x-32-(cols-1)*10)/cols; var bh=minf(86.0,(bottom-top-(rows-1)*10)/rows)
  for i in 20:
@@ -4729,6 +4844,7 @@ func show_village():
   city_hotspot(bld.name,rect,bld.rect,func(): village_building=id; show_village_interior())
  overlay_button("← Indietro alla mappa",Vector2((vs.x-360)/2,vs.y-78),Vector2(360,62),show_continent_map,23)
  estus_button(Vector2(vs.x-246,92),Vector2(230,60),show_village,21)
+ party_button(Vector2(vs.x-246,160),Vector2(230,60),show_village,21)
  var qx=vs.x-330
  if state.get("hammer_found",false) and not state.get("garron_in_veyrath",false): ui_icon("hammer",Vector2(qx,92),Vector2(68,68)); qx-=76
  if state.get("teddy_found",false) and not state.get("teddy_returned",false): ui_icon("teddy_bear",Vector2(qx,92),Vector2(68,68))
@@ -4759,6 +4875,7 @@ func show_village_interior():
   overlay_button("Parla con Garron Ironhand",Vector2(px+(pw-440)/2,py+ph-164),Vector2(440,64),show_garron_talk,24)
  overlay_button("← Indietro al Villaggio",Vector2(px+(pw-360)/2,py+ph-84),Vector2(360,64),show_village,23)
  estus_button(Vector2(px+pw-260,py-66),Vector2(244,56),show_village_interior,20)
+ party_button(Vector2(px+pw-516,py-66),Vector2(244,56),show_village_interior,20)
  if estus_menu_open: show_estus_menu()
  if bld.id=="casa" and state.get("garron_met",false) and not state.get("family_met",false): show_family_welcome()
  elif bld.id=="casa" and state.get("family_met",false) and not state.get("teddy_asked",false) and village_prompt_suppress!="casa": show_girl_teddy()
@@ -4789,13 +4906,13 @@ func show_cave():
  var avail_h=maxf(240.0,vs.y-84-238); var iw=minf(vs.x,avail_h*4.0/3.0); var ih=iw*3.0/4.0
  var img=TextureRect.new(); img.texture=load(cave_bg()); img.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; img.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; img.position=Vector2((vs.x-iw)/2,84+maxf(0,(avail_h-ih)/2)); img.size=Vector2(iw,ih); overlay.add_child(img)
  var top=Panel.new(); top.size=Vector2(vs.x,84); top.add_theme_stylebox_override("panel",gold_panel(Color(0,0,0,.72))); overlay.add_child(top)
- var cleared=state.get("cave_room%d_cleared"%cave_room,false) or (cave_room==7 and state.get("hammer_found",false))
+ var cleared=state.get("cave_room%d_cleared"%cave_room,false) # flag di run: la Caverna si rigioca ogni spedizione
  overlay_label("Caverna — Stanza %d/7 · %s"%[cave_room,["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1]],Vector2(0,4),Vector2(vs.x,48),34)
  overlay_label("Stanza sicura" if cave_room==1 else "Stanza ripulita" if cleared else "Stanza %d/7"%cave_room,Vector2(0,50),Vector2(vs.x,30),19)
  var pw=minf(700,vs.x-48); var px=(vs.x-pw)/2; var py=vs.y-238; var ph=214.0
  var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.94))); overlay.add_child(panel)
  var msg="La caverna continua, sei sicuro di volerti addentrare?"
- if cave_room==7 and cleared: msg="Hai recuperato il martello di Garron."
+ if cave_room==7 and cleared: msg="Stanza ripulita in questa spedizione."
  overlay_label(msg,Vector2(px+24,py+16),Vector2(pw-48,62),30)
  var bw=(pw-72)/2
  if cave_room==1:
@@ -4811,6 +4928,7 @@ func show_cave():
   overlay_button("Indietro",Vector2(px+24,py+ph-96),Vector2(bw,72),func(): cave_room=6; show_cave(),27)
   overlay_button("Esci",Vector2(px+48+bw,py+ph-96),Vector2(bw,72),func(): cave_room=1; cave_continue_note=false; show_continent_map(),27)
  estus_button(Vector2(px+pw-260,py-66),Vector2(244,56),show_cave,20)
+ party_button(Vector2(px+pw-516,py-66),Vector2(244,56),show_cave,20)
  if estus_menu_open: show_estus_menu()
 func start_cave_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="cave"; boss_index=-1; combat_is_miniboss=false; reset_devil(); enemies=[]
@@ -4840,9 +4958,7 @@ func castle_state():
  if not es.has("castle") or not es.castle is Dictionary or es.castle.is_empty(): es["castle"]={"current":"start","done":["start"]}
  return es.castle
 func enter_castle():
- var cs=castle_state()
- if cs.done.has("boss"): cs.current="start"; cs.done=["start"]; save_game()
- show_castle()
+ show_castle() # boss gia' sconfitto nella run: percorso resta completato, niente farm
 func castle_mark_done(id):
  var cs=castle_state(); cs.current=id
  if not cs.done.has(id): cs.done.append(id)
@@ -4880,6 +4996,7 @@ func show_castle():
  overlay_label("Boss liberato ✓" if cs.done.has("boss") else "Nodi dorati = strade disponibili · "+party_text(),Vector2(16,vs.y-92),Vector2(vs.x-32,36),18)
  overlay_button("Oggetti",Vector2(vs.x-176,100),Vector2(160,64),func(): item_panel_open=true; estus_menu_open=false; show_castle(),23)
  estus_button(Vector2(vs.x-246,172),Vector2(230,60),show_castle,21)
+ party_button(Vector2(vs.x-246,240),Vector2(230,60),show_castle,21)
  overlay_button("← Esci alla mappa (percorso salvato)",Vector2((vs.x-440)/2,vs.y-56),Vector2(440,50),show_continent_map,20)
  if item_panel_open: show_item_panel("castle")
  if estus_menu_open: show_estus_menu()
@@ -4920,6 +5037,7 @@ func show_castle_event():
   overlay_button("Rifiuta → 60 oro non assicurato",Vector2(px+32,y),Vector2(bw,64),func(): add_loot(60,0); castle_event_done("rifiuta"),22); y+=76
  overlay_button("Lascia (nodo completato)",Vector2(px+32,y),Vector2(bw,64),func(): castle_event_done("lascia"),22)
  estus_button(Vector2(vs.x-246,16),Vector2(230,56),show_castle_event,20)
+ party_button(Vector2(vs.x-246,80),Vector2(230,56),show_castle_event,20)
  if estus_menu_open: show_estus_menu()
 func start_castle_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="castle"; reset_devil(); enemies=[]
