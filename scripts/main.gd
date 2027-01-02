@@ -451,7 +451,7 @@ const MERCHANT_ITEMS=[
  {"id":"supreme_potion","name":"Pozione Suprema","category":"pozioni","price":180,"desc":"Cura 90% HP all'eroe vivo con meno HP.","pitch":"Quasi resurrezione. Il quasi e' gratis, il resto lo paghi tu."},
  {"id":"elixir","name":"Elisir","category":"pozioni","price":150,"desc":"Cura 35% HP all'eroe con meno HP, rimuove Veleno/Tossico dal party e in combattimento concede +1 Ritira.","pitch":"Cura, purifica e fa girare i dadi. Tre miracoli, un solo prezzo onestissimo."},
  {"id":"antidote","name":"Antidoto","category":"pozioni","price":50,"desc":"Rimuove Veleno/Tossico dal party e rende immuni al veleno per 3 round.","pitch":"Sa di palude e rimpianti, ma il veleno lo odia piu' di te."},
- {"id":"bomb","name":"Bomba","category":"pozioni","price":120,"desc":"75 danni a tutti i nemici (49 al Divoratore per Corazza -35%).","pitch":"Diplomazia portatile. Non chiedere perche' ticchetta."},
+ {"id":"bomb","name":"Bomba","category":"pozioni","price":120,"desc":"75 danni a tutti i nemici (49 al Rospo Gigante per Corazza -35%).","pitch":"Diplomazia portatile. Non chiedere perche' ticchetta."},
  {"id":"return_bone","name":"Osso del Ritorno","category":"pozioni","price":250,"desc":"Abbandona subito la spedizione e torna a Veyrath assicurando oro e Schegge non assicurati.","pitch":"L'uscita di emergenza piu' elegante del continente. L'osso non morde."},
  {"id":"fractured_compass","name":"Bussola Fratturata","category":"strumenti","price":100,"desc":"Sulla mappa indica e seleziona la prossima destinazione non completata di Lordran.","pitch":"Punta sempre verso i guai. Tecnicamente e' precisissima."},
  {"id":"lockpick_kit","name":"Kit da Scasso","category":"strumenti","price":120,"desc":"Apre la cassa chiusa del Tesoro del Castello: +180 oro e +6 Schegge non assicurati extra.","pitch":"Le serrature lo temono. I proprietari delle casse, ancora di piu'."},
@@ -980,7 +980,7 @@ func apply_mark(e,announce=true):
  if e==null or e.hp<=0 or is_marked(e): return
  e.status["mark"]=1
  if not e.has("mark_base_maxhp"): e["mark_base_maxhp"]=e.maxhp; e["mark_base_atk"]=e.atk
- e.maxhp=maxi(1,int(floor(float(e.mark_base_maxhp)*.90))); e.hp=mini(e.hp,e.maxhp)
+ e.maxhp=maxi(1,int(floor(float(e.mark_base_maxhp)*(1.0-float(e.get("marcescenza_total",0.0)))*.90))); e.hp=mini(e.hp,e.maxhp)
  if announce: log_lines.append("Marchio su %s: HP massimi -10%% (%d), danni inflitti -%d%%"%[e.name,e.maxhp,mark_damage_down_pct()])
 func setup_julian_combat():
  arsene_shield_used=false; arsene_revive_used=false; julian_turn_damage=0
@@ -1045,13 +1045,14 @@ func apply_distortion(e,pct,turns,kind):
  var key="distortion_atk" if kind=="atk" else "distortion_hit"; var tkey=key+"_turns"
  if pct>=int(e.status.get(key,0)): e.status[key]=pct; e.status[tkey]=turns
  else: e.status[tkey]=maxi(int(e.status.get(tkey,0)),turns)
+ if kind=="hit": e.status["distortion_hit_applied_round"]=combat_round
  log_lines.append("Distorsione Temporale: %s infligge -%d%% danni per %d turn%s (prevale il valore maggiore, non si somma)"%[e.name,cassia_slow_pct(e),turns,"o" if turns==1 else "i"])
  queue_fx("enemy_%d"%enemies.find(e),"DISTORSIONE -%d%%"%cassia_slow_pct(e),Color(.65,.85,2),"defend","",true)
 func malenia_threshold(): return 2 if firma("malenia",1) else 3
 func apply_marcescenza(e,hi):
  if e==null or e.hp<=0: return
  if not e.has("marcescenza_base_maxhp"): e["marcescenza_base_maxhp"]=int(e.get("mark_base_maxhp",e.maxhp)); e["marcescenza_total"]=0.0
- var cap=.25 if is_boss_combat() or combat_is_miniboss or e.get("palude",false) or e.get("palude2",false) or e.get("river_boss",false) or int(e.get("lives_total",1))>1 else .40
+ var cap=.25 if is_boss_combat() or is_miniboss_combat() or e.get("palude",false) or e.get("palude2",false) or e.get("river_boss",false) or int(e.get("lives_total",1))>1 else .40
  var step=.08 if firma("malenia",2) else .05
  var old_total=float(e.get("marcescenza_total",0.0)); var new_total=minf(cap,old_total+step); e["marcescenza_total"]=new_total
  var base=float(e.marcescenza_base_maxhp); var mark_factor=.90 if is_marked(e) else 1.0
@@ -1081,7 +1082,8 @@ func wraith_in_party(): return party_index("wraith")>=0
 func wraith_charge(): return clampf(float(expedition_state().get("wraith_ampolla",0.0)),0.0,100.0)
 func wraith_thresholds(): return [20,40,60,85] if firma("wraith",2) else [25,50,75,95]
 func wraith_ally_bonus():
- if not wraith_in_party(): return 0.0
+ var wi=party_index("wraith")
+ if wi<0 or party[wi].hp<=0 or wi==swallowed_idx: return 0.0
  var th=wraith_thresholds(); var c=wraith_charge()
  if c>=th[3]: return .20 if firma("wraith",4) else .15
  if c>=th[1]: return .10
@@ -1206,7 +1208,7 @@ func talent_sum(id,code):
   var parts=key.split("-")
   if parts.size()!=2: continue
   var b=int(parts[0]); var t=int(parts[1])
-  if b<0 or b>2 or t<0 or t>4: continue
+  if b!=0 or t<0 or t>4: continue # rami legacy 1-2 inerti: solo 5 potenziamenti Firma
   var node=TALENT_TREES[id].branches[b][1][t]
   if node[1]==code: total+=float(node[2])
  return total
@@ -1218,7 +1220,7 @@ func hero_base_maxhp(id): return int(round(HEROES[id].hp*(1.0+(hero_level(id)-1)
 func hero_atk(id): return HEROES[id].atk*(1.0+(hero_level(id)-1)*.025)
 func evolution_text(id):
  var lv=hero_level(id)
- if lv>=70: return "Forma definitiva (Lv 70)"
+ if lv>=70: return "Livello massimo (70), nessun bonus nascosto"
  if lv>=50: return "Potenziamenti abilita' completabili (account 50)"
  if lv>=40: return "Quarto potenziamento sbloccabile (account 40)"
  if lv>=30: return "Terzo potenziamento sbloccabile (account 30)"
@@ -1321,6 +1323,15 @@ func heal_mult():
   if living>0 and hpct/living<.5: m*=1.0+rune_sum("heal_low")
  return m
 func is_boss_combat(): return boss_index>=0 or combat_context=="palude" or (combat_context=="river" and river_combat_floor%10==0)
+func is_elite_combat(): return (combat_context=="castle" and castle_node=="elite") or (combat_context=="macro2" and (macro2_node=="ponte" or (macro2_node=="cattedrale" and church_floor in [5,10]))) or (combat_context=="macro2_castle" and castle2_floor==7) or (combat_context=="macro3" and aurelian_floor in [5,10,15])
+func is_miniboss_combat(): return (combat_is_miniboss and not is_boss_combat()) or (combat_context=="cave" and cave_room==7) or enemies.any(func(e): return e.get("palude2",false))
+func is_special_combat(): return is_boss_combat() or is_miniboss_combat() or is_elite_combat()
+func kit_face_mult(id):
+ match id:
+  "altair": return 1.10
+  "tribilion": return 1.50 if firma("tribilion",4) else 1.30 if firma("tribilion",0) else 1.20
+  "pharos": return (2.10 if firma("pharos",1) else 1.80)*(1.25 if firma("pharos",3) else 1.0)
+ return 1.0
 func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
  var m=action_mult
  if has_relic("glass_heart"): m+=.25
@@ -1391,7 +1402,6 @@ func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
   if wraith_in_party():
    if tid=="wraith": m+=minf(.30,wraith_charge()*.003)+(.10 if wraith_charge()>=wraith_thresholds()[0] else 0.0)
    else: m+=wraith_ally_bonus()
-  if hero_level(tid)>=70: m+=float(TALENT_TREES[tid].capstone[2])
   if target!=null:
    if target.hp<target.maxhp*.5: m+=talent_sum(tid,"dmg_low")
    if target.hp<target.maxhp*.25: m+=talent_sum(tid,"dmg_exec")
@@ -1403,7 +1413,7 @@ func hero_damage_mult(face,hi=-1,target=null,action_mult=1.0):
  if hi>=0 and hi<party.size() and party[hi].hp<party[hi].maxhp*.5: m+=rune_sum("selflow")
  m+=minf(.25,combat_kills*rune_sum("kill_stack"))
  if not combat_first_attack_used: m+=rune_sum("first")
- if is_boss_combat() or combat_is_miniboss: m+=rune_sum("dmg_boss")
+ if is_special_combat(): m+=rune_sum("dmg_boss")
  if target!=null:
   if target.hp>target.maxhp*.75: m+=rune_sum("dmg_full")
   if target.hp<target.maxhp*.30: m+=rune_sum("dmg_low30")
@@ -1431,7 +1441,7 @@ func incoming_mult(hi=-1):
  m*=1.0-minf(.40,rune_sum("incoming"))
  if combat_round==1: m*=1.0-minf(.40,rune_sum("first_incoming"))
  if combat_round>=4: m*=1.0-minf(.30,rune_sum("late_incoming"))
- if is_boss_combat() or combat_is_miniboss: m*=1.0-minf(.30,rune_sum("incoming_boss"))
+ if is_special_combat(): m*=1.0-minf(.30,rune_sum("incoming_boss"))
  for bhi in assigned.keys():
   if assigned_die_id(bhi)=="bell" and dice[assigned[bhi]]=="Difendi": m*=.90; break
  if support_defending("tribilion"): m*=.85 if firma("tribilion",3) else .90
@@ -1442,7 +1452,6 @@ func incoming_mult(hi=-1):
  if hi>=0 and hi<party.size():
   m*=1.0-minf(.40,talent_sum(party[hi].id,"incoming"))
   if party[hi].hp<party[hi].maxhp*.5: m*=1.0-minf(.40,talent_sum(party[hi].id,"incoming_low"))
-  if hero_level(party[hi].id)>=70: m*=.90
   if has_relic("wall") and party[hi].hp<party[hi].maxhp*.3: m*=.75
   if party[hi].hp<party[hi].maxhp*.3: m*=1.0-minf(.30,rune_sum("incoming_low"))
   if party[hi].id=="deathwing" and party[hi].hp<party[hi].maxhp*.4: m*=.65 if firma("deathwing",1) else .75
@@ -1517,7 +1526,8 @@ func damage_hero(hi,dmg,attacker=null,enemy_attack=false):
  if enemy_attack and dodge_chance>0 and randf()<dodge_chance:
   queue_fx("hero_%d"%hi,"SCHIVATO",Color(.7,1.6,2),"defend","enemy_%d"%enemies.find(attacker) if attacker!=null else ""); log_lines.append("Schivata: %s evita l'attacco"%HEROES[h.id].name); return 0
  var was_alive=h.hp>0
- if firma("julian",1) and not arsene_shield_used and arsene_active() and h.hp-dmg<=0 :
+ var personal_save_ready=(h.id=="wraith" and not wraith_second_life_used and wraith_charge()>=(10 if firma("wraith",3) else 15)) or (h.id=="dante" and not dante_devil_used and is_boss_combat())
+ if firma("julian",1) and not arsene_shield_used and arsene_active() and h.hp-dmg<=0 and not personal_save_ready:
   arsene_shield_used=true
   log_lines.append("Scudo (non-)umano: Arsené intercetta il colpo fatale destinato a %s (1 volta per combattimento)"%HEROES[h.id].name)
   queue_fx("hero_%d"%hi,"ARSENÉ INTERCETTA!",Color(2,.55,.75),"defend","enemy_%d"%enemies.find(attacker) if attacker!=null else "",true)
@@ -1571,6 +1581,9 @@ func apply_enemy_hit(hi,dmg,attacker,tank_absorb=false):
   if target.id=="nix" and attacker!=null and attacker.hp>0:
    log_lines.append("Nix Difendi: subisce il 60%% dei danni; %s viene sempre avvelenato"%attacker.name)
    apply_nix_effect(attacker,"poison","Difendi di Nix")
+   if attacker.hp<=0:
+    log_lines.append("Catalizzatore uccide %s prima del colpo: attacco annullato, Nix subisce 0 danni"%attacker.name)
+    return 0
  if is_dante_devil(target.id) and dante_devil_immune>0:
   dmg=0; log_lines.append("Dante Devil Trigger è immune")
  dmg=int(dmg*incoming_mult(hi)); var dealt=damage_hero(hi,dmg,attacker,true)
@@ -2499,7 +2512,7 @@ func use_item(id,context="combat"):
    for e in alive_enemies():
     var dmg=49 if e.get("palude",false) else 75; e.hp-=dmg; wraith_charge_damage(dmg); queue_fx("enemy_%d"%enemies.find(e),"-%d BOMBA"%dmg,Color(2,.65,.25),"heavy")
     if e.hp<=0: on_enemy_killed(e)
-   msg="Bomba: 75 danni a tutti i nemici (49 al Divoratore per Corazza -35%)."
+   msg="Bomba: 75 danni a tutti i nemici (49 al Rospo Gigante per Corazza -35%)."
  elif id=="return_bone":
   ok=context!="river" and (expedition_state().active or state.get("expedition",false))
   if ok:
@@ -2561,21 +2574,21 @@ func show_storage():
  var r=building_screen("Magazzino","Deposito sicuro della città, separato dalla borsa di spedizione. Qui non c'è nessuno: solo le tue cose, al sicuro.\n\nInventario consumabili (max 99 per oggetto):\n"+inventory_text(),"res://assets/backgrounds/storage_interior.jpg")
  building_back(r)
 const TALENT_TREES={
- "julian":{"branches":[["Firma — Marchio",[["Marchio Universale","firma",0],["Scudo (non-)umano","firma",0],["Marchio della Condanna","firma",0],["Fame Demoniaca","firma",0],["Rianimazione Demoniaca","firma",0]]],["Difesa — Arsené",[["Arsené Legato","maxhp",0.08],["Arsené Evoluto","incoming",0.08],["Assorbimento Spettrale","incoming_low",0.15],["Eredità","regen",0.01],["Arsené Sovrano","incoming_party",0.08]]],["Maestria — Ombre",[["Ombre Precoci","dmg_early",0.1],["Ombre Affamate","lifesteal",0.06],["Patto Oscuro","dmg_selflow",0.15],["Legione Minore","tris",0.08],["Apoteosi Minore","dmg_die6",0.2]]]],"capstone":["Apoteosi","Marchio e Arsené al limite massimo: +25% danni di Julian e -10% danni subiti.",0.25]},
- "altair":{"branches":[["Firma — Combo e Ombra",[["Esecuzione","firma",0],["Assassino nell'Ombra","firma",0],["Colpo Letale","firma",0],["Fantasma","firma",0],["Morte Silenziosa","firma",0]]],["Difesa — Ombra",[["Senso Allenato","dodge",0.06],["Riflesso","incoming",0.08],["Passo Leggero","incoming_low",0.15],["Velo del Corvo","regen",0.01],["Intoccabile","dodge",0.1]]],["Maestria — Assassinio",[["Colpo Basso","dmg_low",0.1],["Colpo Doppio","dmg_full",0.12],["Assassinio","dmg_exec",0.18],["Lama Opportunista","kill_heal",0.06],["Esecuzione Silenziosa","dmg_boss",0.15]]]],"capstone":["Colpo del Corvo Supremo","Critico da invisibile devastante: +25% danni di Altair e -10% danni subiti.",0.25]},
- "dante":{"branches":[["Firma — Devil Trigger",[["Devil Trigger Potenziato","firma",0],["Blood Devil","firma",0],["Style Master","firma",0],["Unlimited Ammo","firma",0],["Devil's Wrath","firma",0]]],["Difesa — Devil Trigger",[["Sangue Demoniaco","maxhp",0.08],["Pelle Demoniaca","incoming",0.08],["Devil Prolungato","incoming_low",0.15],["Rigenerazione","regen",0.01],["Ultimo in Piedi","dodge",0.08]]],["Maestria — Arsenal",[["Corvo e Colomba","dmg_early",0.1],["Cacciatore di Boss","dmg_boss",0.15],["Arsenal Pesante","dmg_low",0.1],["Colpo di Grazia","dmg_exec",0.18],["Devil Arsenal","dmg_die5",0.12]]]],"capstone":["Devil Trigger Definitivo","Forma demoniaca definitiva: +30% danni di Dante e -10% danni subiti.",0.3]},
- "nix":{"branches":[["Firma — Reazioni Alchemiche",[["Distillazione Prolungata","firma",0],["Concentrazione Alchemica","firma",0],["Catalizzatore Instabile","firma",0],["Sovraccarico Elettrico","firma",0],["Gran Finale","firma",0]]],["Difesa — Antidoti",[["Antidoto","incoming",0.08],["Filtro Alchemico","heal",0.1],["Siero Rigenerante","regen",0.01],["Scudo Chimico","incoming_party",0.06],["Immunità","incoming_low",0.15]]],["Maestria — Catalizzatore",[["Catalizzatore Carico","dmg_late",0.12],["Esplosione a Catena","tris",0.08],["Reagenti Instabili","dmg",0.08],["Catalizzatore Evoluto","dmg_boss",0.15],["Alchimia Perfetta","dmg_exec",0.18]]]],"capstone":["Alchimia Perfetta Suprema","Tutte e tre le fiale in armonia: +25% danni di Nix e -10% danni subiti.",0.25]},
- "malenia":{"branches":[["Firma — Marcescenza Scarlatta",[["Marcescenza Profonda","firma",0],["Lama della Decadenza","firma",0],["Fiore della Marcescenza","firma",0],["Contrattacco Completo","firma",0],["Dea della Marcescenza","firma",0]]],["Difesa — Lama",[["Postura Evoluta","incoming_party",0.08],["Postura Stretta","incoming_low",0.15],["Postura Salda","maxhp",0.08],["Muro di Lame","incoming",0.1],["Postura Assoluta","incoming_party",0.1]]],["Maestria — Marcescenza",[["Lama Finale","dmg_selflow",0.15],["Lama Spezzata","dmg",0.08],["Immortale","kill_heal",0.08],["Ultimo Respiro","dmg_exec",0.18],["Fioritura","dmg_boss",0.15]]]],"capstone":["Fioritura Scarlatta","Marcescenza al limite: +30% danni di Malenia e -10% danni subiti.",0.3]},
- "deathwing":{"branches":[["Firma — Furia Sanguinaria",[["Sangue Bollente","firma",0],["Pelle di Drago","firma",0],["Sete Insaziabile","firma",0],["Berserker","firma",0],["Apocalisse Draconica","firma",0]]],["Difesa — Pelle Corazzata",[["Pelle Corazzata","incoming",0.08],["Tank Evoluto","incoming_party",0.08],["Massa Inarrestabile","maxhp",0.1],["Furia Difensiva","incoming_low",0.15],["Muro Vivente","incoming_party",0.1]]],["Maestria — Sete",[["Sete","lifesteal",0.06],["Uccisione","kill_heal",0.08],["Sete Profonda","lifesteal",0.08],["Predatore","dmg_low",0.1],["Divoratore","dmg_exec",0.18]]]],"capstone":["Berserker Supremo","Furia totale a costo di sangue: +30% danni di DeathWing e -10% danni subiti.",0.3]},
- "cassia":{"branches":[["Firma — Distorsione Temporale",[["Tempo Dilatato","firma",0],["Paradosso","firma",0],["Secondi Rubati","firma",0],["Regressione Perfetta","firma",0],["Eternità","firma",0]]],["Difesa — Tempo",[["Velo Cronale","incoming_party",0.06],["Velo Lungo","incoming",0.1],["Velo Cronale","dodge",0.08],["Velo di Massa","enemy_down",0.08],["Difesa Cronale","incoming_low",0.15]]],["Maestria — Paradosso",[["Secondo Tempo","heal",0.1],["Secondo Respiro","regen",0.01],["Turno Rubato","dmg_early",0.12],["Destino Riscritto","kill_heal",0.08],["Cronostasi","dmg",0.1]]]],"capstone":["Cronostasi Suprema","Paradosso e Distorsione al limite: +25% danni di Cassia e -10% danni subiti.",0.25]},
- "wraith":{"branches":[["Firma — Ampolla delle Anime",[["Ampolla Capiente","firma",0],["Consumo Lento","firma",0],["Soglie Anticipate","firma",0],["Seconda Vita Rinnovata","firma",0],["Apoteosi Suprema","firma",0]]],["Difesa — Velo",[["Velo","incoming",0.08],["Forma Caduta","incoming_low",0.15],["Seconda Vita","kill_heal",0.08],["Spettro Intangibile","dodge",0.1],["Velo Assoluto","incoming_party",0.08]]],["Maestria — Apoteosi",[["Decadimento Lento","regen",0.01],["Soglia Abbassata","dmg_early",0.1],["Apoteosi","dmg_die6",0.18],["Eco Spettrale","reflect",0.15],["Mietitore","dmg_exec",0.2]]]],"capstone":["Grido dell'Abisso","Party potenziato dall'Ampolla: +30% danni di Wraith e -10% danni subiti.",0.3]},
- "pharos":{"branches":[["Firma — Luna",[["Luna Crescente","firma",0],["Artigli Lunari","firma",0],["Benedizione della Luna","firma",0],["Istinto Predatorio","firma",0],["Intuizione Lunare","firma",0]]],["Difesa — Elfo",[["Elfo Guaritore","heal",0.1],["Corteccia","incoming",0.08],["Radici Protettive","incoming_party",0.06],["Rigenerazione Naturale","regen",0.015],["Guardiano della Foresta","incoming_low",0.15]]],["Maestria — Druido",[["Druido","heal",0.12],["Cuore Lunare","dmg",0.06],["Revive Naturale","kill_heal",0.06],["Sinergia Selvaggia","tris",0.08],["Cuore della Foresta","start_heal",0.1]]]],"capstone":["Apice Lunare Supremo","Attacco finale dell'Orso: +30% danni di Pharos e -10% danni subiti.",0.3]},
- "tribilion":{"branches":[["Firma — Orchestra",[["Voce Potenziata","firma",0],["Crescendo","firma",0],["Bis Straordinario","firma",0],["Armonia Protettiva","firma",0],["Gran Finale","firma",0]]],["Difesa — Coro",[["Coro","heal",0.1],["Difendi Armonico","incoming_party",0.08],["Melodia Curativa","regen",0.01],["Scudo Sonoro","incoming",0.1],["Coro Celeste","start_heal",0.08]]],["Maestria — Bis",[["Bis","dmg_die5",0.1],["Encore","kill_heal",0.06],["Ritmo Incalzante","dmg_early",0.1],["Cap Spedizione","dmg_low",0.1],["Gran Finale","dmg_exec",0.18]]]],"capstone":["Sinfonia Suprema","Orchestra al massimo: +25% danni di Tribilion e -10% danni subiti.",0.25]},
- "tyrande":{"branches":[["Firma — Luce",[["Luce Benedetta","firma",0],["Mani della Dea","firma",0],["Protezione Divina","firma",0],["Grazia Celestiale","firma",0],["Resurrezione Suprema","firma",0]]],["Difesa — Benedizione",[["Benedizione","incoming_party",0.08],["Scudo di Elune","incoming",0.1],["Grazia","dodge",0.08],["Benedizione Maggiore","incoming_party",0.1],["Aegis Lunare","incoming_low",0.15]]],["Maestria — Resurrezione",[["Revive","kill_heal",0.06],["Ordine Anti-Morte","start_heal",0.08],["Mass Resurrect","heal",0.12],["Luce Purificatrice","dmg_boss",0.12],["Resurrezione Perfetta","tris",0.08]]]],"capstone":["Resurrezione Perfetta Suprema","Mass Resurrect perfetta: +25% danni di Tyrande e -10% danni subiti.",0.25]},
- "vesper":{"branches":[["Firma — Sangue",[["Sangue Corrotto","firma",0],["Trasfusione Superiore","firma",0],["Patto Sanguinario","firma",0],["Legame Mortale","firma",0],["Sovranità Ematica","firma",0]]],["Difesa — Catene",[["Catene","enemy_down",0.06],["Catene Pesanti","enemy_down",0.08],["Velo di Sangue","incoming",0.08],["Catene Difensive","incoming_party",0.06],["Catene Supreme","incoming_low",0.15]]],["Maestria — Communion",[["Communion","heal",0.1],["Scarlet Judgment","tris",0.08],["Communion Profonda","regen",0.01],["Giudizio Cremisi","dmg_exec",0.18],["Comunione Cremisi","kill_heal",0.08]]]],"capstone":["Comunione Cremisi Suprema","Communion al massimo: +25% danni di Vesper e -10% danni subiti.",0.25]},
+ "julian":{"branches":[["Firma — Marchio",[["Marchio Universale","firma",0],["Scudo (non-)umano","firma",0],["Marchio della Condanna","firma",0],["Fame Demoniaca","firma",0],["Rianimazione Demoniaca","firma",0]]],["Difesa — Arsené",[["Arsené Legato","maxhp",0.08],["Arsené Evoluto","incoming",0.08],["Assorbimento Spettrale","incoming_low",0.15],["Eredità","regen",0.01],["Arsené Sovrano","incoming_party",0.08]]],["Maestria — Ombre",[["Ombre Precoci","dmg_early",0.1],["Ombre Affamate","lifesteal",0.06],["Patto Oscuro","dmg_selflow",0.15],["Legione Minore","tris",0.08],["Apoteosi Minore","dmg_die6",0.2]]]]},
+ "altair":{"branches":[["Firma — Combo e Ombra",[["Esecuzione","firma",0],["Assassino nell'Ombra","firma",0],["Colpo Letale","firma",0],["Fantasma","firma",0],["Morte Silenziosa","firma",0]]],["Difesa — Ombra",[["Senso Allenato","dodge",0.06],["Riflesso","incoming",0.08],["Passo Leggero","incoming_low",0.15],["Velo del Corvo","regen",0.01],["Intoccabile","dodge",0.1]]],["Maestria — Assassinio",[["Colpo Basso","dmg_low",0.1],["Colpo Doppio","dmg_full",0.12],["Assassinio","dmg_exec",0.18],["Lama Opportunista","kill_heal",0.06],["Esecuzione Silenziosa","dmg_boss",0.15]]]]},
+ "dante":{"branches":[["Firma — Devil Trigger",[["Devil Trigger Potenziato","firma",0],["Blood Devil","firma",0],["Style Master","firma",0],["Unlimited Ammo","firma",0],["Devil's Wrath","firma",0]]],["Difesa — Devil Trigger",[["Sangue Demoniaco","maxhp",0.08],["Pelle Demoniaca","incoming",0.08],["Devil Prolungato","incoming_low",0.15],["Rigenerazione","regen",0.01],["Ultimo in Piedi","dodge",0.08]]],["Maestria — Arsenal",[["Corvo e Colomba","dmg_early",0.1],["Cacciatore di Boss","dmg_boss",0.15],["Arsenal Pesante","dmg_low",0.1],["Colpo di Grazia","dmg_exec",0.18],["Devil Arsenal","dmg_die5",0.12]]]]},
+ "nix":{"branches":[["Firma — Reazioni Alchemiche",[["Distillazione Prolungata","firma",0],["Concentrazione Alchemica","firma",0],["Catalizzatore Instabile","firma",0],["Sovraccarico Elettrico","firma",0],["Gran Finale","firma",0]]],["Difesa — Antidoti",[["Antidoto","incoming",0.08],["Filtro Alchemico","heal",0.1],["Siero Rigenerante","regen",0.01],["Scudo Chimico","incoming_party",0.06],["Immunità","incoming_low",0.15]]],["Maestria — Catalizzatore",[["Catalizzatore Carico","dmg_late",0.12],["Esplosione a Catena","tris",0.08],["Reagenti Instabili","dmg",0.08],["Catalizzatore Evoluto","dmg_boss",0.15],["Alchimia Perfetta","dmg_exec",0.18]]]]},
+ "malenia":{"branches":[["Firma — Marcescenza Scarlatta",[["Marcescenza Profonda","firma",0],["Lama della Decadenza","firma",0],["Fiore della Marcescenza","firma",0],["Contrattacco Completo","firma",0],["Dea della Marcescenza","firma",0]]],["Difesa — Lama",[["Postura Evoluta","incoming_party",0.08],["Postura Stretta","incoming_low",0.15],["Postura Salda","maxhp",0.08],["Muro di Lame","incoming",0.1],["Postura Assoluta","incoming_party",0.1]]],["Maestria — Marcescenza",[["Lama Finale","dmg_selflow",0.15],["Lama Spezzata","dmg",0.08],["Immortale","kill_heal",0.08],["Ultimo Respiro","dmg_exec",0.18],["Fioritura","dmg_boss",0.15]]]]},
+ "deathwing":{"branches":[["Firma — Furia Sanguinaria",[["Sangue Bollente","firma",0],["Pelle di Drago","firma",0],["Sete Insaziabile","firma",0],["Berserker","firma",0],["Apocalisse Draconica","firma",0]]],["Difesa — Pelle Corazzata",[["Pelle Corazzata","incoming",0.08],["Tank Evoluto","incoming_party",0.08],["Massa Inarrestabile","maxhp",0.1],["Furia Difensiva","incoming_low",0.15],["Muro Vivente","incoming_party",0.1]]],["Maestria — Sete",[["Sete","lifesteal",0.06],["Uccisione","kill_heal",0.08],["Sete Profonda","lifesteal",0.08],["Predatore","dmg_low",0.1],["Divoratore","dmg_exec",0.18]]]]},
+ "cassia":{"branches":[["Firma — Distorsione Temporale",[["Tempo Dilatato","firma",0],["Paradosso","firma",0],["Secondi Rubati","firma",0],["Regressione Perfetta","firma",0],["Eternità","firma",0]]],["Difesa — Tempo",[["Velo Cronale","incoming_party",0.06],["Velo Lungo","incoming",0.1],["Velo Cronale","dodge",0.08],["Velo di Massa","enemy_down",0.08],["Difesa Cronale","incoming_low",0.15]]],["Maestria — Paradosso",[["Secondo Tempo","heal",0.1],["Secondo Respiro","regen",0.01],["Turno Rubato","dmg_early",0.12],["Destino Riscritto","kill_heal",0.08],["Cronostasi","dmg",0.1]]]]},
+ "wraith":{"branches":[["Firma — Ampolla delle Anime",[["Ampolla Capiente","firma",0],["Consumo Lento","firma",0],["Soglie Anticipate","firma",0],["Seconda Vita Rinnovata","firma",0],["Apoteosi Suprema","firma",0]]],["Difesa — Velo",[["Velo","incoming",0.08],["Forma Caduta","incoming_low",0.15],["Seconda Vita","kill_heal",0.08],["Spettro Intangibile","dodge",0.1],["Velo Assoluto","incoming_party",0.08]]],["Maestria — Apoteosi",[["Decadimento Lento","regen",0.01],["Soglia Abbassata","dmg_early",0.1],["Apoteosi","dmg_die6",0.18],["Eco Spettrale","reflect",0.15],["Mietitore","dmg_exec",0.2]]]]},
+ "pharos":{"branches":[["Firma — Luna",[["Luna Crescente","firma",0],["Artigli Lunari","firma",0],["Benedizione della Luna","firma",0],["Istinto Predatorio","firma",0],["Intuizione Lunare","firma",0]]],["Difesa — Elfo",[["Elfo Guaritore","heal",0.1],["Corteccia","incoming",0.08],["Radici Protettive","incoming_party",0.06],["Rigenerazione Naturale","regen",0.015],["Guardiano della Foresta","incoming_low",0.15]]],["Maestria — Druido",[["Druido","heal",0.12],["Cuore Lunare","dmg",0.06],["Revive Naturale","kill_heal",0.06],["Sinergia Selvaggia","tris",0.08],["Cuore della Foresta","start_heal",0.1]]]]},
+ "tribilion":{"branches":[["Firma — Orchestra",[["Voce Potenziata","firma",0],["Crescendo","firma",0],["Bis Straordinario","firma",0],["Armonia Protettiva","firma",0],["Gran Finale","firma",0]]],["Difesa — Coro",[["Coro","heal",0.1],["Difendi Armonico","incoming_party",0.08],["Melodia Curativa","regen",0.01],["Scudo Sonoro","incoming",0.1],["Coro Celeste","start_heal",0.08]]],["Maestria — Bis",[["Bis","dmg_die5",0.1],["Encore","kill_heal",0.06],["Ritmo Incalzante","dmg_early",0.1],["Cap Spedizione","dmg_low",0.1],["Gran Finale","dmg_exec",0.18]]]]},
+ "tyrande":{"branches":[["Firma — Luce",[["Luce Benedetta","firma",0],["Mani della Dea","firma",0],["Protezione Divina","firma",0],["Grazia Celestiale","firma",0],["Resurrezione Suprema","firma",0]]],["Difesa — Benedizione",[["Benedizione","incoming_party",0.08],["Scudo di Elune","incoming",0.1],["Grazia","dodge",0.08],["Benedizione Maggiore","incoming_party",0.1],["Aegis Lunare","incoming_low",0.15]]],["Maestria — Resurrezione",[["Revive","kill_heal",0.06],["Ordine Anti-Morte","start_heal",0.08],["Mass Resurrect","heal",0.12],["Luce Purificatrice","dmg_boss",0.12],["Resurrezione Perfetta","tris",0.08]]]]},
+ "vesper":{"branches":[["Firma — Sangue",[["Sangue Corrotto","firma",0],["Trasfusione Superiore","firma",0],["Patto Sanguinario","firma",0],["Legame Mortale","firma",0],["Sovranità Ematica","firma",0]]],["Difesa — Catene",[["Catene","enemy_down",0.06],["Catene Pesanti","enemy_down",0.08],["Velo di Sangue","incoming",0.08],["Catene Difensive","incoming_party",0.06],["Catene Supreme","incoming_low",0.15]]],["Maestria — Communion",[["Communion","heal",0.1],["Scarlet Judgment","tris",0.08],["Communion Profonda","regen",0.01],["Giudizio Cremisi","dmg_exec",0.18],["Comunione Cremisi","kill_heal",0.08]]]]},
 }
 const HERO_DETAILS={
- "julian":{"class":"Warlock","attack":"Scarica Abissale: 2 nemici, 100% sul primo e 70% sul secondo (3 nemici 100%/70%/70% con Marchio Universale). Arsené colpisce poi il Marchiato per il 50% dei danni di Julian quel turno.","defend":"Arsené prende il 100% dei danni diretti al posto di Julian (Julian subisce 0); senza Arsené, Difendi standard DPS: Julian subisce il 50%.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Marchio a inizio combattimento su 1 nemico casuale: HP massimi -10% e danni inflitti -15%; alla morte si trasferisce. Arsené è una quarta entità con HP propri (base 60% HP / 50% ATK di Julian) e assorbe il 3% delle statistiche dei Marchiati uccisi per tutta la run (tetto +100% base)."},
+ "julian":{"class":"Warlock","attack":"Scarica Abissale: 2 nemici, 100% sul primo e 70% sul secondo (3 nemici 100%/70%/70% con Marchio Universale). Arsené colpisce poi il Marchiato con ATK proprio (base 50% ATK Julian + assorbito run) × faccia numerica di Julian / 4.","defend":"Arsené prende il 100% dei danni diretti al posto di Julian (Julian subisce 0); senza Arsené, Difendi standard DPS: Julian subisce il 50%.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Marchio a inizio combattimento su 1 nemico casuale: HP massimi -10% e danni inflitti -15%; alla morte si trasferisce. Arsené è una quarta entità con HP propri (base 60% HP / 50% ATK di Julian) e assorbe il 3% delle statistiche dei Marchiati uccisi per tutta la run (tetto +100% base)."},
  "altair":{"class":"Rogue","attack":"Lame Gemelle: 1 solo nemico al 110% dei danni base. Combo +2% danni per punto (max 12 punti, +24%).","defend":"Diventa invisibile: attacchi diretti nemici a vuoto; il prossimo attacco numerico è critico x2, poi torna visibile. Se l'azione dopo non è numerica, l'invisibilità scade.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Combo: faccia numerica accumula punti pari al valore; a 12 punti invisibile per 2 attacchi critici x2 e Combo azzerata. Solo bersaglio singolo."},
  "dante":{"class":"Cacciatore di Demoni","attack":"Corvo e Colomba: 1 nemico al 100%. Ogni terzo attacco numerico: spada pesante 160% su 1 nemico. Niente secondo bersaglio.","defend":"Subisce il 50% dei danni e guadagna +1 carica Stile.","heal":"Cura se stesso del 5% degli HP massimi.","ability":"Stile: +3% danni per carica, max 10 (+30%), non si perde subendo danni. Devil Trigger solo boss, niente miniboss sotto il 50% HP, 1/fight: cura 30% HP max, +50% ATK, +30% HP max, immune 1 turno."},
  "nix":{"class":"Alchemist · Support offensivo/Debuffer","attack":"1 bersaglio al 100% ATK + fiala casuale: 33% Fuoco (+5% danni subiti, 2 turni), 33% Veleno (-3% HP massimi a turno, 2 turni), 33% Elettro (salta azione; miniboss/boss -30% danni quel turno), 1% Reazione Tripla. Faccia 6: 2 fiale.","defend":"Subisce il 60% dei danni; chi la attacca viene sempre avvelenato (Veleno standard).","heal":"Elisir Purificante: cura tutto il party dell'8% HP massimi, rimuove Veleno e Veleno Pesante, rianima un compagno al 50% HP (max 3 rianimazioni per combattimento).","ability":"Reazioni Alchemiche: ogni attacco numerico alleato a segno (inclusa Nix e Arsené, una volta per attacco, non per bersaglio) ha 20% di applicare un effetto casuale. Catalizzatore: +1 carica per effetto applicato da qualsiasi fonte; ogni 5 esplode su tutti i nemici per 150% ATK di Nix, +10% per effetto sul nemico. Cariche persistono in spedizione/discesa."},
@@ -2827,11 +2840,22 @@ func show_hero_sheet(vs,land):
  var atk=hero_atk(id); var two=id=="julian"
  var faces=sheet_card(body,"FACCE NUMERICHE — ATTACCO",Color(1,.62,.48))
  sheet_label(faces,detail.attack,20)
- sheet_label(faces,"Formula: danni = ATK × faccia / 4 (ATK attuale %d), prima di Tris, rune, patti e potenziamenti. L'ATK cresce del 2,5%% a ogni livello dell'eroe."%int(round(atk)),19,Color(.84,.86,.92))
+ var kit_mult=kit_face_mult(id)
+ var kit_note=" Moltiplicatore kit incluso: %d%%."%int(round(kit_mult*100)) if kit_mult!=1.0 else ""
+ if id=="dante": kit_note=" Pistole 100%% (120%% Unlimited Ammo), spada ogni terzo attacco 160%%, più Stile +3%%/carica (+5%% Style Master, max 10)."
+ if id=="pharos": kit_note=" In forma druida 100%%; numeri sotto = Orso %d%%%s."%[210 if firma("pharos",1) else 180," +25% ATK Istinto" if firma("pharos",3) else ""]
+ if id=="tribilion" and firma("tribilion",4): kit_note=" Numeri sotto = Gran Finale 150%% a Orchestra +30%%; prima %d%%."%(130 if firma("tribilion",0) else 120)
+ if id=="julian": kit_note=" Arsené colpisce poi il Marchiato con ATK proprio (base 50%% ATK Julian + assorbito run) × faccia / 4."
+ if id=="deathwing": kit_note=" Più Furia cumulativa +5%%/attacco (tetto +50%%; +8%%/tetto +80%% Sangue Bollente)."
+ if id=="cassia": kit_note=" Più Secondi Rubati +25%% contro già rallentati (+40%% upgrade)."
+ if id=="wraith": kit_note=" Più +0,3%% danni per punto Ampolla (tetto +30%%) e +10%% ATK sopra soglia Risveglio."
+ sheet_label(faces,"Formula: danni = ATK × faccia / 4 × moltiplicatore kit (ATK attuale %d), prima di Tris, rune e patti.%s L'ATK cresce del 2,5%% a ogni livello dell'eroe."%[int(round(atk)),kit_note],19,Color(.84,.86,.92))
  for face in [2,3,4,5,6]:
-  var dmg=int(atk*face/4.0)
+  var dmg=int(atk*face/4.0*kit_mult)
   var txt="Faccia %d: circa %d danni"%[face,dmg]
-  if two: txt+=" al primo bersaglio e %d al secondo (70%%); contro un nemico solo, %d danni pieni"%[int(atk*face/4.0*.7),dmg]
+  if two: txt+=" al primo bersaglio e %d al secondo (70%%); contro un nemico solo, %d danni pieni. Arsené poi circa %d danni al Marchiato (ATK Arsené %s × faccia / 4)"%[int(atk*face/4.0*.7),dmg,int(arsene_atk()*face/4.0),str(snappedf(arsene_atk(),.1))]
+  elif id=="dante": txt+=" con pistole; spada pesante circa %d danni, prima dello Stile"%int(atk*face/4.0*1.60)
+  elif id=="pharos": txt+=" in forma Orso; in forma druida circa %d danni"%int(atk*face/4.0)
   else: txt+=" al bersaglio"
   if face==6: txt+=". È la faccia più forte: cercala per i colpi decisivi e per il Tris di 6 (+15%% danni del party)"
   sheet_icon_row(faces,"die_%d"%face,txt+".",20)
@@ -2841,7 +2865,7 @@ func show_hero_sheet(vs,land):
  var heal_pct=25 if id=="vesper" else 8 if id=="nix" else 13 if id=="tyrande" and firma("tyrande",0) else 10 if hero.role=="Supporto" else 5
  sheet_label(heal,"Con gli HP massimi attuali (%d) sono circa %d HP%s. Le cure non superano mai gli HP massimi e sono modificate da rune e patti."%[hero_base_maxhp(id),int(hero_base_maxhp(id)*heal_pct/100.0)," a ogni eroe del party" if hero.role=="Supporto" and id!="vesper" else ""],19,Color(.84,.86,.92))
  if hero.role=="Supporto" and id!="vesper":
-  sheet_label(heal,"Se un compagno è caduto, la Cura di un Supporto lo rianima al 50% HP (massimo 3 rianimazioni per combattimento).",19,Color(.84,.86,.92))
+  sheet_label(heal,"Se un compagno è caduto, la Cura di un Supporto lo rianima al %d%% HP (massimo 3 rianimazioni per combattimento)."% (65 if id=="tyrande" and firma("tyrande",1) else 50),19,Color(.84,.86,.92))
  var defend=sheet_card(body,"FACCIA DIFENDI",Color(.55,.74,1))
  sheet_icon_row(defend,"defend",detail.defend,20)
  if hero.role=="Tank":
@@ -3745,10 +3769,10 @@ func maybe_trigger_devil(h):
  if not is_boss_combat(): return # Devil Trigger SOLO boss, niente miniboss (Salvatore 1 gennaio 2027)
  if h.hp>=h.maxhp*0.50: return
  dante_devil_used=true; dante_devil=true; dante_devil_film=true
- dante_devil_base_maxhp=h.maxhp; h.maxhp=int(round(h.maxhp*1.30))
- h.hp=mini(h.maxhp,maxi(1,h.hp)+int(round(h.maxhp*.30)))
+ dante_devil_base_maxhp=h.maxhp; var devil_heal=int(round(h.maxhp*.30)); h.maxhp=int(round(h.maxhp*1.30))
+ h.hp=mini(h.maxhp,maxi(1,h.hp)+devil_heal)
  dante_devil_immune=3 if firma("dante",0) else 1; dante_devil_immune_used=true; dante_devil_immune_round=combat_round
- log_lines.append("DEVIL TRIGGER! Dante sotto il 50%% HP si trasforma: cura 30%% HP max (HP %d/%d), +50%% ATK, +30%% HP max, immune %d turn%s"%[h.hp,h.maxhp,dante_devil_immune,"o" if dante_devil_immune==1 else "i"])
+ log_lines.append("DEVIL TRIGGER! Dante sotto il 50%% HP si trasforma: cura 30%% HP max base (HP %d/%d), +50%% ATK, +30%% HP max, immune %d turn%s"%[h.hp,h.maxhp,dante_devil_immune,"o" if dante_devil_immune==1 else "i"])
  for di in party.size(): if party[di].id=="dante": queue_fx("hero_%d"%di,"DEVIL TRIGGER!",Color(2,.35,.2),"heavy","",true)
  play_music("devil")
 func end_devil_form():
@@ -4081,7 +4105,7 @@ func party_can_fight():
   if party[i].hp>0 and i!=swallowed_idx: return true
  return false
 func maybe_boss_heal():
- # Cura a soglie: resta solo al Divoratore della Palude. Campanaro,
+ # Cura a soglie: resta solo al Rospo Gigante. Campanaro,
  # Sacerdotessa e Aurelian usano invece le barre vita/rinascite (29 dicembre).
  if boss_heals_used>=3 or combat_context!="palude": return
  for e in enemies:
@@ -4105,17 +4129,20 @@ func resolve_round():
  var sixes=0
  for shi in assigned.keys():
   if party[shi].hp>0 and shi!=swallowed_idx and effective_face(shi,dice[assigned[shi]])=="6": sixes+=1
- if sixes>0 and pharos_alive():
+ if sixes>0 and pharos_alive() and not pharos_bear_active():
   pharos_lunar=mini(pharos_threshold(),pharos_lunar+sixes)
   log_lines.append("Contatore Lunare: +%d (risultati 6 assegnati dal party) = %d/%d"%[sixes,pharos_lunar,pharos_threshold()])
   if pharos_lunar>=pharos_threshold() and not pharos_bear_active():
    pharos_lunar=0; pharos_bear_turns=3
    queue_fx("hero_%d"%party_index("pharos"),"ORSO LUNARE!",Color(.75,.9,2),"heavy","",true)
    log_lines.append("TRASFORMAZIONE LUNARE: Pharos diventa Orso per 3 turni (attacco %d%% ATK danno puro%s, Cura self 15%%, Difendi -50%% self, niente buff druida)"%[210 if firma("pharos",1) else 180," +25% ATK Istinto Predatorio" if firma("pharos",3) else ""])
- if sixes>0 and tribilion_alive():
-  var bis_rounds=sixes*(2 if firma("tribilion",2) else 1)
+ var ally_sixes=0
+ for shi in assigned.keys():
+  if party[shi].id!="tribilion" and party[shi].hp>0 and shi!=swallowed_idx and effective_face(shi,dice[assigned[shi]])=="6": ally_sixes+=1
+ if ally_sixes>0 and tribilion_alive():
+  var bis_rounds=ally_sixes*(2 if firma("tribilion",2) else 1)
   tribilion_orchestra=minf(30.0,tribilion_orchestra+orchestra_growth()*bis_rounds)
-  log_lines.append("Bis%s: %d risultati 6, Orchestra +%s%% danni party (crescita extra %d round)"%[" Straordinario" if firma("tribilion",2) else "",sixes,str(snappedf(tribilion_orchestra,.5)).replace(".",","),bis_rounds])
+  log_lines.append("Bis%s: %d risultati 6 degli alleati (non Tribilion), Orchestra +%s%% danni party (crescita extra %d round)"%[" Straordinario" if firma("tribilion",2) else "",ally_sixes,str(snappedf(tribilion_orchestra,.5)).replace(".",","),bis_rounds])
  if has_relic("unavoidable_fate") and not is_boss_combat() and assigned.size()>=3 and assigned.values().all(func(di): return dice[di]=="6"):
   for e in alive_enemies(): e.hp=0; on_enemy_killed(e)
   log_lines.append("Unavoidable Fate: tre 6, vittoria immediata (mai contro i boss)"); combat_won(); return
@@ -4238,7 +4265,7 @@ func resolve_round():
      if bear: support_factor=(2.10 if firma("pharos",1) else 1.80)*(1.25 if firma("pharos",3) else 1.0)
      elif h.id=="tribilion": support_factor=1.50 if tribilion_orchestra>=30.0 and firma("tribilion",4) else 1.30 if firma("tribilion",0) else 1.20
      var dmg=int(hero_atk(h.id)*mult*tris_mult*hero_damage_mult(eface,hi,e,action_mult)*target_factor*altair_factor*dante_factor*support_factor*(1.5 if is_dante_devil(h.id) else 1.0)*marked_mult(e))
-     if h.id=="altair" and firma("altair",0) and e.hp>0 and e.hp<e.maxhp*.05 and not is_boss_combat() and not combat_is_miniboss and not e.get("palude",false) and not e.get("palude2",false) and not e.get("river_boss",false) and int(e.get("revives_left",0))<=0:
+     if h.id=="altair" and firma("altair",0) and e.hp>0 and e.hp<e.maxhp*.05 and not is_boss_combat() and not is_miniboss_combat() and not e.get("palude",false) and not e.get("palude2",false) and not e.get("river_boss",false) and int(e.get("revives_left",0))<=0:
       dmg=e.hp; log_lines.append("Esecuzione: Altair elimina %s sotto il 5%% HP massimi"%e.name)
      if e.status.get("fire",0)>0: dmg=int(dmg*(1.08 if firma("nix",1) and party_index("nix")>=0 else 1.05))
      if int(e.status.get("blood_mark",0))>0: dmg=int(dmg*(1.0+int(e.status.get("blood_mark_pct",15))/100.0))
@@ -4254,7 +4281,7 @@ func resolve_round():
      if assigned_die_id(hi)=="frost" and face=="6" and ti==0 and volley==0 and e.hp>0:
       e.status["frozen"]=1; queue_fx("enemy_%d"%enemies.find(e),"CONGELATO",Color(.55,1.5,2),"defend","hero_%d"%hi,true); log_lines.append("Dado del Gelo: %s Congelato (salta la prossima azione; boss/miniboss -30%% danni)"%e.name)
      if has_relic("eternal_ember") and e.hp>0: e.status["ember"]=2
-     if h.id=="julian": julian_turn_damage+=maxi(0,dmg)
+     if h.id=="julian": julian_turn_damage+=mini(maxi(0,dmg),hp_before)
      if h.id=="altair" and ti==0: altair_first_dmg=maxi(0,dmg); altair_first_target=e
      if h.id=="dante": dante_turn_damage+=maxi(0,dmg)
      queue_fx("enemy_%d"%enemies.find(e),"-%d"%dmg,Color(2,.45,.3) if face=="6" else Color(2,.6,.45),"heavy" if face=="6" or dmg>=35 else "hit","hero_%d"%hi,face=="6"); log_lines.append("%s colpisce %s per %d%s%s%s"%[hero.name,e.name,dmg," (Corazza Naturale -35%)" if e.get("palude",false) and not bear else " (danno puro Orso, ignora Corazza)" if bear else ""," (Marchiato)" if is_marked(e) else ""," (Marchio Ematico +%d%%)"%int(e.status.get("blood_mark_pct",15)) if int(e.status.get("blood_mark",0))>0 else ""])
@@ -4262,14 +4289,17 @@ func resolve_round():
      elif h.id=="nix" and volley==0: apply_nix(e,face)
      if h.id=="vesper" and e.hp>0: apply_blood_mark(e)
      if h.id=="cassia" and e.hp>0: apply_distortion(e,20 if firma("cassia",0) else 15,2,"atk")
-   if h.id=="julian" and arsene_active() and julian_turn_damage>0:
+   if h.id=="julian" and arsene_active():
     var marked_targets=alive_enemies().filter(func(x): return is_marked(x))
     if not marked_targets.is_empty():
      var at=marked_targets[0]
      for x in marked_targets: if x.hp<at.hp: at=x
-     var admg=maxi(1,int(round(julian_turn_damage*.50)))
-     at.hp-=admg; wraith_charge_damage(admg); queue_fx("enemy_%d"%enemies.find(at),"-%d ARSENÉ"%admg,Color(1.5,.7,2),"hit","arsene")
-     log_lines.append("Arsené attacca %s per %d danni (50%% dei %d danni di Julian questo turno; ATK Arsené %s, HP %d/%d)"%[at.name,admg,julian_turn_damage,str(snappedf(arsene_atk(),.1)),arsene_hp(),arsene_maxhp()])
+     var admg=maxi(1,int(round(arsene_atk()*int(eface)/4.0*tris_mult)))
+     if at.status.get("fire",0)>0: admg=int(admg*(1.08 if firma("nix",1) and party_index("nix")>=0 else 1.05))
+     if int(at.status.get("blood_mark",0))>0: admg=int(admg*(1.0+int(at.status.get("blood_mark_pct",15))/100.0))
+     if at.get("palude",false): admg=max(1,int(admg*.65))
+     var arsene_hp_before=maxi(0,at.hp); at.hp-=admg; wraith_charge_damage(mini(admg,arsene_hp_before)); queue_fx("enemy_%d"%enemies.find(at),"-%d ARSENÉ"%admg,Color(1.5,.7,2),"hit","arsene")
+     log_lines.append("Arsené attacca %s per %d danni (ATK reale %s, assorbito +%s, × faccia %s / 4; HP %d/%d)"%[at.name,admg,str(snappedf(arsene_atk(),.1)),str(snappedf(arsene_absorbed_atk(),.1)),eface,arsene_hp(),arsene_maxhp()])
      if at.hp<=0: on_enemy_killed(at,hi)
      nix_reaction_roll(at,"Arsené")
    if first_hit_target!=null: nix_reaction_roll(first_hit_target,hero.name)
@@ -4299,8 +4329,8 @@ func resolve_round():
     if altair_was_invis:
      altair_invis_attacks=maxi(0,altair_invis_attacks-1)
      if altair_invis_attacks<=0: altair_invis_expires=false; log_lines.append("Altair torna visibile dopo l'attacco critico")
-    altair_combo=mini(12,altair_combo+int(face))
-    log_lines.append("Altair Combo %d/%d (+%d%% danni)"%[altair_combo,altair_threshold(),altair_combo*2])
+    if not altair_was_invis: altair_combo=mini(12,altair_combo+int(face))
+    log_lines.append("Altair Combo %d/%d (+%d%% danni)%s"%[altair_combo,altair_threshold(),altair_combo*2," (niente Combo da invisibile)" if altair_was_invis else ""])
     if altair_combo>=altair_threshold():
      altair_combo=0; altair_invis_attacks=maxi(altair_invis_attacks,2); altair_invis_expires=false
      queue_fx("hero_%d"%hi,"INVISIBILE · COMBO",Color(.65,.85,2),"defend","",true,"hero_%d"%hi)
@@ -4323,12 +4353,12 @@ func resolve_round():
    if antidote_rounds>0: hh["poison_rounds"]=0
    else:
     var pdmg2=maxi(1,int(hh.maxhp*.03)); hh.hp=maxi(1,hh.hp-pdmg2); hh["poison_rounds"]=int(hh.poison_rounds)-1
-    queue_fx("hero_%d"%hi2,"-%d veleno"%pdmg2,Color(1.3,.5,2),"hit"); log_lines.append("Veleno: %s perde %d HP (3%% HP max, minimo 1 HP; restano %d round)"%[HEROES[hh.id].name,pdmg2,int(hh.poison_rounds)])
+    queue_fx("hero_%d"%hi2,"-%d veleno"%pdmg2,Color(1.3,.5,2),"hit"); log_lines.append("Veleno: %s perde %d HP (3%% HP max, minimo 1 HP; restano %d round)"%[HEROES[hh.id].name,pdmg2,int(hh.poison_rounds)]); maybe_trigger_devil(hh)
   if hh.hp>0 and int(hh.get("heavy_poison_rounds",0))>0:
    if antidote_rounds>0: hh["heavy_poison_rounds"]=0
    else:
     var hdmg=maxi(1,int(hh.maxhp*.07)); hh.hp=maxi(1,hh.hp-hdmg); hh["heavy_poison_rounds"]=int(hh.heavy_poison_rounds)-1
-    queue_fx("hero_%d"%hi2,"-%d VELENO PESANTE"%hdmg,Color(1.6,.35,2),"hit","",true); log_lines.append("Veleno Pesante: %s perde %d HP (7%% HP max, minimo 1 HP; restano %d round)"%[HEROES[hh.id].name,hdmg,int(hh.heavy_poison_rounds)])
+    queue_fx("hero_%d"%hi2,"-%d VELENO PESANTE"%hdmg,Color(1.6,.35,2),"hit","",true); log_lines.append("Veleno Pesante: %s perde %d HP (7%% HP max, minimo 1 HP; restano %d round)"%[HEROES[hh.id].name,hdmg,int(hh.heavy_poison_rounds)]); maybe_trigger_devil(hh)
  for e in alive_enemies():
   if e.status.get("ember",0)>0:
    var edmg=int(e.maxhp*.03); e.hp-=edmg; wraith_charge_damage(edmg)
@@ -4366,12 +4396,12 @@ func resolve_round():
    palude2_spit(e); grant_devil_immune_if_alone(); continue
   if e.status.get("frozen",0)>0:
    e.status.frozen-=1
-   if is_boss_combat() or combat_is_miniboss or e.get("palude",false):
+   if is_boss_combat() or is_miniboss_combat() or e.get("palude",false):
     e["lightning_factor"]=.70; log_lines.append("Congelato: %s infligge -30%% danni questo turno (boss/miniboss)"%e.name)
    else: log_lines.append(e.name+" è Congelato e salta l'azione"); continue
   if e.status.get("lightning",0)>0:
    e.status.lightning-=1
-   if is_boss_combat() or combat_is_miniboss:
+   if is_boss_combat() or is_miniboss_combat():
     e["lightning_factor"]=.70
     log_lines.append("Elettro su boss/miniboss: %s infligge -30%% danni questo turno"%e.name)
    else: log_lines.append(e.name+" interrotto da Elettro: salta l'azione"); continue
@@ -4404,7 +4434,7 @@ func resolve_round():
  for e in enemies:
   for dk in ["distortion_atk","distortion_hit","eternity_slow"]:
    var tk=dk+"_turns"
-   if int(e.status.get(tk,0))>0:
+   if int(e.status.get(tk,0))>0 and not (dk=="distortion_hit" and int(e.status.get("distortion_hit_applied_round",-1))==combat_round):
     e.status[tk]=int(e.status[tk])-1
     if int(e.status[tk])<=0: e.status[dk]=0
  for e in enemies:
@@ -4443,7 +4473,7 @@ func resolve_round():
   log_lines.append("Blood of the Ancient God: party -3% HP max · danni +%d%%"%int(min(.50,combat_round*.10)*100))
  if combat_context=="palude" and enemies.size()>0:
   enemies[0]["pose"]=palude_pose()
-  log_lines.append("Il Divoratore della Palude: "+palude_intent())
+  log_lines.append("Rospo Gigante: "+palude_intent())
  if enemies.size()>0 and enemies[0].get("palude2",false):
   log_lines.append("Verme Quadrupede: "+palude2_intent(enemies[0]))
  roll_dice(); show_combat()
@@ -4555,7 +4585,7 @@ func lordran_combat_xp(defeated,is_elite):
  if combat_context=="macro2" and macro2_node=="cattedrale": return 85 if church_floor==15 else [9,9,10,10,16,10,11,11,11,18,11,12,12,13][church_floor-1]
  if combat_context=="macro2": return 45 if macro2_node=="palude_verde" else 40 if macro2_node=="ponte" else 25
  if combat_context=="macro3": return 130 if aurelian_floor==20 else [8,8,9,9,14,9,10,10,10,16,10,11,11,11,18,11,12,12,13][aurelian_floor-1]
- return 70 if is_boss_combat() else 45 if combat_is_miniboss and not is_elite else 35 if is_elite else 15+defeated*5
+ return 70 if is_boss_combat() else 45 if is_miniboss_combat() else 35 if is_elite else 15+defeated*5
 func combat_won():
  if victory_active: return
  wraith_consume(2.0 if firma("wraith",1) else 5.0,"tra un combattimento e l'altro")
@@ -4566,7 +4596,7 @@ func combat_won():
  resolving=false; play_sfx("heavy"); var wt=create_tween(); wt.tween_interval(.18); wt.tween_callback(play_sfx.bind("win"))
  var cave_rewards={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
  var gold=river_floor_rewards(river_combat_floor,river_combat_first)[0] if combat_context=="river" else (600 if church_floor==15 else 70+church_floor*15) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[0] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][0] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[0] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=river_floor_rewards(river_combat_floor,river_combat_first)[1] if combat_context=="river" else (16 if church_floor==15 else 2+church_floor/3) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[1] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][1] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[1] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
- var is_elite=(combat_context=="castle" and castle_node=="elite") or (combat_context=="macro2" and (macro2_node=="ponte" or (macro2_node=="cattedrale" and church_floor in [5,10]))) or (combat_context=="macro2_castle" and castle2_floor==7) or (combat_context=="macro3" and aurelian_floor in [5,10,15])
+ var is_elite=is_elite_combat()
  var got=add_loot(gold,shards,true,is_boss_combat(),is_elite); gold=got[0]; shards=got[1]
  # Progressione account: XP account (mai in calo), Stelle Gialle di run 2/nodo (+1 speciale),
  # Stelle Nere: elite 0, miniboss 1, boss 2. Ripetizioni gia' completate: XP dimezzata.
@@ -4576,7 +4606,7 @@ func combat_won():
  if repeat and combat_context in ["macro2","macro2_castle","macro3"]: gold=int(gold/2); shards=int(shards/2)
  var xp_gain=river_floor_rewards(river_combat_floor,river_combat_first)[2] if combat_context=="river" else lordran_combat_xp(defeated,is_elite)
  if repeat: xp_gain=int(xp_gain/2)
- var black_gain=2 if is_boss_combat() else 1 if (combat_is_miniboss and not is_elite) or (combat_context=="cave" and cave_room==7) else 0 # Gargouille Custode = miniboss
+ var black_gain=2 if is_boss_combat() else 1 if is_miniboss_combat() else 0 # Gargouille Custode = miniboss ovunque
  # Stelle Nere permanenti SOLO prima vittoria assoluta (ever_cleared):
  # elite 0, miniboss 1, boss 2. I nodi si resettano a ogni run, le Nere no.
  var node_key=combat_node_key()
@@ -4592,7 +4622,7 @@ func combat_won():
   black_gain=(2 if river_combat_floor==100 else 1) if river_combat_first and river_combat_floor%10==0 else 0
   yellow_converted_gold=yellow_gain*50; state.gold=int(state.gold)+yellow_converted_gold
  elif node_key!="" and not expedition_state().yellow_nodes.has(node_key):
-  yellow_gain=2+(1 if is_elite or combat_is_miniboss or is_boss_combat() else 0)
+  yellow_gain=2+(1 if is_special_combat() else 0)
   expedition_state().yellow_nodes.append(node_key)
   expedition_state()["yellow_stars"]=run_yellow()+yellow_gain
  if black_gain>0 and node_key!="": ever_cleared()[node_key]=true
@@ -4629,7 +4659,7 @@ func combat_won():
   if cave_room==7 and not state.get("hammer_found",false) and not state.get("garron_in_veyrath",false): state.hammer_found=true; victory_loot.append("Martello di Garron"); victory_icons.append("hammer")
   save_game(); victory_continue=func(): show_cave()
  elif combat_context=="palude":
-  # Solo se il Divoratore era davvero in campo: niente Palude "liberata" per errore.
+  # Solo se il Rospo Gigante era davvero in campo: niente Palude "liberata" per errore.
   if enemies.any(func(e): return e.get("palude",false)):
    state.palude_cleared=true
    if not state.get("teddy_found",false) and not state.get("teddy_returned",false):
@@ -4799,10 +4829,8 @@ func confirm_pact():
 func proceed_after_pact():
  selected_pact=""; pact_offers=[]
  fade_to(func():
-  if combat_context=="world" or state.floor<=0:
-   combat_context="world"; current_location="outpost"; selected_location="outpost"; marker_pos=loc_by_id("outpost").pos; discover_around("outpost")
-   expedition_start_macro=1; show_continent_map() # ogni spedizione parte da Macroarea 1
-  else: state.floor=max(1,state.floor); show_dungeon())
+  combat_context="world"; state.floor=0; current_location="outpost"; selected_location="outpost"; marker_pos=loc_by_id("outpost").pos; discover_around("outpost")
+  expedition_start_macro=1; expedition_state()["macro"]=1; save_game(); show_continent_map()) # mai dungeon legacy, anche vecchi save
 func assign_die(idx):
  if estus_users.has(idx): return
  if selected_die>=0 and party[idx].hp>0 and idx!=swallowed_idx:
@@ -4886,9 +4914,10 @@ const POIS=[
  {"id":"villaggio","dy":34,"name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
  {"id":"caverna","dy":34,"name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura. Consigliato Account Lv 1-3."},
  {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, stanza maledetta, elite e Cavaliere Campanaro in cima. Consigliato Account Lv 3-4, boss al Lv 4."},
- {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Il Divoratore della Palude, il Rospo Gigante · combatte in solitaria · HP 210 · attacchi 27/24/32 · Corazza -35% danni fisici · si cura 3 volte (+10% HP max a 75/50/25% HP) · inghiotte 1 eroe a caso per 2 turni (turni 1-2, poi ogni 5 turni), lo sputa a inizio turno 3 con -30% HP massimi. 🔒 Richiede Account Lv 3: prima fai Caverna e quest del Villaggio."}]
+ {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Rospo Gigante · combatte in solitaria · HP 210 · attacchi 27/24/32 · Corazza -35% danni fisici · si cura 3 volte (+10% HP max a 75/50/25% HP) · inghiotte 1 eroe a caso per 2 turni (turni 1-2, poi ogni 5 turni), lo sputa a inizio turno 3 con -30% HP massimi. 🔒 Richiede Account Lv 3: prima fai Caverna e quest del Villaggio."}]
 func show_continent_map():
  expedition_state()["macro"]=1
+ if expedition_active_now(): save_game()
  if state.get("palude_cleared",false) and not state.get("teddy_found",false) and not state.get("teddy_returned",false): state.palude_cleared=false # save buggato v72: Palude segnata liberata senza averla combattuta (niente orsetto)
  screen="map"; begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size
@@ -4918,7 +4947,7 @@ func show_continent_map():
  party_button(Vector2(vs.x-246,240),Vector2(230,60),show_continent_map,21)
  var m2b=overlay_button("Macroarea 2 →" if state.get("castello_cleared",false) else "🔒 Macroarea 2 · sconfiggi il Cavaliere Campanaro",Vector2(16,100),Vector2(minf(520,vs.x*.62),68),func(): selected_macro2_poi="palude_verde"; show_macro2_map(),23)
  m2b.disabled=not state.get("castello_cleared",false)
- overlay_label(sel.name+"\n"+(map_item_message if map_item_message!="" else "Il Divoratore della Palude è stato sconfitto." if sel.id=="palude" and state.get("palude_cleared",false) else sel.desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
+ overlay_label(sel.name+"\n"+(map_item_message if map_item_message!="" else "Rospo Gigante sconfitto." if sel.id=="palude" and state.get("palude_cleared",false) else sel.desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),21)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
  if sel.id=="portale": overlay_button("Torna a Veyrath",Vector2(bx,vs.y-72),Vector2(bw,58),func(): portal_confirm=true; show_continent_map(),21)
  elif sel.id=="villaggio": overlay_button("Entra nel Villaggio",Vector2(bx,vs.y-72),Vector2(bw,58),show_village,21)
@@ -4965,6 +4994,7 @@ func macro2_poi_done(id):
  return false
 func show_macro2_map():
  expedition_state()["macro"]=2
+ if expedition_active_now(): save_game()
  screen="map2"; begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size
  var bg=TextureRect.new(); bg.texture=load("res://assets/backgrounds/lordran_macro2.jpg"); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.modulate=Color(.22,.22,.26); overlay.add_child(bg)
@@ -5121,7 +5151,7 @@ func start_church_combat(f):
  church_floor=f; church_selected=f; macro2_node="cattedrale"; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
  if f==15:
   boss_index=1; combat_is_miniboss=true; var b=BOSSES[1].duplicate(); b.maxhp=b.hp; b.status={}; b["sacerdotessa"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss2")
-  log_lines=["Piano 15 — Sacerdotessa · HP 200 x3 barre vita (rinasce 2 volte) · ATK 29 · Marea Nera (Veleno Pesante: ogni colpo -7% HP max a round per 3 round), Confessione, Prosciugamento, +20% danni magici sotto il 40% HP · dadi unici solo da lei"]
+  log_lines=["Piano 15 — Sacerdotessa · HP 200 x3 barre vita (rinasce 2 volte) · ATK 29 · Veleno Pesante: ogni suo colpo avvelena l'eroe colpito (-7% HP max a round per 3 round, minimo 1 HP) · dadi unici solo da lei"]
  else:
   boss_index=-1; combat_is_miniboss=false; state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
   var patterns=[[0,1],[1,3],[0,4],[3,5],[6,5],[4,5,0],[3,4,5],[2,5],[4,6],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4]]
@@ -5171,6 +5201,7 @@ func aurelian_enemy_text(f):
 func show_macro3_map():
  if not state.get("macro2_ponte_cleared",false): show_macro2_map(); return
  expedition_state()["macro"]=3
+ if expedition_active_now(): save_game()
  screen="map3"; begin_overlay("",0); play_music("lordran")
  var vs=get_viewport_rect().size
  var bg=TextureRect.new(); bg.texture=load("res://assets/backgrounds/lordran_macro3.jpg"); bg.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.modulate=Color(.22,.22,.26); overlay.add_child(bg)
@@ -5311,8 +5342,8 @@ func start_palude_combat():
  if account_level()<3: palude_confirm=false; show_continent_map(); return # gate: Divoratore = boss Account Lv 3, niente farm da Lv 1
  palude_confirm=false; combat_round=1; victory_active=false; victory_loot=[]; combat_context="palude"; boss_index=-1; combat_is_miniboss=true; reset_devil()
  palude_music="palude_boss"; play_music(palude_music)
- enemies=[{"name":"Il Divoratore della Palude","hp":210,"maxhp":210,"atk":27,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"devour","flip":true}]
- log_lines=["Il Divoratore della Palude, il Rospo Gigante · combatte in solitaria · HP 210 · Corazza Naturale -35% danni fisici · Account Lv 3","Inghiotte 1 eroe a caso per 2 turni (turni 1-2), lo sputa a inizio turno 3 con -30% HP massimi; ciclo ogni 5 turni (inghiotte turni 1, 6, 11...)"]
+ enemies=[{"name":"Rospo Gigante","hp":210,"maxhp":210,"atk":27,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"devour","flip":true}]
+ log_lines=["Rospo Gigante · combatte in solitaria · HP 210 · Corazza Naturale -35% danni fisici · Account Lv 3","Inghiotte 1 eroe a caso per 2 turni (turni 1-2), lo sputa a inizio turno 3 con -30% HP massimi; ciclo ogni 5 turni (inghiotte turni 1, 6, 11...)"]
  start_combat_relics(); process_swallow_start_round(); roll_dice(); show_combat()
 func confirm_return_veyrath():
  portal_confirm=false; var got=extract_loot(); save_game(); show_town()
@@ -5357,7 +5388,7 @@ func show_cave():
  party_button(Vector2(px+pw-516,py-66),Vector2(244,56),show_cave,20)
  if estus_menu_open: show_estus_menu()
 func start_cave_combat():
- combat_round=1; victory_active=false; victory_loot=[]; combat_context="cave"; boss_index=-1; combat_is_miniboss=false; reset_devil(); enemies=[]
+ combat_round=1; victory_active=false; victory_loot=[]; combat_context="cave"; boss_index=-1; combat_is_miniboss=cave_room==7; reset_devil(); enemies=[]
  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
  for idx in CAVE_ENEMIES[cave_room]:
   var e=ENEMIES[idx].duplicate()
