@@ -38,9 +38,9 @@ const ENEMIES=[
  {"name":"Inquisitore","hp":104,"atk":21,"img":"enemy_lordran_inquisitor_front.webp","pose_prefix":"enemy_lordran_inquisitor"},
  {"name":"Guardiano della Cattedrale","hp":116,"atk":23,"img":"enemy_lordran_guardian_cathedral_front.webp","pose_prefix":"enemy_lordran_guardian_cathedral"}]
 const BOSSES=[
- {"name":"Cavaliere Campanaro","hp":280,"atk":34,"img":"campanaro_idle.png","music":"boss1"},
- {"name":"Sacerdotessa","hp":200,"atk":29,"img":"sacerdotessa_idle.png","music":"boss2"},
- {"name":"Aurelian, il Papa","hp":165,"atk":38,"img":"aurelian_idle.png","music":"boss3"}]
+ {"name":"Cavaliere Campanaro","hp":225,"atk":34,"img":"campanaro_idle.png","music":"boss1"},
+ {"name":"Sacerdotessa","hp":160,"atk":29,"img":"sacerdotessa_idle.png","music":"boss2"},
+ {"name":"Aurelian, il Papa","hp":135,"atk":38,"img":"aurelian_idle.png","music":"boss3"}]
 var bg:TextureRect; var shade:ColorRect; var margin:MarginContainer; var overlay:Control; var title:Label; var content:VBoxContainer; var music:AudioStreamPlayer; var current_music=""; var desired_music="veyrath"; var audio_unlocked=false; var has_save=false; var bg_cache={}; var bg_pending=[]
 # Hub Veyrath: tre OST in sequenza infinita A-B-C-A-B-C (hub1 non ancora arrivata:
 # finché manca il file, la rotazione usa le tracce presenti, B-C-B-C).
@@ -1323,7 +1323,7 @@ func heal_mult():
   if living>0 and hpct/living<.5: m*=1.0+rune_sum("heal_low")
  return m
 func is_boss_combat(): return boss_index>=0 or combat_context=="palude" or (combat_context=="river" and river_combat_floor%10==0)
-func is_elite_combat(): return (combat_context=="castle" and castle_node=="elite") or (combat_context=="macro2" and (macro2_node=="ponte" or (macro2_node=="cattedrale" and church_floor in [5,10]))) or (combat_context=="macro2_castle" and castle2_floor==7) or (combat_context=="macro3" and aurelian_floor in [5,10,15])
+func is_elite_combat(): return (combat_context=="castle" and castle_node=="elite") or (combat_context=="macro2" and (macro2_node=="ponte" or (macro2_node=="cattedrale" and church_floor in [3,6]))) or (combat_context=="macro2_castle" and castle2_floor==5) or (combat_context=="macro3" and aurelian_floor in [4,8,11])
 func is_miniboss_combat(): return (combat_is_miniboss and not is_boss_combat()) or (combat_context=="cave" and cave_room==7) or enemies.any(func(e): return e.get("palude2",false))
 func is_special_combat(): return is_boss_combat() or is_miniboss_combat() or is_elite_combat()
 func kit_face_mult(id):
@@ -1794,8 +1794,8 @@ func seed_ever_cleared():
  if state.get("palude_cleared",false): ev["palude_1"]=true
  if state.get("castello_cleared",false): ev["castle_boss"]=true
  if state.get("macro2_palude_cleared",false): ev["macro2_palude_verde"]=true
- if state.get("church_floor_cleared",0)>=15 or state.get("macro2_cleared",false): ev["church_15"]=true
- if state.get("macro3_floor_cleared",0)>=20 or state.get("macro3_cleared",false): ev["giga_20"]=true
+ if state.get("church_floor_cleared",0)>=8 or state.get("macro2_cleared",false) or ev.has("church_15"): ev["church_8"]=true
+ if state.get("macro3_floor_cleared",0)>=12 or state.get("macro3_cleared",false) or ev.has("giga_20"): ev["giga_12"]=true
 func load_game():
  if FileAccess.file_exists("user://dices_save.json"):
   has_save=true
@@ -2894,7 +2894,7 @@ func show_hero_sheet(vs,land):
   var owned=has_talent_node(id,0,tier)
   sheet_icon_row(ups,"black_star","%s %d. %s · Account Lv %d · 1 Stella Nera — %s"%["✓" if owned else "🔒",tier+1,nodes[tier][0],ALFA_ACCOUNT_LEVELS[tier],talent_desc(id,0,tier)],19)
  var prog=sheet_card(body,"PROGRESSIONE",Color(.85,.85,.95))
- sheet_label(prog,"In spedizione Lordran %s parte da Lv 1 e sale con le Stelle Gialle della run: tasto Party sulle mappe e nelle aree sicure. Drop: 2 Stelle Gialle per nodo vinto la prima volta nella run, +1 contro elite/miniboss/boss. Salire costa Stelle pari al livello attuale (Lv1→2 costa 1, Lv2→3 costa 2, Lv3→4 costa 3). Ogni livello: +3%% HP massimi e +2,5%% ATK. Fine spedizione o sconfitta: livelli e Stelle Gialle si azzerano. Nel Fiume della Vita gli eroi sono al livello account (%d/70). Stelle Nere permanenti: %d."%[hero.name,account_level(),int(state.black_stars)],20)
+ sheet_label(prog,"In spedizione Lordran %s parte da Lv 1 e sale con le Stelle Gialle della run: tasto Party sulle mappe e nelle aree sicure. Drop: 2 Stelle Gialle per nodo vinto la prima volta nella run, +1 contro elite/miniboss/boss, +1 extra nei nodi Macroarea 2 e 3. Salire costa Stelle pari al livello attuale (Lv1→2 costa 1, Lv2→3 costa 2, Lv3→4 costa 3). Ogni livello: +3%% HP massimi e +2,5%% ATK. Fine spedizione o sconfitta: livelli e Stelle Gialle si azzerano. Nel Fiume della Vita gli eroi sono al livello account (%d/70). Stelle Nere permanenti: %d."%[hero.name,account_level(),int(state.black_stars)],20)
  if str(state.get("migration_notice",""))!="": sheet_label(prog,str(state.migration_notice),19,Color(1,.82,.38))
  # Footer fisso: livello + potenziamenti, come nella scheda Alloggi.
  var bw=(footer_w-12)/2.0
@@ -2910,7 +2910,7 @@ func lodgings_talent_button(rect):
  ui_icon("yellow_star",Vector2(rect.position.x+24,rect.position.y+rect.size.y-122),Vector2(44,44),Color(1,1,1,.4))
  var b=overlay_button("Potenziamenti abilità %d/5 · Nere %d"%[alfa_owned_count(id),int(state.black_stars)],Vector2(rect.position.x+30+bw,rect.position.y+rect.size.y-126),Vector2(bw,52),func(): talent_selected_branch=0; talent_selected_tier=mini(alfa_owned_count(id),4); show_talent_tree(),19)
  b.alignment=HORIZONTAL_ALIGNMENT_RIGHT; ui_icon("black_star",Vector2(rect.position.x+36+bw,rect.position.y+rect.size.y-122),Vector2(44,44))
- lodgings_label("In spedizione: 2 Stelle Gialle a nodo (+1 elite/miniboss/boss), salire costa il livello attuale · 1 Stella Nera = 1 potenziamento (account 10/20/30/40/50)",Vector2(rect.position.x+18,rect.position.y+rect.size.y-66),Vector2(rect.size.x-36,52),16,HORIZONTAL_ALIGNMENT_CENTER,Color(.84,.86,.92))
+ lodgings_label("In spedizione: 2 Stelle Gialle a nodo (+1 elite/miniboss/boss, +1 Macroarea 2/3), salire costa il livello attuale · 1 Stella Nera = 1 potenziamento (account 10/20/30/40/50)",Vector2(rect.position.x+18,rect.position.y+rect.size.y-66),Vector2(rect.size.x-36,52),16,HORIZONTAL_ALIGNMENT_CENTER,Color(.84,.86,.92))
  return b
 func continent_hotspot(name,img_rect,norm,fn,locked=false):
  var b=city_hotspot(name,img_rect,norm,fn,19,44)
@@ -3556,7 +3556,7 @@ func show_party():
  screen="party"; begin_overlay("res://assets/backgrounds/draft_portal.jpg",.82); play_music("lordran")
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
  overlay_label("PARTY · SPEDIZIONE LORDRAN",Vector2(0,10),Vector2(vs.x,50),34 if land else 30)
- overlay_label("Stelle Gialle: %d · Drop 2 a nodo vinto prima volta nella run (+1 elite/miniboss/boss) · Salire costa il livello attuale · Fine run: livelli e Gialle azzerati"%run_yellow(),Vector2(16,60),Vector2(vs.x-32,64),18)
+ overlay_label("Stelle Gialle: %d · Drop 2 a nodo vinto prima volta nella run (+1 elite/miniboss/boss, +1 Macroarea 2/3) · Salire costa il livello attuale · Fine run: livelli e Gialle azzerati"%run_yellow(),Vector2(16,60),Vector2(vs.x-32,64),18)
  var scroll=ScrollContainer.new(); scroll.position=Vector2(14,128); scroll.size=Vector2(vs.x-28,vs.y-128-92)
  scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; overlay.add_child(scroll)
  var body=VBoxContainer.new(); body.add_theme_constant_override("separation",12); body.custom_minimum_size=Vector2(vs.x-52,0); body.size_flags_horizontal=Control.SIZE_EXPAND_FILL; scroll.add_child(body)
@@ -3661,11 +3661,11 @@ func combat_bg():
  if combat_context=="river": return "res://assets/backgrounds/river_of_life_combat.jpg"
  if combat_context=="palude" or (combat_context=="macro2" and macro2_node=="palude_verde"): return "res://assets/backgrounds/palude_combat_topdown.jpg"
  if combat_context=="cave": return "res://assets/backgrounds/cave_combat_topdown.jpg"
- if combat_context=="macro2_castle": return "res://assets/backgrounds/castle2_floor%d.jpg"%castle2_floor
+ if combat_context=="macro2_castle": return "res://assets/backgrounds/castle2_floor%d.jpg"%CASTLE2_BG[clampi(castle2_floor,1,5)]
  if combat_context=="castle": return "res://assets/backgrounds/castle_combat_topdown.jpg"
  if combat_context=="macro2" and macro2_node=="ponte": return "res://assets/backgrounds/bridge_combat_topdown.jpg"
  if combat_context=="macro2": return "res://assets/backgrounds/lordran2.jpg"
- if combat_context=="macro3": return "res://assets/backgrounds/throne.jpg" if aurelian_floor==20 else "res://assets/backgrounds/castle_combat_topdown.jpg"
+ if combat_context=="macro3": return "res://assets/backgrounds/throne.jpg" if aurelian_floor==12 else "res://assets/backgrounds/castle_combat_topdown.jpg"
  if boss_index>=0: return "res://assets/backgrounds/throne.jpg" if boss_index==2 else "res://assets/backgrounds/lordran2.jpg"
  return "res://assets/backgrounds/lordran2.jpg" if loc_by_id(current_location).danger>=4 else "res://assets/backgrounds/lordran1.jpg"
 func is_pharos_bear(id):
@@ -3846,7 +3846,7 @@ func kings_transform():
 func show_combat():
  screen="combat"; fx_units={}; begin_overlay(combat_bg(),.16)
  var vs=get_viewport_rect().size; var land=vs.x>vs.y
- var place=("Fiume della Vita · Piano %d/100%s · Echi Lv %d"%[river_combat_floor," · ECO BOSS" if river_combat_floor%10==0 else "",river_echo_level(river_combat_floor)]) if combat_context=="river" else "Giga Castello di Aurelian · Piano %d/20"%aurelian_floor if combat_context=="macro3" else "Castello Piccolo · Piano %d/7"%castle2_floor if combat_context=="macro2_castle" else "Chiesa Grande · Piano %d/15"%church_floor if combat_context=="macro2" and macro2_node=="cattedrale" else "Lordran Macroarea 2 · "+MACRO2_POIS.filter(func(x): return x.id==macro2_node)[0].name if combat_context=="macro2" else "Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
+ var place=("Fiume della Vita · Piano %d/100%s · Echi Lv %d"%[river_combat_floor," · ECO BOSS" if river_combat_floor%10==0 else "",river_echo_level(river_combat_floor)]) if combat_context=="river" else "Giga Castello di Aurelian · Piano %d/12"%aurelian_floor if combat_context=="macro3" else "Castello Piccolo · Piano %d/5"%castle2_floor if combat_context=="macro2_castle" else "Chiesa Grande · Piano %d/8"%church_floor if combat_context=="macro2" and macro2_node=="cattedrale" else "Lordran Macroarea 2 · "+MACRO2_POIS.filter(func(x): return x.id==macro2_node)[0].name if combat_context=="macro2" else "Palude — Boss" if combat_context=="palude" else "Caverna — %s stanza"%["Prima","Seconda","Terza","Quarta","Quinta","Sesta","Ultima"][cave_room-1] if combat_context=="cave" else loc_by_id(current_location).name if combat_context!="dungeon" else "Piano %d"%state.floor
  var title_bar=Panel.new(); title_bar.position=Vector2(8,6); title_bar.size=Vector2(vs.x-16,54); title_bar.add_theme_stylebox_override("panel",gold_panel(Color(.02,.02,.05,.72))); overlay.add_child(title_bar)
  overlay_label("Vittoria!" if victory_active else "Turno %d · "%combat_round+place,Vector2(24,10),Vector2(vs.x-(510 if combat_context=="river" else 360),46),30 if victory_active else 27,HORIZONTAL_ALIGNMENT_LEFT)
  var hud_h=348.0 if land else 452.0
@@ -4581,10 +4581,10 @@ func lordran_combat_xp(defeated,is_elite):
  if combat_context=="cave": return {2:18,3:20,4:22,5:24,6:26,7:40}.get(cave_room,20)
  if combat_context=="palude": return 55
  if combat_context=="castle": return {"combat1":20,"combat2":22,"elite":30,"combat3":24,"boss":65}.get(castle_node,20)
- if combat_context=="macro2_castle": return [15,16,17,18,19,20,28][castle2_floor-1]
- if combat_context=="macro2" and macro2_node=="cattedrale": return 85 if church_floor==15 else [9,9,10,10,16,10,11,11,11,18,11,12,12,13][church_floor-1]
+ if combat_context=="macro2_castle": return [21,23,25,27,37][castle2_floor-1]
+ if combat_context=="macro2" and macro2_node=="cattedrale": return 85 if church_floor==8 else [19,20,26,21,22,28,27][church_floor-1]
  if combat_context=="macro2": return 45 if macro2_node=="palude_verde" else 40 if macro2_node=="ponte" else 25
- if combat_context=="macro3": return 130 if aurelian_floor==20 else [8,8,9,9,14,9,10,10,10,16,10,11,11,11,18,11,12,12,13][aurelian_floor-1]
+ if combat_context=="macro3": return 130 if aurelian_floor==12 else [13,14,15,22,15,16,17,25,18,19,28][aurelian_floor-1]
  return 70 if is_boss_combat() else 45 if is_miniboss_combat() else 35 if is_elite else 15+defeated*5
 func combat_won():
  if victory_active: return
@@ -4595,7 +4595,7 @@ func combat_won():
  if has_relic("phoenix_blessing"): heal_party(.20); log_lines.append("Phoenix Blessing: party cura 20% HP max")
  resolving=false; play_sfx("heavy"); var wt=create_tween(); wt.tween_interval(.18); wt.tween_callback(play_sfx.bind("win"))
  var cave_rewards={2:[60,1],3:[80,2],4:[100,2],5:[130,3],6:[160,4],7:[220,6]}
- var gold=river_floor_rewards(river_combat_floor,river_combat_first)[0] if combat_context=="river" else (600 if church_floor==15 else 70+church_floor*15) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[0] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][0] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[0] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=river_floor_rewards(river_combat_floor,river_combat_first)[1] if combat_context=="river" else (16 if church_floor==15 else 2+church_floor/3) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[1] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][1] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[1] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
+ var gold=river_floor_rewards(river_combat_floor,river_combat_first)[0] if combat_context=="river" else (600 if church_floor==8 else 100+church_floor*25) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[0] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][0] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[0] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[0] if combat_context=="castle" else 350 if combat_context=="palude" else cave_rewards[cave_room][0] if combat_context=="cave" else randi_range(60,140)+state.floor*4; var shards=river_floor_rewards(river_combat_floor,river_combat_first)[1] if combat_context=="river" else (16 if church_floor==8 else 3+church_floor/2) if combat_context=="macro2" and macro2_node=="cattedrale" else aurelian_reward(aurelian_floor)[1] if combat_context=="macro3" else CASTLE2_REWARDS[castle2_floor][1] if combat_context=="macro2_castle" else MACRO2_REWARDS.get(macro2_node,[120,3])[1] if combat_context=="macro2" else CASTLE_REWARDS.get(castle_node,[90,2])[1] if combat_context=="castle" else 12 if combat_context=="palude" else cave_rewards[cave_room][1] if combat_context=="cave" else randi_range(1,4)
  var is_elite=is_elite_combat()
  var got=add_loot(gold,shards,true,is_boss_combat(),is_elite); gold=got[0]; shards=got[1]
  # Progressione account: XP account (mai in calo), Stelle Gialle di run 2/nodo (+1 speciale),
@@ -4622,7 +4622,7 @@ func combat_won():
   black_gain=(2 if river_combat_floor==100 else 1) if river_combat_first and river_combat_floor%10==0 else 0
   yellow_converted_gold=yellow_gain*50; state.gold=int(state.gold)+yellow_converted_gold
  elif node_key!="" and not expedition_state().yellow_nodes.has(node_key):
-  yellow_gain=2+(1 if is_special_combat() else 0)
+  yellow_gain=2+(1 if is_special_combat() else 0)+(1 if combat_context in ["macro2","macro2_castle","macro3"] else 0) # tagli piani 2 gen: +1 Macro2/3 mantiene Lv7/Lv9
   expedition_state().yellow_nodes.append(node_key)
   expedition_state()["yellow_stars"]=run_yellow()+yellow_gain
  if black_gain>0 and node_key!="": ever_cleared()[node_key]=true
@@ -4674,19 +4674,19 @@ func combat_won():
   elif macro2_node=="citta": state.macro2_citta_cleared=true
   elif macro2_node=="cattedrale":
    state.church_floor_cleared=maxi(int(state.get("church_floor_cleared",0)),church_floor)
-   if church_floor==15: state.macro2_cleared=true; victory_loot.append("Sacerdotessa sconfitta — Chiesa Grande liberata ✓ · Macroarea 2 liberata ✓ · per la Macroarea 3 resta il Ponte a nord, in questa spedizione")
+   if church_floor==8: state.macro2_cleared=true; victory_loot.append("Sacerdotessa sconfitta — Chiesa Grande liberata ✓ · Macroarea 2 liberata ✓ · per la Macroarea 3 resta il Ponte a nord, in questa spedizione")
    else: victory_loot.append("Piano %d della Chiesa Grande liberato ✓ — piano %d sbloccato"%[church_floor,church_floor+1])
   elif macro2_node=="ponte": state.macro2_ponte_cleared=true; victory_loot.append("Élite del Ponte sconfitte — passaggio alla Macroarea 3 aperto ✓")
   save_game(); victory_continue=func(): show_church() if macro2_node=="cattedrale" else show_macro2_map()
  elif combat_context=="macro3":
   state.macro3_floor_cleared=maxi(int(state.get("macro3_floor_cleared",0)),aurelian_floor)
-  if aurelian_floor==20: state.macro3_cleared=true; victory_loot.append("Aurelian, il Papa sconfitto — Giga Castello liberato ✓ · Macroarea 3 liberata ✓ · Lordran completata · New Tokyo sbloccata al Portale ✓")
-  else: victory_loot.append("Piano %d/20 del Giga Castello liberato ✓ — piano %d sbloccato"%[aurelian_floor,aurelian_floor+1])
+  if aurelian_floor==12: state.macro3_cleared=true; victory_loot.append("Aurelian, il Papa sconfitto — Giga Castello liberato ✓ · Macroarea 3 liberata ✓ · Lordran completata · New Tokyo sbloccata al Portale ✓")
+  else: victory_loot.append("Piano %d/12 del Giga Castello liberato ✓ — piano %d sbloccato"%[aurelian_floor,aurelian_floor+1])
   save_game(); victory_continue=func(): show_aurelian_castle()
  elif combat_context=="macro2_castle":
   state.castle2_floor_cleared=maxi(int(state.get("castle2_floor_cleared",0)),castle2_floor)
-  if castle2_floor==7: state.macro2_citta_cleared=true; victory_loot.append("Cima del Castello Piccolo liberata ✓ — Chiesa Grande sbloccata")
-  else: victory_loot.append("Piano %d/7 del Castello Piccolo liberato ✓ — piano %d sbloccato"%[castle2_floor,castle2_floor+1])
+  if castle2_floor==5: state.macro2_citta_cleared=true; victory_loot.append("Cima del Castello Piccolo liberata ✓ — Chiesa Grande sbloccata")
+  else: victory_loot.append("Piano %d/5 del Castello Piccolo liberato ✓ — piano %d sbloccato"%[castle2_floor,castle2_floor+1])
   save_game(); victory_continue=func(): show_castle2()
  elif combat_context=="river":
   ensure_river(); var rf=river_combat_floor; var run=river_run()
@@ -4914,7 +4914,7 @@ const POIS=[
  {"id":"villaggio","dy":34,"name":"Villaggio","icon":"⌂","pos":Vector2(.855,.47),"desc":"Insediamento della macroarea 1. Dettagli in definizione."},
  {"id":"caverna","dy":34,"name":"Caverna","icon":"☠","pos":Vector2(.925,.325),"desc":"Ingresso oscuro sopra il villaggio. La prima stanza è sicura. Consigliato Account Lv 1-3."},
  {"id":"castello","dy":34,"name":"Castello dei Cavalieri","icon":"♜","pos":Vector2(.83,.14),"desc":"Dungeon a percorsi: santuario, tesoro, stanza maledetta, elite e Cavaliere Campanaro in cima. Consigliato Account Lv 3-4, boss al Lv 4."},
- {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Rospo Gigante · combatte in solitaria · HP 210 · attacchi 27/24/32 · Corazza -35% danni fisici · si cura 3 volte (+10% HP max a 75/50/25% HP) · inghiotte 1 eroe a caso per 2 turni (turni 1-2, poi ogni 5 turni), lo sputa a inizio turno 3 con -30% HP massimi. 🔒 Richiede Account Lv 3: prima fai Caverna e quest del Villaggio."}]
+ {"id":"palude","dy":-82,"name":"Palude","icon":"⚔","pos":Vector2(.36,.42),"desc":"Rospo Gigante · combatte in solitaria · HP 180 · attacchi 27/24/32 · Corazza -35% danni fisici · si cura 3 volte (+10% HP max a 75/50/25% HP) · inghiotte 1 eroe a caso per 2 turni (turni 1-2, poi ogni 5 turni), lo sputa a inizio turno 3 con -30% HP massimi. 🔒 Richiede Account Lv 3: prima fai Caverna e quest del Villaggio."}]
 func show_continent_map():
  expedition_state()["macro"]=1
  if expedition_active_now(): save_game()
@@ -4981,9 +4981,9 @@ func show_continent_map():
 # Boss finale: Sacerdotessa (dadi unici solo da lei, come da canon).
 var selected_macro2_poi="palude_verde"; var macro2_node=""; var macro2_confirm=false
 const MACRO2_POIS=[
- {"id":"palude_verde","name":"Verme Quadrupede","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: Verme Quadrupede, il mostro della Palude 2 · combatte in solitaria · HP 540 · Morso 33 · inghiotte 1 eroe a caso per 3 turni (turni 1-3, poi ogni 6 turni), lo sputa a inizio turno 4 con -40% HP massimi · Sputo Velenoso ricarica 5 round: 1 eroe Veleno Pesante (-7% HP max a round per 3 round), gli altri Veleno normale (-3% HP max a round per 3 round). Consigliato Account Lv 6. Ricompensa 260 oro · 7 Schegge. Ripetibile a ricompensa dimezzata."},
- {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Castello a 7 piani da salire, un combattimento per piano, sempre più difficile. In cima (piano 7) la guarnigione elite: Guardiano, Inquisitore e Corista potenziati · Consigliato Account Lv 5-6. Liberando la cima sblocchi la Chiesa Grande in questa spedizione. I piani si rigiocano a ogni run."},
- {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 15 piani: sali piano dopo piano, élite ai piani 5 e 10, Sacerdotessa al piano 15 · HP 200 x3 barre vita (rinasce 2 volte a HP pieni) · ATK 29 · consigliato Account Lv 6-7, boss al Lv 7. Ricompensa finale 600 oro · 16 Schegge · dadi unici solo da lei."},
+ {"id":"palude_verde","name":"Verme Quadrupede","icon":"⚔","pos":Vector2(.245,.34),"desc":"Miniboss: Verme Quadrupede, il mostro della Palude 2 · combatte in solitaria · HP 450 · Morso 33 · inghiotte 1 eroe a caso per 3 turni (turni 1-3, poi ogni 6 turni), lo sputa a inizio turno 4 con -40% HP massimi · Sputo Velenoso ricarica 5 round: 1 eroe Veleno Pesante (-7% HP max a round per 3 round), gli altri Veleno normale (-3% HP max a round per 3 round). Consigliato Account Lv 6. Ricompensa 260 oro · 7 Schegge. Ripetibile a ricompensa dimezzata."},
+ {"id":"citta","name":"Castello Piccolo","icon":"♜","pos":Vector2(.845,.55),"desc":"Castello a 5 piani da salire, un combattimento per piano, sempre più difficile. In cima (piano 5) la guarnigione elite: Guardiano, Inquisitore e Corista potenziati · Consigliato Account Lv 5-6. Liberando la cima sblocchi la Chiesa Grande in questa spedizione. I piani si rigiocano a ogni run."},
+ {"id":"cattedrale","name":"Chiesa Grande","icon":"♛","pos":Vector2(.875,.20),"desc":"Dungeon verticale di 8 piani: sali piano dopo piano, élite ai piani 3 e 6, Sacerdotessa al piano 8 · HP 160 x3 barre vita (rinasce 2 volte a HP pieni) · ATK 29 · consigliato Account Lv 6-7, boss al Lv 7. Ricompensa finale 600 oro · 16 Schegge · dadi unici solo da lei."},
  {"id":"ponte","name":"Ponte per la Macroarea 3","icon":"⚔","pos":Vector2(.615,.07),"desc":"⚠ BLOCCO: 2 élite sbarrano il ponte per la Macroarea 3 — Guardiano del Ponte HP 210 · ATK 30 e Inquisitore del Ponte HP 190 · ATK 28. Combattimento molto difficile: consigliato Account Lv 8. Ricompensa 500 oro · 12 Schegge. Vincendo apri il passaggio alla Macroarea 3."}]
 const MACRO2_REWARDS={"palude_verde":[260,7],"citta":[320,9],"cattedrale":[600,16],"ponte":[500,12]}
 func macro2_poi_done(id):
@@ -5024,14 +5024,14 @@ func show_macro2_map():
  m3b.disabled=not macro3_open
  var desc=sel.desc
  if sel.id=="cattedrale" and not state.get("macro2_citta_cleared",false): desc="🔒 Prima libera il Castello Piccolo: la sua guarnigione chiude la strada per la Chiesa Grande.\n"+desc
- if sel.id=="citta": desc="Piani liberati: %d/7. "%castle2_cleared_upto()+desc
+ if sel.id=="citta": desc="Piani liberati: %d/5. "%castle2_cleared_upto()+desc
  if macro2_poi_done(sel.id): desc="✓ Completato. "+desc
  overlay_label(sel.name+"\n"+(map_item_message if map_item_message!="" else desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),20)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
  if sel.id=="cattedrale":
-  var cb=overlay_button("Entra nella Chiesa Grande · 15 piani" if not macro2_poi_done("cattedrale") else "Chiesa Grande ✓ — rientra (15 piani)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): macro2_node="cattedrale"; macro2_confirm=true; show_macro2_map(),20)
+  var cb=overlay_button("Entra nella Chiesa Grande · 8 piani" if not macro2_poi_done("cattedrale") else "Chiesa Grande ✓ — rientra (8 piani)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): macro2_node="cattedrale"; macro2_confirm=true; show_macro2_map(),20)
   cb.disabled=not state.get("macro2_citta_cleared",false)
- elif sel.id=="citta": overlay_button("Entra nel Castello Piccolo · 7 piani" if not macro2_poi_done("citta") else "Castello Piccolo ✓ — rientra (7 piani)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): macro2_node="citta"; macro2_confirm=true; show_macro2_map(),19)
+ elif sel.id=="citta": overlay_button("Entra nel Castello Piccolo · 5 piani" if not macro2_poi_done("citta") else "Castello Piccolo ✓ — rientra (5 piani)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): macro2_node="citta"; macro2_confirm=true; show_macro2_map(),19)
  else: overlay_button("Combatti",Vector2(bx,vs.y-72),Vector2(bw,58),func(): macro2_node=sel.id; macro2_confirm=true; show_macro2_map(),21)
  overlay_button("Portale / Veyrath",Vector2(bx+bw+12,vs.y-72),Vector2(bw,58),func(): selected_macro2_poi="palude_verde"; macro2_node="portale"; macro2_confirm=true; show_macro2_map(),21)
  if macro2_confirm:
@@ -5051,18 +5051,19 @@ func show_macro2_map():
  if item_panel_open and not macro2_confirm: show_item_panel("map2")
  if estus_menu_open and not macro2_confirm: show_estus_menu()
 
-# --- Castello Piccolo (Macroarea 2): 7 piani da salire, elite in cima ---
+# --- Castello Piccolo (Macroarea 2): 5 piani da salire, elite in cima ---
 var castle2_floor=1
-const CASTLE2_ENEMIES={1:[0,1],2:[1,4],3:[3,5],4:[2,6],5:[5,6,0],6:[7,4,1],7:[7,6,5]}
-const CASTLE2_REWARDS={1:[70,2],2:[90,3],3:[110,3],4:[140,4],5:[170,5],6:[210,6],7:[320,9]}
-const CASTLE2_NAMES=["Ingresso","Sala delle Guardie","Biblioteca","Cappella","Camera del Tesoro","Corridoio Superiore","Terrazza della Torre — Guarnigione Elite"]
+const CASTLE2_ENEMIES={1:[0,1],2:[1,4],3:[2,6],4:[7,4,1],5:[7,6,5]}
+const CASTLE2_BG={1:1,2:2,3:4,4:6,5:7}
+const CASTLE2_REWARDS={1:[70,2],2:[90,3],3:[140,4],4:[210,6],5:[320,9]}
+const CASTLE2_NAMES=["Ingresso","Sala delle Guardie","Biblioteca","Corridoio Superiore","Terrazza della Torre — Guarnigione Elite"]
 func castle2_cleared_upto():
  # Vecchi save col Castello gia' liberato (vecchio combattimento singolo): cima conta liberata.
- return maxi(int(state.get("castle2_floor_cleared",0)),7 if state.get("macro2_citta_cleared",false) else 0)
+ return mini(5,maxi(int(state.get("castle2_floor_cleared",0)),5 if state.get("macro2_citta_cleared",false) else 0)) # clamp vecchi save >5
 func castle2_make_enemy(idx):
  var e=ENEMIES[idx].duplicate()
  e.hp=int(e.hp*(.88+castle2_floor*.008)); e.atk+=(castle2_floor-1)/2
- if castle2_floor==7: e.name="Elite "+e.name
+ if castle2_floor==5: e.name="Elite "+e.name
  e.maxhp=e.hp; e.status={}; return e
 func castle2_enemy_text():
  var parts=[]; var hp=0; var atk=0
@@ -5070,23 +5071,23 @@ func castle2_enemy_text():
   var e=castle2_make_enemy(idx); parts.append(e.name); hp+=e.hp; atk+=e.atk
  return " + ".join(parts)+" · HP totali %d · ATK totale %d"%[hp,atk]
 func enter_castle2():
- macro2_node="citta"; castle2_floor=mini(castle2_cleared_upto()+1,7); show_castle2()
+ macro2_node="citta"; castle2_floor=mini(castle2_cleared_upto()+1,5); show_castle2()
 func show_castle2():
- screen="castle2"; begin_overlay("res://assets/backgrounds/castle2_floor%d.jpg"%castle2_floor,.45); play_music("lordran")
+ screen="castle2"; begin_overlay("res://assets/backgrounds/castle2_floor%d.jpg"%CASTLE2_BG[clampi(castle2_floor,1,5)],.45); play_music("lordran")
  var vs=get_viewport_rect().size
  var top=Panel.new(); top.size=Vector2(vs.x,84); top.add_theme_stylebox_override("panel",gold_panel(Color(0,0,0,.72))); overlay.add_child(top)
- overlay_label("Castello Piccolo — Piano %d/7 · %s"%[castle2_floor,CASTLE2_NAMES[castle2_floor-1]],Vector2(0,4),Vector2(vs.x,48),32)
+ overlay_label("Castello Piccolo — Piano %d/5 · %s"%[castle2_floor,CASTLE2_NAMES[castle2_floor-1]],Vector2(0,4),Vector2(vs.x,48),32)
  var cleared=castle2_floor<=castle2_cleared_upto()
- overlay_label("Piani liberati %d/7"%castle2_cleared_upto(),Vector2(0,50),Vector2(vs.x,30),18)
- # Torre: 7 piani impilati, piano 7 in alto. Cliccabili i piani raggiunti.
+ overlay_label("Piani liberati %d/5"%castle2_cleared_upto(),Vector2(0,50),Vector2(vs.x,30),18)
+ # Torre: 5 piani impilati, piano 5 in alto. Cliccabili i piani raggiunti.
  var landscape=vs.y<560
  var tw=minf(430,vs.x-64) if not landscape else minf(430,vs.x*.46)
  var tx=(vs.x-tw)/2 if not landscape else 24.0
  var avail_h=vs.y-84-(238 if not landscape else 24)
- var rh=clampf(avail_h/7.0,30,58)
- var ty=84+maxf(0,(avail_h-rh*7)/2)
- for i in range(7):
-  var f=7-i; var reachable=f<=castle2_cleared_upto()+1
+ var rh=clampf(avail_h/5.0,30,58)
+ var ty=84+maxf(0,(avail_h-rh*5)/2)
+ for i in range(5):
+  var f=5-i; var reachable=f<=castle2_cleared_upto()+1
   var label=("✓ " if f<=castle2_cleared_upto() else "🔒 " if not reachable else "⚔ ")+"Piano %d · %s"%[f,CASTLE2_NAMES[f-1]]
   var b=overlay_button(label,Vector2(tx,ty+i*rh),Vector2(tw,rh-6),func(): castle2_floor=f; show_castle2(),18)
   b.disabled=not reachable
@@ -5097,13 +5098,13 @@ func show_castle2():
  var ph=214.0 if not landscape else vs.y-120
  var panel=Panel.new(); panel.position=Vector2(px,py); panel.size=Vector2(pw,ph); panel.add_theme_stylebox_override("panel",gold_panel(Color(.03,.03,.06,.94))); overlay.add_child(panel)
  var msg="Il castello continua, sei sicuro di volerti addentrare?"
- if cleared and castle2_floor>=7: msg="Cima liberata ✓ La strada per la Chiesa Grande è aperta."
+ if cleared and castle2_floor>=5: msg="Cima liberata ✓ La strada per la Chiesa Grande è aperta."
  overlay_label(msg,Vector2(px+24,py+14),Vector2(pw-48,ph-118),24)
  var bw=(pw-72)/2
  if not cleared:
   overlay_button("Sì",Vector2(px+24,py+ph-92),Vector2(bw,70),start_castle2_combat,26)
   overlay_button("No",Vector2(px+48+bw,py+ph-92),Vector2(bw,70),show_macro2_map,26)
- elif castle2_floor<7:
+ elif castle2_floor<5:
   overlay_button("Sì",Vector2(px+24,py+ph-92),Vector2(bw,70),func(): castle2_floor+=1; show_castle2(),26)
   overlay_button("No",Vector2(px+48+bw,py+ph-92),Vector2(bw,70),show_macro2_map,26)
  else:
@@ -5116,23 +5117,23 @@ func start_castle2_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2_castle"; macro2_node="citta"; boss_index=-1; combat_is_miniboss=false; reset_devil(); enemies=[]
  state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
  for idx in CASTLE2_ENEMIES[castle2_floor]: enemies.append(castle2_make_enemy(idx))
- log_lines=["Castello Piccolo · Piano %d/7 · %s · Ricompensa %d oro · %d Schegge"%[castle2_floor,CASTLE2_NAMES[castle2_floor-1],CASTLE2_REWARDS[castle2_floor][0],CASTLE2_REWARDS[castle2_floor][1]]]
+ log_lines=["Castello Piccolo · Piano %d/5 · %s · Ricompensa %d oro · %d Schegge"%[castle2_floor,CASTLE2_NAMES[castle2_floor-1],CASTLE2_REWARDS[castle2_floor][0],CASTLE2_REWARDS[castle2_floor][1]]]
  start_combat_relics(); roll_dice(); show_combat()
 
 var church_floor=1; var church_selected=1
-const CHURCH_FLOOR_NAMES=["Navata d'Ingresso","Cappella delle Candele","Chiostro Basso","Confessionali","Altare delle Campane","Galleria dei Coristi","Biblioteca Sacra","Scala delle Reliquie","Cappella dell'Inquisizione","Coro Maggiore","Vetrate Spezzate","Cripta Alta","Campanile Interno","Soglia della Sacerdotessa","Cattedra della Sacerdotessa"]
-func church_reward(f): return [600,16] if f==15 else [70+f*15,2+f/3]
+const CHURCH_FLOOR_NAMES=["Navata d'Ingresso","Cappella delle Candele","Altare delle Campane","Galleria dei Coristi","Scala delle Reliquie","Coro Maggiore","Soglia della Sacerdotessa","Cattedra della Sacerdotessa"]
+func church_reward(f): return [600,16] if f==8 else [100+f*25,3+f/2]
 func show_church():
  screen="church"; begin_overlay("res://assets/backgrounds/lordran2.jpg",.35); play_music("lordran")
- var vs=get_viewport_rect().size; var cleared=maxi(int(state.get("church_floor_cleared",0)),15 if state.get("macro2_cleared",false) else 0)
- church_selected=clampi(church_selected,1,15)
- overlay_label("Chiesa Grande — 15 piani",Vector2(0,4),Vector2(vs.x,52),38)
- overlay_label("Sali piano dopo piano · progresso nella run (%d/15)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
+ var vs=get_viewport_rect().size; var cleared=mini(8,maxi(int(state.get("church_floor_cleared",0)),8 if state.get("macro2_cleared",false) else 0)) # clamp vecchi save >8
+ church_selected=clampi(church_selected,1,8)
+ overlay_label("Chiesa Grande — 8 piani",Vector2(0,4),Vector2(vs.x,52),38)
+ overlay_label("Sali piano dopo piano · progresso nella run (%d/8)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
  party_button(Vector2(vs.x-246,92),Vector2(230,52),show_church,20)
- var top=104.0; var bottom=vs.y-196.0; var cols=3 if vs.x<700 else 5; var rows=int(ceil(15.0/cols))
+ var top=104.0; var bottom=vs.y-196.0; var cols=3 if vs.x<700 else 5; var rows=int(ceil(8.0/cols))
  var bw=(vs.x-32-(cols-1)*10)/cols; var bh=minf(86.0,(bottom-top-(rows-1)*10)/rows)
- for i in 15:
-  var f=15-i; var col=i%cols; var row=i/cols
+ for i in 8:
+  var f=8-i; var col=i%cols; var row=i/cols
   var locked=f>cleared+1; var done=f<=cleared
   var label=("✓ " if done else "🔒 " if locked else "")+"Piano %d"%f
   var b=overlay_button(label,Vector2(16+col*(bw+10),top+row*(bh+10)),Vector2(bw,bh),func(): church_selected=f; show_church(),20)
@@ -5148,25 +5149,25 @@ func show_church():
  estus_button(Vector2(bx+2*(bw2+12),vs.y-76),Vector2(bw2,64),show_church,20)
  if estus_menu_open: show_estus_menu()
 func start_church_combat(f):
- church_floor=f; church_selected=f; macro2_node="cattedrale"; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
- if f==15:
+ church_floor=clampi(f,1,8); church_selected=church_floor; f=church_floor; macro2_node="cattedrale"; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
+ if f==8:
   boss_index=1; combat_is_miniboss=true; var b=BOSSES[1].duplicate(); b.maxhp=b.hp; b.status={}; b["sacerdotessa"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss2")
-  log_lines=["Piano 15 — Sacerdotessa · HP 200 x3 barre vita (rinasce 2 volte) · ATK 29 · Veleno Pesante: ogni suo colpo avvelena l'eroe colpito (-7% HP max a round per 3 round, minimo 1 HP) · dadi unici solo da lei"]
+  log_lines=["Piano 8 — Sacerdotessa · HP 160 x3 barre vita (rinasce 2 volte) · ATK 29 · Veleno Pesante: ogni suo colpo avvelena l'eroe colpito (-7% HP max a round per 3 round, minimo 1 HP) · dadi unici solo da lei"]
  else:
   boss_index=-1; combat_is_miniboss=false; state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
-  var patterns=[[0,1],[1,3],[0,4],[3,5],[6,5],[4,5,0],[3,4,5],[2,5],[4,6],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4]]
+  var patterns=[[0,1],[1,3],[6,5],[3,4,5],[2,4,6],[7,6,5],[7,6,4]]
   var picks=patterns[f-1]
   for idx in picks:
    var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*(.86+f*.006)); e.atk+=(f-1)/4
-   if f in [5,10]: e.name="Elite "+e.name; e.hp=int(e.hp*1.10); e.atk+=2
+   if f in [3,6]: e.name="Elite "+e.name; e.hp=int(e.hp*1.10); e.atk+=2
    e.maxhp=e.hp; e.status={}; enemies.append(e)
-  log_lines=["Chiesa Grande · Piano %d/15 — %s · ricompensa %d oro · %d Schegge"%[f,CHURCH_FLOOR_NAMES[f-1],church_reward(f)[0],church_reward(f)[1]]]
+  log_lines=["Chiesa Grande · Piano %d/8 — %s · ricompensa %d oro · %d Schegge"%[f,CHURCH_FLOOR_NAMES[f-1],church_reward(f)[0],church_reward(f)[1]]]
  start_combat_relics(); roll_dice(); show_combat()
 func start_macro2_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro2"; reset_devil(); enemies=[]
  if macro2_node=="cattedrale":
   boss_index=1; combat_is_miniboss=true; var b=BOSSES[1].duplicate(); b.maxhp=b.hp; b.status={}; b["sacerdotessa"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss2")
-  log_lines=["Sacerdotessa · HP 200 x3 barre vita (rinasce 2 volte) · ATK 29 · ricompensa 600 oro · 16 Schegge · dadi unici solo da lei"]
+  log_lines=["Sacerdotessa · HP 160 x3 barre vita (rinasce 2 volte) · ATK 29 · ricompensa 600 oro · 16 Schegge · dadi unici solo da lei"]
  else:
   boss_index=-1; combat_is_miniboss=macro2_node=="palude_verde"
   if macro2_node=="palude_verde": play_music("palude2_boss") # OST Verme Quadrupede (beneath_the_peat, Salvatore 29 dicembre)
@@ -5174,7 +5175,7 @@ func start_macro2_combat():
   var picks=[2] if macro2_node=="palude_verde" else [7,6] if macro2_node=="ponte" else [7,6,5]
   for idx in picks:
    var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*.95); e.atk-=1
-   if macro2_node=="palude_verde" and idx==2: e.name="Verme Quadrupede"; e.hp=540; e.atk=33; e["palude2"]=true; e["heavy_spit_cooldown"]=0; e["pose"]="idle"; e.img="palude2_monster_idle.png"
+   if macro2_node=="palude_verde" and idx==2: e.name="Verme Quadrupede"; e.hp=450; e.atk=33; e["palude2"]=true; e["heavy_spit_cooldown"]=0; e["pose"]="idle"; e.img="palude2_monster_idle.png"
    if macro2_node=="citta": e.name="Elite "+e.name; e.hp=int(e.hp*1.20); e.atk+=2
    if macro2_node=="ponte": e.name=("Guardiano del Ponte" if idx==7 else "Inquisitore del Ponte"); e.hp=210 if idx==7 else 190; e.atk=30 if idx==7 else 28
    e.maxhp=e.hp; e.status={}; enemies.append(e)
@@ -5185,17 +5186,17 @@ func start_macro2_combat():
 # --- Lordran Macroarea 3: un solo POI, il Giga Castello di Aurelian ---
 # Accesso solo dal Ponte della Macroarea 2 (macro2_ponte_cleared), nella run.
 var macro3_confirm=false; var macro3_node=""; var aurelian_floor=1; var aurelian_selected=1
-const AURELIAN_FLOOR_NAMES=["Porta delle Mura","Corte Bassa","Scuderie di Pietra","Cappella dei Pellegrini","Torre delle Guardie","Galleria dei Vessilli","Archivio del Papa","Cripta dei Cardinali","Sala delle Udienze","Torre degli Inquisitori","Chiostro Alto","Biblioteca Proibita","Cappella delle Reliquie","Scala dei Penitenti","Torre dei Guardiani","Galleria delle Vetrate","Anticamera del Trono","Coro del Giudizio","Soglia di Aurelian","Sala del Trono di Aurelian"]
-func aurelian_reward(f): return [1000,25] if f==20 else [120+f*20,3+f/3]
+const AURELIAN_FLOOR_NAMES=["Porta delle Mura","Corte Bassa","Scuderie di Pietra","Torre delle Guardie","Galleria dei Vessilli","Archivio del Papa","Sala delle Udienze","Torre degli Inquisitori","Biblioteca Proibita","Coro del Giudizio","Soglia di Aurelian","Sala del Trono di Aurelian"]
+func aurelian_reward(f): return [1000,25] if f==12 else [160+f*25,4+f/2]
 func aurelian_cleared_upto():
- return maxi(int(state.get("macro3_floor_cleared",0)),20 if state.get("macro3_cleared",false) else 0)
+ return mini(12,maxi(int(state.get("macro3_floor_cleared",0)),12 if state.get("macro3_cleared",false) else 0)) # clamp vecchi save >12
 func aurelian_enemy_text(f):
- if f==20: return "Aurelian, il Papa · HP 165 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 38"
- var patterns=[[0,1],[1,4],[3,5],[4,6],[7,6],[5,6,0],[3,4,5],[2,5,6],[4,6,7],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4],[7,6,5],[6,5,4],[7,4,6],[7,6,3],[7,6,5]]
+ if f==12: return "Aurelian, il Papa · HP 135 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 38"
+ var patterns=[[0,1],[1,4],[3,5],[7,6],[3,4,5],[4,6,7],[2,5,6],[7,6,5],[5,6,3],[7,6,4],[7,6,5]]
  var parts=[]; var hp=0; var atk=0
  for idx in patterns[f-1]:
   var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*(.88+f*.004)); e.atk+=2+(f-1)/4
-  if f in [5,10,15]: e.name="Elite "+e.name; e.hp=int(e.hp*1.10); e.atk+=2
+  if f in [4,8,11]: e.name="Elite "+e.name; e.hp=int(e.hp*1.10); e.atk+=2
   parts.append(e.name); hp+=e.hp; atk+=e.atk
  return "%s · HP totali %d · ATK totale %d"%[", ".join(parts),hp,atk]
 func show_macro3_map():
@@ -5221,11 +5222,11 @@ func show_macro3_map():
  estus_button(Vector2(vs.x-246,172),Vector2(230,60),show_macro3_map,21)
  party_button(Vector2(vs.x-246,240),Vector2(230,60),show_macro3_map,21)
  overlay_button("← Macroarea 2",Vector2(16,100),Vector2(250,68),show_macro2_map,23)
- var desc="Unico POI della Macroarea 3. Dungeon verticale di 20 piani: élite ai piani 5, 10 e 15, Aurelian, il Papa al piano 20 · HP 165 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 38 · consigliato Account Lv 8-9, boss al Lv 9. Ricompensa finale 1000 oro · 25 Schegge · dadi unici solo da lui. Piani liberati: %d/20."%aurelian_cleared_upto()
+ var desc="Unico POI della Macroarea 3. Dungeon verticale di 12 piani: élite ai piani 4, 8 e 11, Aurelian, il Papa al piano 12 · HP 135 x4 barre vita (rinasce 3 volte a HP pieni) · ATK 38 · consigliato Account Lv 8-9, boss al Lv 9. Ricompensa finale 1000 oro · 25 Schegge · dadi unici solo da lui. Piani liberati: %d/12."%aurelian_cleared_upto()
  if state.get("macro3_cleared",false): desc="✓ Completato. "+desc
  overlay_label("Giga Castello di Aurelian\n"+(map_item_message if map_item_message!="" else desc),Vector2(20,vs.y-142),Vector2(vs.x-40,66),20)
  var bw=minf(360,(vs.x-48)/2); var bx=(vs.x-(bw*2+12))/2
- overlay_button("Entra nel Giga Castello · 20 piani" if not state.get("macro3_cleared",false) else "Giga Castello ✓ — rientra (20 piani)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): macro3_node="castello"; macro3_confirm=true; show_macro3_map(),19)
+ overlay_button("Entra nel Giga Castello · 12 piani" if not state.get("macro3_cleared",false) else "Giga Castello ✓ — rientra (12 piani)",Vector2(bx,vs.y-72),Vector2(bw,58),func(): macro3_node="castello"; macro3_confirm=true; show_macro3_map(),19)
  overlay_button("Portale / Veyrath",Vector2(bx+bw+12,vs.y-72),Vector2(bw,58),func(): macro3_node="portale"; macro3_confirm=true; show_macro3_map(),21)
  if macro3_confirm:
   var dim=Panel.new(); dim.size=vs; dim.mouse_filter=Control.MOUSE_FILTER_STOP; dim.add_theme_stylebox_override("panel",panel_style(Color(0,0,0,.62))); overlay.add_child(dim)
@@ -5237,21 +5238,21 @@ func show_macro3_map():
   overlay_button("Sì",dp+Vector2(24,dh-104),Vector2(bw3,72),func():
    macro3_confirm=false
    if macro3_node=="portale": confirm_return_veyrath()
-   else: aurelian_selected=mini(aurelian_cleared_upto()+1,20); show_aurelian_castle(),28)
+   else: aurelian_selected=mini(aurelian_cleared_upto()+1,12); show_aurelian_castle(),28)
   overlay_button("No",dp+Vector2(48+bw3,dh-104),Vector2(bw3,72),func(): macro3_confirm=false; show_macro3_map(),28)
  if item_panel_open and not macro3_confirm: show_item_panel("map3")
  if estus_menu_open and not macro3_confirm: show_estus_menu()
 func show_aurelian_castle():
  screen="aurelian_castle"; begin_overlay("res://assets/backgrounds/lordran_macro3.jpg",.35); play_music("lordran")
  var vs=get_viewport_rect().size; var cleared=aurelian_cleared_upto()
- aurelian_selected=clampi(aurelian_selected,1,20)
- overlay_label("Giga Castello di Aurelian — 20 piani",Vector2(0,4),Vector2(vs.x,52),36)
- overlay_label("Sali piano dopo piano · progresso nella run (%d/20)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
+ aurelian_selected=clampi(aurelian_selected,1,12)
+ overlay_label("Giga Castello di Aurelian — 12 piani",Vector2(0,4),Vector2(vs.x,52),36)
+ overlay_label("Sali piano dopo piano · progresso nella run (%d/12)"%cleared,Vector2(16,56),Vector2(vs.x-32,36),19)
  party_button(Vector2(vs.x-246,92),Vector2(230,52),show_aurelian_castle,20)
- var top=104.0; var bottom=vs.y-196.0; var cols=4 if vs.x<700 else 5; var rows=int(ceil(20.0/cols))
+ var top=104.0; var bottom=vs.y-196.0; var cols=4 if vs.x<700 else 5; var rows=int(ceil(12.0/cols))
  var bw=(vs.x-32-(cols-1)*10)/cols; var bh=minf(86.0,(bottom-top-(rows-1)*10)/rows)
- for i in 20:
-  var f=20-i; var col=i%cols; var row=i/cols
+ for i in 12:
+  var f=12-i; var col=i%cols; var row=i/cols
   var locked=f>cleared+1; var done=f<=cleared
   var label=("✓ " if done else "🔒 " if locked else "")+"Piano %d"%f
   var b=overlay_button(label,Vector2(16+col*(bw+10),top+row*(bh+10)),Vector2(bw,bh),func(): aurelian_selected=f; show_aurelian_castle(),20)
@@ -5267,18 +5268,18 @@ func show_aurelian_castle():
  estus_button(Vector2(bx+2*(bw2+12),vs.y-76),Vector2(bw2,64),show_aurelian_castle,20)
  if estus_menu_open: show_estus_menu()
 func start_aurelian_combat(f):
- aurelian_floor=f; aurelian_selected=f; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro3"; reset_devil(); enemies=[]
- if f==20:
+ aurelian_floor=clampi(f,1,12); aurelian_selected=aurelian_floor; f=aurelian_floor; combat_round=1; victory_active=false; victory_loot=[]; combat_context="macro3"; reset_devil(); enemies=[]
+ if f==12:
   boss_index=2; combat_is_miniboss=false; var b=BOSSES[2].duplicate(); b.maxhp=b.hp; b.status={}; b["aurelian"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss3")
-  log_lines=["Piano 20 — Aurelian, il Papa · HP 165 x4 barre vita (rinasce 3 volte) · ATK 38 · ricompensa 1000 oro · 25 Schegge · dadi unici solo da lui"]
+  log_lines=["Piano 12 — Aurelian, il Papa · HP 135 x4 barre vita (rinasce 3 volte) · ATK 38 · ricompensa 1000 oro · 25 Schegge · dadi unici solo da lui"]
  else:
   boss_index=-1; combat_is_miniboss=false; state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
-  var patterns=[[0,1],[1,4],[3,5],[4,6],[7,6],[5,6,0],[3,4,5],[2,5,6],[4,6,7],[7,6,5],[5,6,3],[2,4,6],[7,5,6],[7,6,4],[7,6,5],[6,5,4],[7,4,6],[7,6,3],[7,6,5]]
+  var patterns=[[0,1],[1,4],[3,5],[7,6],[3,4,5],[4,6,7],[2,5,6],[7,6,5],[5,6,3],[7,6,4],[7,6,5]]
   for idx in patterns[f-1]:
    var e=ENEMIES[idx].duplicate(); e.hp=int(e.hp*(.88+f*.004)); e.atk+=2+(f-1)/4
-   if f in [5,10,15]: e.name="Elite "+e.name; e.hp=int(e.hp*1.10); e.atk+=2
+   if f in [4,8,11]: e.name="Elite "+e.name; e.hp=int(e.hp*1.10); e.atk+=2
    e.maxhp=e.hp; e.status={}; enemies.append(e)
-  log_lines=["Giga Castello · Piano %d/20 — %s · %s · ricompensa %d oro · %d Schegge"%[f,AURELIAN_FLOOR_NAMES[f-1],aurelian_enemy_text(f),aurelian_reward(f)[0],aurelian_reward(f)[1]]]
+  log_lines=["Giga Castello · Piano %d/12 — %s · %s · ricompensa %d oro · %d Schegge"%[f,AURELIAN_FLOOR_NAMES[f-1],aurelian_enemy_text(f),aurelian_reward(f)[0],aurelian_reward(f)[1]]]
  start_combat_relics(); roll_dice(); show_combat()
 
 var village_building=""
@@ -5342,8 +5343,8 @@ func start_palude_combat():
  if account_level()<3: palude_confirm=false; show_continent_map(); return # gate: Divoratore = boss Account Lv 3, niente farm da Lv 1
  palude_confirm=false; combat_round=1; victory_active=false; victory_loot=[]; combat_context="palude"; boss_index=-1; combat_is_miniboss=true; reset_devil()
  palude_music="palude_boss"; play_music(palude_music)
- enemies=[{"name":"Rospo Gigante","hp":210,"maxhp":210,"atk":27,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"devour","flip":true}]
- log_lines=["Rospo Gigante · combatte in solitaria · HP 210 · Corazza Naturale -35% danni fisici · Account Lv 3","Inghiotte 1 eroe a caso per 2 turni (turni 1-2), lo sputa a inizio turno 3 con -30% HP massimi; ciclo ogni 5 turni (inghiotte turni 1, 6, 11...)"]
+ enemies=[{"name":"Rospo Gigante","hp":180,"maxhp":180,"atk":27,"mag":5,"def":18,"vel":4,"img":"palude_monster_idle.png","status":{},"palude":true,"pose":"devour","flip":true}]
+ log_lines=["Rospo Gigante · combatte in solitaria · HP 180 · Corazza Naturale -35% danni fisici · Account Lv 3","Inghiotte 1 eroe a caso per 2 turni (turni 1-2), lo sputa a inizio turno 3 con -30% HP massimi; ciclo ogni 5 turni (inghiotte turni 1, 6, 11...)"]
  start_combat_relics(); process_swallow_start_round(); roll_dice(); show_combat()
 func confirm_return_veyrath():
  portal_confirm=false; var got=extract_loot(); save_game(); show_town()
@@ -5408,7 +5409,7 @@ const CASTLE_NODES={
  "elite":{"name":"Elite","type":"elite","icon":"☠","pos":Vector2(.24,.34),"next":["combat3"],"desc":"Guardiano + Inquisitore potenziati · 220 oro · 6 Schegge"},
  "cursed1":{"name":"Stanza Maledetta","type":"cursed","icon":"","pos":Vector2(.79,.29),"next":["combat3"],"desc":"Potere in cambio di sangue."},
  "combat3":{"name":"Anticamera","type":"combat","icon":"⚔","pos":Vector2(.50,.20),"next":["boss"],"desc":"3 nemici · ricompensa 170 oro · 4 Schegge"},
- "boss":{"name":"Cavaliere Campanaro","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss Macroarea 1 · HP 280 x2 barre vita (rinasce 1 volta a HP pieni) · ATK 34 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge"}}
+ "boss":{"name":"Cavaliere Campanaro","type":"boss","icon":"♜","pos":Vector2(.50,.07),"next":[],"desc":"Boss Macroarea 1 · HP 225 x2 barre vita (rinasce 1 volta a HP pieni) · ATK 34 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge"}}
 const CASTLE_REWARDS={"combat1":[90,2],"combat2":[130,3],"elite":[220,6],"combat3":[170,4],"boss":[400,10]}
 func castle_state():
  var es=expedition_state()
@@ -5500,7 +5501,7 @@ func start_castle_combat():
  combat_round=1; victory_active=false; victory_loot=[]; combat_context="castle"; reset_devil(); enemies=[]
  if castle_node=="boss":
   boss_index=0; combat_is_miniboss=true; var b=BOSSES[0].duplicate(); b.maxhp=b.hp; b.status={}; b["campanaro"]=true; b["pose"]="idle"; enemies=[b]; play_music("boss1")
-  log_lines=["Cavaliere Campanaro · HP 280 x2 barre vita (rinasce 1 volta) · ATK 34 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge"]
+  log_lines=["Cavaliere Campanaro · HP 225 x2 barre vita (rinasce 1 volta) · ATK 34 · consigliato Account Lv 4 · ricompensa 400 oro · 10 Schegge"]
  else:
   boss_index=-1; combat_is_miniboss=castle_node=="elite"
   state.fight_alt+=1; play_music("fight1" if state.fight_alt%2==1 else "fight2")
